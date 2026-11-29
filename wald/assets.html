@@ -60,7 +60,7 @@ td .p{font-size:11px;opacity:.6}
  <div class="sum" id="sum"></div>
  <div class="bar" id="filters"></div>
  <h2>Modelle</h2>
- <div class="note">Klick auf eine Zeile öffnet die 3D-Ansicht. <b>Instanzen</b> = ein InstancedMesh pro Teilmesh (Dreiecke zählen pro Exemplar, Draw-Calls nur einmal). <b>Klon</b> = eigenes Objekt je Gebäude oder Wesen (Draw-Calls zählen je Exemplar).</div>
+ <div class="note">Klick auf eine Zeile öffnet die 3D-Ansicht. <b>★ Favorit</b> = aus der Favoritenliste und schon im Spiel. Die Gruppe <b>Favorit (ungenutzt)</b> zeigt die übrigen Favoriten mit ihrem Pack. <b>Instanzen</b> = ein InstancedMesh pro Teilmesh (Dreiecke zählen pro Exemplar, Draw-Calls nur einmal). <b>Klon</b> = eigenes Objekt je Gebäude oder Wesen (Draw-Calls zählen je Exemplar).</div>
  <div class="wrap"><table id="mt"></table></div>
  <h2>Texturen</h2>
  <div class="note">Texturen werden zwischen Modellen eines Packs geteilt. GPU-Speicher geschätzt mit Breite × Höhe × 4 Byte × 1,33 (Mipmaps). <span class="hot">Rot</span> ab 2048 px oder 1 MB, <span class="warm">gelb</span> ab 1024 px.</div>
@@ -81,7 +81,11 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {MODELS} from './models.js';
+import {MODELS as GAME,FAVS} from './models.js';
+// Spielmodelle + alle Favoriten, die (noch) nicht im Spiel sind
+const MODELS={...GAME}; const used=new Set(Object.values(GAME).map(m=>m[0]));
+for(const f of FAVS){ if(used.has(f)) continue; let k=f.split('/').pop().replace(/\.(gltf\.glb|glb|gltf)$/,''); while(MODELS[k]) k+='_'; MODELS[k]=[f,{h:1},'Favorit (ungenutzt)',f.split('/')[2].replace(/_/g,' '),'–']; }
+const FAVSET=new Set(FAVS);
 
 const $=s=>document.querySelector(s);
 const draco=new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/libs/draco/gltf/');
@@ -136,7 +140,7 @@ function renderModels(){
  let h='<tr>'+COLS_M.map(([k,n,num])=>`<th data-k="${k}" class="${num?'num':''}">${n}${sortM.k===k?(sortM.d>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
  for(const r of list){ const tex=[...TEX.values()].filter(t=>t.users.has(r.key));
   h+=`<tr class="m" data-key="${r.key}"><td><img src="${r.thumb||''}" alt=""></td>
-  <td><div class="k">${r.key}</div><div class="p">${r.url.replace('models/','')}</div><div class="p">${r.use}</div></td>
+  <td><div class="k">${r.key}${FAVSET.has(r.url)&&r.group!=='Favorit (ungenutzt)'?' <span class="chip">★ Favorit</span>':''}</div><div class="p">${r.url.replace('models/','')}</div><div class="p">${r.use}</div></td>
   <td>${r.group}</td><td>${r.mode}</td>
   <td class="num ${r.bytes>=1048576?'hot':r.bytes>=300*1024?'warm':''}">${fmtB(r.bytes)}${r.draco?'<br><span class="chip">Draco</span>':''}</td>
   <td class="num ${r.tris>=20000?'hot':r.tris>=5000?'warm':''}">${fmtN(r.tris)}</td><td class="num">${fmtN(r.verts)}</td>

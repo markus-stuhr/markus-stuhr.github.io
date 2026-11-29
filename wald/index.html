@@ -222,7 +222,7 @@ function normalize(root,o){
  box=new THREE.Box3().setFromObject(root); const c=box.getCenter(new THREE.Vector3());
  root.position.x-=c.x; root.position.z-=c.z; root.position.y-=box.min.y;
  g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true;
-  for(const mt of [].concat(m.material)){ if(/Leaves/.test(mt.name)) LEAF_MATS.add(mt); if(mt.name==='forest') FOREST_MATS.add(mt); } }});
+  for(const mt of [].concat(m.material)){ if(/Leaves/.test(mt.name)) LEAF_MATS.add(mt); if(/^(forest|Green|DarkGreen|Green_Bush)$/.test(mt.name)) FOREST_MATS.add(mt); } }});
  g.updateMatrixWorld(true); g.userData.k=k; g.userData.off=root.position.clone();
  return g;
 }
@@ -237,14 +237,14 @@ async function loadAll(){
   $('#loadbar').style.width=(++done/keys.length*100)+'%';
  };
  await Promise.all(Array.from({length:6},work));
- // Beerenbusch = abgeernteter Busch + Beeren-Schicht im selben Maßstab
- { const h=TPL.berryH, g=new THREE.Group(); g.add(h.clone());
-   const box=new THREE.Box3().setFromObject(h), sz=box.getSize(new THREE.Vector3()), c=box.getCenter(new THREE.Vector3());
-   const bm=new THREE.MeshStandardMaterial({color:0x3b2f9e,roughness:.35}), bg=new THREE.SphereGeometry(.055,8,6);
-   for(let k=0;k<22;k++){ const u=rnd(6.28), v=rnd(.15,1.35); const s=new THREE.Mesh(bg,bm);
-    s.position.set(c.x+Math.cos(u)*Math.sin(v)*sz.x*.5, box.min.y+sz.y*.45+Math.cos(v)*sz.y*.55, c.z+Math.sin(u)*Math.sin(v)*sz.z*.5); g.add(s); }
-   g.updateMatrixWorld(true); TPL.berry=g; CLIPS.berry=[]; }
- for(const m of FOREST_MATS) patchForest(m);
+ // Menschen-Figuren (KayKit Rig_Medium) haben keine eigenen Clips: aus den Rig-Dateien übernehmen,
+ // nur Rotationen plus root/hips-Position (sonst verzerren Proportionen)
+ const keep=c=>new THREE.AnimationClip(c.name,c.duration,c.tracks.filter(t=>!t.name.endsWith('.scale')&&(!t.name.endsWith('.position')||/^(root|hips)\./.test(t.name))));
+ const HUMAN=[...CLIPS.rigGen,...CLIPS.rigMove,...CLIPS.rigTools].map(keep);
+ for(const k of ['h1','h2','h3']) CLIPS[k]=HUMAN;
+ for(const m of FOREST_MATS){ if(/^(Green|DarkGreen)$/.test(m.name)) m.color.multiplyScalar(1.45); patchForest(m); }
+ // Herbstlaub der Ultimate-Nature-Bäume ebenso aufhellen
+ for(const k in TPL) if(/^[cb]\d[as]?$/.test(k)) TPL[k].traverse(o=>{ if(o.isMesh) for(const mt of [].concat(o.material)) if(/^(Orange|Yellow|Red)$/.test(mt.name)&&!mt.userData.lit){ mt.color.multiplyScalar(1.3); mt.userData.lit=1; } else if(mt.name==='Snow') mt.color.set(0xe4ebf3); });
  // Blätter: Alpha ausschneiden, rote TwistedTree-Blätter durch grüne ersetzen
  const green=[...LEAF_MATS].find(m=>m.name==='Leaves_NormalTree');
  for(const m of LEAF_MATS){ if(m.name==='Leaves_TwistedTree'&&green){ m.map=green.map; m.color.set(0x9cc070); }
@@ -267,6 +267,18 @@ class Inst{
 }
 const mat4=(x,z,ry=0,s=1,y=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(s,s,s));
 const INST={};
+// Baum mit Varianten je Jahreszeit (normal, Herbst, Winter): gleiche Instanz-IDs in allen Varianten, sichtbar ist nur eine
+class SeasonInst{
+ constructor(tpls,cap){ this.v=tpls.map(t=>this.cache(t,cap)); this.u=[...new Set(this.v)]; this.show(0); }
+ cache(t,cap){ this._c=this._c||new Map(); if(!this._c.has(t)) this._c.set(t,new Inst(t,cap)); return this._c.get(t); }
+ add(m){ let id; for(const i of this.u) id=i.add(m); return id; }
+ set(id,m){ for(const i of this.u) i.set(id,m); }
+ remove(id){ for(const i of this.u) i.remove(id); }
+ show(si){ for(const i of this.u) for(const p of i.parts) p.im.visible=(i===this.v[si]); }
+}
+const TREE_KINDS=['c1','c2','c3','c4','c5','b1','b2','b3','b4','b5'];
+const seasonVar=()=>season===2?1:season===3?2:0;
+const seasonKey=k=>season===2&&TPL[k+'a']?k+'a':season===3&&TPL[k+'s']?k+'s':k;
 
 // ---------------------------------------------------------------- Materialien
 const texL=new THREE.TextureLoader();
@@ -310,7 +322,7 @@ let SITE=null;
 
 function treeMatrix(t){ const s=t.s*(0.25+0.75*t.growth); return mat4(t.x,t.z,t.ry,s); }
 function addTree(i,j,growth=1,kind){
- kind=kind||pick(['tree1','tree2','tree3','tree4','tree1','tree3','pine1','pine3','twisted']);
+ kind=kind||pick([...TREE_KINDS,'c1','c3','c4']);
  const p=tpos(i,j); const t={i,j,kind,growth,x:p.x+rnd(-.2,.2),z:p.z+rnd(-.2,.2),ry:rnd(6.28),s:rnd(.8,1.15),res:false};
  t.id=INST[kind].add(treeMatrix(t)); trees.push(t); occ[idx(i,j)]={k:'tree',o:t}; clearDecor(i,j); return t;
 }
@@ -350,7 +362,7 @@ function stumpHouse(){
  const doorB=new THREE.Mesh(new THREE.BoxGeometry(.4,.38,.08),darkWood); doorB.position.set(0,.19,.6);
  const win=new THREE.Mesh(new THREE.CircleGeometry(.11,14),glowMat); win.position.set(.27,.85,.53); win.rotation.y=.45;
  g.add(door,doorB,win);
- const crown=clone(pick(['tree1','tree3','tree4'])); crown.scale.setScalar(.95); crown.position.y=.15; g.add(crown);
+ const crown=clone(seasonKey(pick(['c1','c3','c4']))); crown.scale.setScalar(.95); crown.position.y=.15; g.add(crown);
  const roots=new THREE.Mesh(new THREE.TorusGeometry(.62,.13,6,14),barkMat); roots.rotation.x=Math.PI/2; roots.position.y=.06; g.add(roots);
  shadowAll(g); return g;
 }
@@ -361,24 +373,26 @@ function parkGroup(){
  const g=new THREE.Group();
  const lawn=new THREE.Mesh(new THREE.CylinderGeometry(.95,.98,.06,20),new THREE.MeshStandardMaterial({color:0x7fb24a,roughness:1}));
  lawn.position.y=.03; lawn.receiveShadow=true; g.add(lawn);
- for(let k=0;k<7;k++){ const f=clone(pick(['flower3','flower4','flower3','bushF','mushC'])); const a=k/7*6.28+rnd(.3), r=rnd(.3,.8);
+ for(let k=0;k<7;k++){ const f=clone(pick(['flower3','flower4','flower3','berryH','mushC'])); const a=k/7*6.28+rnd(.3), r=rnd(.3,.8);
   f.position.set(Math.cos(a)*r,.05,Math.sin(a)*r); f.rotation.y=rnd(6.28); g.add(f); }
  const pond=new THREE.Mesh(new THREE.CircleGeometry(.28,16),new THREE.MeshStandardMaterial({color:0x5aa7c9,roughness:.2}));
  pond.rotation.x=-Math.PI/2; pond.position.y=.065; g.add(pond);
+ const bn=clone('bench'); bn.position.set(0,.05,.62); bn.rotation.y=Math.PI; g.add(bn);
  return g;
 }
 function baseVisual(b){
  switch(b.key){
-  case 'lager': return clone('storage');
+  case 'lager': { const g=new THREE.Group(), st=clone('storage'); g.add(st); const c=clone('crates'); c.position.set(.75,0,.7); g.add(c);
+   const br=clone('barrels'); br.position.set(-.8,0,.75); g.add(br); const f=clone('bonfire'); f.position.set(.95,0,-.6); g.add(f); return g; }
   case 'huette': return stumpHouse();
   case 'holz': return withProp('house1','logs');
   case 'foerster': return withProp('house2','sapling');
-  case 'sammler': return withProp('house1','barrel');
+  case 'sammler': return withProp('house1','bags');
   case 'saege': { const g=withProp('market','logs',.7,.6); return g; }
-  case 'brunnen': return clone('well');
+  case 'brunnen': { const g=new THREE.Group(); g.add(clone('well')); const b=clone('bucket'); b.position.set(.6,0,.5); g.add(b); return g; }
   case 'park': return parkGroup();
   case 'feld': return clone('farm');
-  case 'muehle': return clone('mill');
+  case 'muehle': return clone('windmill');
  }
 }
 
@@ -409,18 +423,19 @@ function grossVisual(b){
   const m=f; const kk=m?.key;
   const dg=new THREE.Group(); dg.position.y=y+.1;
   if(kk==='wohn'){ const h=clone('house1'); h.scale.setScalar(.8); h.position.set(0,0,-2.0); dg.add(h);
-   const h2=clone('house2'); h2.scale.setScalar(.65); h2.position.set(1.7,0,-1.1); h2.rotation.y=-.9; dg.add(h2); }
+   const bd=clone('bed'); bd.position.set(1.7,0,-1.0); bd.rotation.y=-.9; dg.add(bd); const cb=clone('cabinet'); cb.position.set(-1.7,0,-1.0); cb.rotation.y=.9; dg.add(cb); }
   if(kk==='baecker'){ const oven=new THREE.Mesh(new THREE.SphereGeometry(.55,14,10,0,6.28,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xb46b3c,roughness:.9}));
    oven.position.set(0,0,-2.1); dg.add(oven); const mouth=new THREE.Mesh(new THREE.CircleGeometry(.2,12),glowMat); mouth.position.set(0,.18,-1.56); dg.add(mouth);
-   const br=clone('barrel'); br.position.set(1.2,0,-1.8); dg.add(br); const cr=clone('crate'); cr.position.set(-1.2,0,-1.9); dg.add(cr); }
-  if(kk==='parket'){ for(let q=0;q<11;q++){ const a=-Math.PI/2+(q/10-.5)*3.6; const r=rnd(1.8,2.6); const d=clone(pick(['bushF','flower3','flower4','bush','mushL','fern']));
-   d.position.set(Math.cos(a)*r,0,Math.sin(a)*r); d.rotation.y=rnd(6.28); dg.add(d); } }
+   const br=clone('barrels'); br.position.set(1.3,0,-1.7); dg.add(br); const cr=clone('crates'); cr.position.set(-1.3,0,-1.8); dg.add(cr);
+   const bo=clone('bottles'); bo.position.set(.6,0,-1.5); dg.add(bo); }
+  if(kk==='parket'){ for(let q=0;q<11;q++){ const a=-Math.PI/2+(q/10-.5)*3.6; const r=rnd(1.8,2.6); const d=clone(pick(['berryH','flower3','flower4','berryH','mushL','fern']));
+   d.position.set(Math.cos(a)*r,0,Math.sin(a)*r); d.rotation.y=rnd(6.28); dg.add(d); } const bn=clone('bench'); bn.position.set(0,0,-2.2); dg.add(bn); }
   if(m && !m.built){ dg.scale.y=.25+.75*m.buildT; const sc2=clone('logs'); sc2.position.set(-1.6,0,-1.4); dg.add(sc2); }
   g.add(dg);
  });
  // Krone: mehrere große Kronen ganz oben
  const cy=top-1.0;
- [[0,0,1.25],[1.3,.3,.85],[-1.2,.6,.9],[.2,-1.3,.85]].forEach(([x,z,s])=>{ const c=clone('tree3'); c.scale.setScalar(s); c.position.set(x,H-1.25*s,z); c.rotation.y=rnd(6.28); g.add(c); });
+ [[0,0,1.25],[1.3,.3,.85],[-1.2,.6,.9],[.2,-1.3,.85]].forEach(([x,z,s])=>{ const c=clone(seasonKey('c3')); c.scale.setScalar(s); c.position.set(x,H-1.25*s,z); c.rotation.y=rnd(6.28); g.add(c); });
  shadowAll(g); steps.receiveShadow=true;
  return g;
 }
@@ -505,7 +520,7 @@ function bfs(fi,fj,ti,tj){
 const tileOf=p=>({i:Math.floor(p.x+HALF),j:Math.floor(p.z+HALF)});
 
 // ---------------------------------------------------------------- Waldwesen
-const ANIM_MAP={walk:'Walk',idle:'Idle',work:'Bite_InPlace',chop:'Bite_Front',yes:'Yes',jump:'Jump',dance:'Dance'};
+const ANIM_MAP={walk:'Walking_A',idle:'Idle_A',work:'Working_A',chop:'Chopping',yes:'Digging',pick:'PickUp',jump:'Spawn_Ground',dance:'Interact'};
 const boxGeo=new THREE.BoxGeometry(.2,.17,.2); const wareMats={}; WK.forEach(k=>wareMats[k]=new THREE.MeshStandardMaterial({color:WARES[k].c,roughness:.8}));
 let resId=0;
 class Res{
@@ -517,7 +532,7 @@ class Res{
  }
  setStand(s){
   if(this.stand===s) return; this.stand=s; if(this.model) this.root.remove(this.model);
-  const k=s==='m'?'moos':'mush'; this.model=clone(k); this.model.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  const k=s==='m'?'h3':(this.id%2?'h1':'h2'); this.model=clone(k); this.model.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   this.root.add(this.model); this.mixer=new THREE.AnimationMixer(this.model); this.actions={};
   for(const c of CLIPS[k]) this.actions[c.name]=this.mixer.clipAction(c); this.cur=null; this.play('idle');
  }
@@ -706,7 +721,7 @@ function stepWorker(r,dt){
    const t=r.target; r.target=null;
    if(def.worker==='holz'){ if(trees.includes(t)){ const s={x:t.x,z:t.z,life:40}; s.id=INST.stump.add(mat4(t.x,t.z,rnd(6.28),1)); stumps.push(s); removeTree(t); r.carry('stamm'); } }
    if(def.worker==='sammler'){ if(bushes.includes(t)){ t.res=false; setBerries(t,false); t.regrow=45; r.carry('beeren'); } }
-   if(def.worker==='foerster'){ occ[idx(t.spot.i,t.spot.j)]=null; addTree(t.spot.i,t.spot.j,0,pick(['tree1','tree2','tree3','tree4','pine1'])); }
+   if(def.worker==='foerster'){ occ[idx(t.spot.i,t.spot.j)]=null; addTree(t.spot.i,t.spot.j,0,pick(TREE_KINDS)); }
    r.state='back'; r.go([home],1.4,()=>{ if(r.cargo){ b.outBuf[r.cargo]+=r.cargo==='beeren'?2:1; r.carry(null);} r.state='atwork'; b.cool=1; });
   }
  }
@@ -776,7 +791,7 @@ let planT=0, uiT=0;
 function step(dt){
  simT+=dt;
  const ns=Math.floor(simT/SEASON_LEN)%4;
- if(ns!==season){ const prev=season; season=ns; toast(SEASON_ICON[ns]+' '+SEASONS[ns]+(ns===2?' – Holz für den Winter einlagern!':ns===3?' – nichts wächst, Hütten heizen.':''));
+ if(ns!==season){ const prev=season; season=ns; for(const k of TREE_KINDS) INST[k].show(seasonVar()); for(const b of buildings) if(!b.parent&&(b.key==='huette'||b.key==='gross')) refreshVisual(b); toast(SEASON_ICON[ns]+' '+SEASONS[ns]+(ns===2?' – Holz für den Winter einlagern!':ns===3?' – nichts wächst, Hütten heizen.':''));
   if(prev===3){ if(!winterHunger) wintersSurvived++; winterHunger=false; } }
  for(const t of trees) if(t.growth<1){ t.growth=Math.min(1,t.growth+dt/(season===3?160:80)); INST[t.kind].set(t.id,treeMatrix(t)); }
  for(const s of bushes) if(!s.berries && season!==3){ s.regrow-=dt; if(s.regrow<=0) setBerries(s,true); }
@@ -940,9 +955,9 @@ canvas.addEventListener('pointermove',e=>{
 
 // ---------------------------------------------------------------- Welt erzeugen
 function makeWorld(){
- for(const k of ['tree1','tree2','tree3','tree4','pine1','pine3','twisted']) INST[k]=new Inst(TPL[k],700);
- INST.berry=new Inst(TPL.berry,200); INST.berryH=new Inst(TPL.berryH,200);
- for(const k of ['bush','bushF','flower3','flower4','mushC','mushL','rock1','rock2','fern','grass','clover']) INST[k]=new Inst(TPL[k],900,k.startsWith('rock')||k.startsWith('bush'));
+ for(const k of TREE_KINDS) INST[k]=new SeasonInst([TPL[k],TPL[k+'a']||TPL[k],TPL[k+'s']||TPL[k]],500);
+ INST.berry=new Inst(TPL.berry,200); INST.berryH=new Inst(TPL.berryH,200); INST.bushD=new Inst(TPL.berryH,900);
+ for(const k of ['flower3','flower4','mushC','mushL','rock1','rock2','fern','grass','clover','clover2']) INST[k]=new Inst(TPL[k],900,k.startsWith('rock')||k.startsWith('bush'));
  const stumpT=new THREE.Group(); const sm=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,.25,8),barkMat); sm.position.y=.12; stumpT.add(sm); INST.stump=new Inst(stumpT,300);
  const c=HALF;
  SITE={x0:c+4,z0:c+3,used:false}; SITE.cx=SITE.x0-HALF+2; SITE.cz=SITE.z0-HALF+2;
@@ -962,11 +977,11 @@ function makeWorld(){
  // Deko
  for(let k=0;k<1400;k++){ const x=rnd(-HALF-18,HALF+18), z=rnd(-HALF-18,HALF+18); const t=tileOf(new THREE.Vector3(x,0,z));
   const inside=inb(t.i,t.j); if(inside&&occ[idx(t.i,t.j)]?.k==='site') continue;
-  const kind=pick(['grass','grass','grass','clover','clover','fern','flower3','flower4','mushC','mushL','rock1','rock2','bush','bushF']);
+  const kind=pick(['grass','grass','grass','clover','clover2','fern','flower3','flower4','mushC','mushL','rock1','rock2','bushD','bushD']);
   addDecor(t.i,t.j,kind,x,z,rnd(.7,1.25)); }
  // Waldrand außerhalb der Karte
  for(let k=0;k<520;k++){ const a=rnd(6.28), r=rnd(HALF+1,HALF+19); const x=Math.cos(a)*r*1.05, z=Math.sin(a)*r*1.05;
-  if(Math.abs(x)<HALF&&Math.abs(z)<HALF) continue; const kind=pick(['tree1','tree2','tree3','tree4','pine1','pine3','pine1']); INST[kind].add(mat4(x,z,rnd(6.28),rnd(.9,1.3))); }
+  if(Math.abs(x)<HALF&&Math.abs(z)<HALF) continue; const kind=pick(TREE_KINDS); INST[kind].add(mat4(x,z,rnd(6.28),rnd(.9,1.3))); }
  // Startsiedlung
  for(let i=c-7;i<=c+6;i++){ clearTile(i,c+1); path[idx(i,c+1)]=1; }
  for(let j=c+1;j<=SITE.z0+4;j++){ clearTile(SITE.x0-1,j); path[idx(SITE.x0-1,j)]=1; }
