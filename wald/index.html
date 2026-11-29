@@ -208,7 +208,7 @@ const TPL={}, CLIPS={}, LEAF_MATS=new Set(), FOREST_MATS=new Set();
 // Jahreszeit im Shader: nur grüne Texel (Laub) tönen, Schnee auf nach oben zeigende Flächen. Laub bleibt immer.
 const SEASON_U={uTint:{value:new THREE.Color(1,1,1)},uSnow:{value:0},uDark:{value:new THREE.Color('#3f6b2c')},uLight:{value:new THREE.Color('#a8d35a')}};
 // Laub-Farbpaar je Jahreszeit (dunkel → hell); jeder Baum liegt mit seinem Wert t irgendwo dazwischen
-const LEAF_PAL=[['#2f6a1c','#d4f06e'],['#1f4a1a','#b8dc5a'],['#8f3e18','#f2cc3a'],['#4a6650','#9db8a0']].map(([d,l])=>[new THREE.Color(d),new THREE.Color(l)]);
+const LEAF_PAL=[['#2f6a1c','#94c24a'],['#1f4a1a','#7aa83e'],['#8f3e18','#cf9530'],['#4a6650','#9db8a0']].map(([d,l])=>[new THREE.Color(d),new THREE.Color(l)]);
 function patchForest(m){
  const leafMat=/^(Green|DarkGreen|Green_Bush)(\.\d+)?$/.test(m.name);
  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,SEASON_U); sh.uniforms.uK={value:/^DarkGreen/.test(m.name)?.7:/^Green_Bush/.test(m.name)?.8:1}; sh.uniforms.uT={value:m.userData.t??.5};
