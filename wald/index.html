@@ -208,7 +208,7 @@ const TPL={}, CLIPS={}, LEAF_MATS=new Set(), FOREST_MATS=new Set();
 // Jahreszeit im Shader: nur grüne Texel (Laub) tönen, Schnee auf nach oben zeigende Flächen. Laub bleibt immer.
 const SEASON_U={uTint:{value:new THREE.Color(1,1,1)},uSnow:{value:0},uDark:{value:new THREE.Color('#3f6b2c')},uLight:{value:new THREE.Color('#a8d35a')}};
 // Laub-Farbpaar je Jahreszeit (dunkel → hell); jeder Baum liegt mit seinem Wert t irgendwo dazwischen
-const LEAF_PAL=[['#4f8a2e','#c4e86a'],['#3f6b2c','#a8d35a'],['#b4602a','#e3bb3e'],['#4a6650','#9db8a0']].map(([d,l])=>[new THREE.Color(d),new THREE.Color(l)]);
+const LEAF_PAL=[['#2f6a1c','#d4f06e'],['#1f4a1a','#b8dc5a'],['#8f3e18','#f2cc3a'],['#4a6650','#9db8a0']].map(([d,l])=>[new THREE.Color(d),new THREE.Color(l)]);
 function patchForest(m){
  const leafMat=/^(Green|DarkGreen|Green_Bush)(\.\d+)?$/.test(m.name);
  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,SEASON_U); sh.uniforms.uK={value:/^DarkGreen/.test(m.name)?.7:/^Green_Bush/.test(m.name)?.8:1}; sh.uniforms.uT={value:m.userData.t??.5};
@@ -217,6 +217,7 @@ function patchForest(m){
   if(leafMat) sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#ifdef USE_INSTANCING_COLOR\n float lt=vColor.r;\n#else\n float lt=uT;\n#endif\n diffuseColor.rgb=mix(uDark,uLight,lt)*uK;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWN; uniform vec3 uTint; uniform float uSnow; uniform vec3 uDark; uniform vec3 uLight; uniform float uK; uniform float uT;')
    .replace('#include <map_fragment>','#include <map_fragment>\n float leaf=smoothstep(.02,.12,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));\n diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*uTint,leaf);\n float up=smoothstep(.35,.8,normalize(vWN).y)*uSnow;\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.),up*.85);'); };
+ m.customProgramCacheKey=()=>'forest-'+(leafMat?'leaf':'base');
  m.needsUpdate=true;
 }
 function normalize(root,o){
@@ -280,9 +281,9 @@ class Inst{
 }
 // Laubfarbe je Baum: Wert t (0 = dunkel, 1 = hell) fest an der Instanz-ID; die Farben selbst kommen aus LEAF_PAL je Jahreszeit
 const _lc=new THREE.Color();
-const leafT=id=>Math.abs(Math.sin(id*12.9898+3.7)*43758.5453)%1;
+const leafT=id=>{ const t=Math.abs(Math.sin(id*12.9898+3.7)*43758.5453)%1; return t<.5?2*t*t:1-2*(1-t)*(1-t); }; // zu den Enden gestaucht → kräftigere Unterschiede
 function leafColor(id){ const t=leafT(id); return _lc.setRGB(t,t,t); }
-function tintCrown(o){ const t=Math.random(); o.traverse(m=>{ if(!m.isMesh) return; const mt=m.material; if(!/^(Green|DarkGreen)(\.\d+)?$/.test(mt.name)) return;
+function tintCrown(o){ const t=leafT(Math.random()*1e4|0); o.traverse(m=>{ if(!m.isMesh) return; const mt=m.material; if(!/^(Green|DarkGreen)(\.\d+)?$/.test(mt.name)) return;
  m.material=mt.clone(); m.material.userData.t=t; patchForest(m.material); }); return o; }
 const mat4=(x,z,ry=0,s=1,y=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(s,s,s));
 const INST={};
@@ -1102,7 +1103,7 @@ function frame(){
 }
 // Großbaum-Info nicht bei jedem UI-Tick neu aufbauen, wenn man gerade klickt
 
-window.__wald={step,trees,controls,camera,get state(){return {simT,season,stock:{...stock},residents:residents.length,buildings:buildings.map(b=>b.key+(b.built?'':'*'))};},buildings,residents,stock,newBuilding,setTool,tpos,path,rebuildPaths,unlock:()=>{unlocked=true;renderBuild();}};
+window.__wald={step,trees,controls,camera,scene,INST,get state(){return {simT,season,stock:{...stock},residents:residents.length,buildings:buildings.map(b=>b.key+(b.built?'':'*'))};},buildings,residents,stock,newBuilding,setTool,tpos,path,rebuildPaths,unlock:()=>{unlocked=true;renderBuild();}};
 
 $('#go').onclick=()=>$('#intro').remove();
 loadAll().then(()=>{ makeWorld(); if(new URLSearchParams(location.search).has('demo')){ buildDemo(); $('#intro')?.remove(); } renderBuild(); renderGoals(); renderTop(); $('#loading').remove(); frame(); })
