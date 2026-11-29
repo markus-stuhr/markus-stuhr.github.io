@@ -66,7 +66,7 @@ td .p{font-size:11px;opacity:.6}
  <div class="note">Texturen werden zwischen Modellen eines Packs geteilt. GPU-Speicher geschätzt mit Breite × Höhe × 4 Byte × 1,33 (Mipmaps). <span class="hot">Rot</span> ab 2048 px oder 1 MB, <span class="warm">gelb</span> ab 1024 px.</div>
  <div class="wrap"><table id="tt"></table></div>
  <h2>Prozedural (keine Dateien)</h2>
- <div class="note">Hüttenbaum- und Großbaum-Stamm, Etagen, Wendeltreppe, Wege, Park-Rasen, Beeren-Kugeln, Baumstümpfe, Schnee – aus three.js-Grundformen gebaut. Einzige Datei dafür: die Rindentextur <code>Bark_NormalTree.png</code>.</div>
+ <div class="note">Hüttenbaum- und Großbaum-Stamm, Etagen, Wendeltreppe, Wege, Park-Rasen, Beeren-Kugeln, Baumstümpfe, Schnee – aus three.js-Grundformen mit schlichten Farben gebaut, ohne Dateien.</div>
 </main>
 <div id="modal"><div class="box"><canvas id="view"></canvas><div id="detail"></div></div></div>
 
@@ -81,7 +81,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {MODELS,BARK} from './models.js';
+import {MODELS} from './models.js';
 
 const $=s=>document.querySelector(s);
 const draco=new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/libs/draco/gltf/');
@@ -211,9 +211,7 @@ addEventListener('resize',()=>{ if(open) resizeView(); });
  const keys=Object.keys(MODELS); let done=0; const q=[...keys];
  const work=async()=>{ while(q.length){ const k=q.shift(); try{ await inspect(k); }catch(e){ console.error(k,e); } $('#status').textContent=`Lade … ${++done}/${keys.length}`; } };
  await Promise.all(Array.from({length:4},work));
- // Dateigrößen der externen Texturen + die Rindentextur des prozeduralen Stamms
- const barkTex=await new THREE.TextureLoader().loadAsync(BARK).catch(()=>null);
- TEX.set(BARK,{key:BARK,name:BARK.split('/').pop()+' (Stamm prozedural)',w:barkTex?.image?.width||0,h:barkTex?.image?.height||0,bytes:null,users:new Set(['Großbaum','Hüttenbaum']),slots:new Set(['map']),embedded:false,pack:'Stylized_Nature_MegaKit'});
+ // Dateigrößen der externen Texturen
  await Promise.all([...TEX.values()].filter(t=>!t.embedded).map(async t=>{ t.bytes=await headSize(t.key); }));
  for(const r of rows){ fixLeaves(r.gl.scene); r.thumb=thumb(r); }
  renderSum(); renderModels(); renderTex();

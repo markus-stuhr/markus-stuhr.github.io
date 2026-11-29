@@ -1,5 +1,5 @@
 // Gemeinsame Modellliste für das Spiel (index.html) und die Asset-Übersicht (assets.html)
-const SN='models/Stylized_Nature_MegaKit/', RTS='models/Ultimate_Fantasy_RTS/', CM='models/Cute_Animated_Monsters_Pack/', CR='models/Ultimate_Crops_Pack/', FB='models/Farm_Buildings_Pack/';
+const SN='models/Stylized_Nature_MegaKit/', KK='models/KayKit_Forest_Nature_Pack/', RTS='models/Ultimate_Fantasy_RTS/', CM='models/Cute_Animated_Monsters_Pack/', CR='models/Ultimate_Crops_Pack/', FB='models/Farm_Buildings_Pack/';
 
 // key: [Datei, Normierung {h: Zielhöhe | w: Zielbreite}, Gruppe, Verwendung, Art der Darstellung]
 export const MODELS={
@@ -15,25 +15,23 @@ export const MODELS={
  logs:[RTS+'Logs.glb',{w:.75},'Requisiten','Holzstapel, Baustellen','Klon'],
  crate:[RTS+'Crate.glb',{h:.3},'Requisiten','Bäckerei-Etage','Klon'],
  barrel:[RTS+'Barrel.glb',{h:.38},'Requisiten','Sammler, Bäckerei-Etage','Klon'],
- berry:[CR+'BushBerries_Crop.glb',{h:.7},'Natur','Beeren-Schicht (ungenutzt, Beeren sind eigene Kugeln)','nur geladen'],
- berryH:[CR+'BushBerries_Harvested.glb',{h:.7},'Natur','Beerenbusch (mit/ohne Beeren)','Instanzen'],
- tree1:[SN+'CommonTree_1.gltf',{h:3.4},'Natur','Wald, Hüttenbaum-Krone','Instanzen'],
- tree2:[SN+'CommonTree_2.gltf',{h:3.2},'Natur','Wald','Instanzen'],
- tree3:[SN+'CommonTree_3.gltf',{h:3.6},'Natur','Wald, Großbaum-Krone, Hüttenbaum-Krone','Instanzen'],
- tree4:[SN+'CommonTree_4.gltf',{h:3.3},'Natur','Wald, Hüttenbaum-Krone','Instanzen'],
- pine1:[SN+'Pine_1.gltf',{h:4},'Natur','Wald, Waldrand','Instanzen'],
- pine3:[SN+'Pine_3.gltf',{h:3.8},'Natur','Wald, Waldrand','Instanzen'],
- twisted:[SN+'TwistedTree_1.gltf',{h:3.2},'Natur','Wald (Blätter umgefärbt)','Instanzen'],
- bush:[SN+'Bush_Common.gltf',{h:.7},'Natur','Deko, Park-Etage (Blätter umgefärbt)','Instanzen'],
- bushF:[SN+'Bush_Common_Flowers.gltf',{h:.7},'Natur','Deko, Parks','Instanzen'],
+ berryH:[KK+'Bush_1_A_Color1.gltf',{h:.7},'Natur','Beerenbusch (mit/ohne Beeren)','Instanzen'],
+ tree1:[KK+'Tree_1_A_Color1.gltf',{h:3.2},'Natur','Wald, Hüttenbaum-Krone','Instanzen'],
+ tree2:[KK+'Tree_2_A_Color1.gltf',{h:3.0},'Natur','Wald','Instanzen'],
+ tree3:[KK+'Tree_1_C_Color1.gltf',{h:3.4},'Natur','Wald, Großbaum-Krone, Hüttenbaum-Krone','Instanzen'],
+ tree4:[KK+'Tree_3_A_Color1.gltf',{h:3.1},'Natur','Wald, Hüttenbaum-Krone','Instanzen'],
+ pine1:[KK+'Tree_4_A_Color1.gltf',{h:3.8},'Natur','Wald, Waldrand','Instanzen'],
+ pine3:[KK+'Tree_4_B_Color1.gltf',{h:3.5},'Natur','Wald, Waldrand','Instanzen'],
+ twisted:[KK+'Tree_2_C_Color1.gltf',{h:3.0},'Natur','Wald','Instanzen'],
+ bush:[KK+'Bush_2_A_Color1.gltf',{h:.65},'Natur','Deko, Park-Etage','Instanzen'],
+ bushF:[KK+'Bush_2_A_Color1.gltf',{h:.5},'Natur','Deko, Parks','Instanzen'],
  flower3:[SN+'Flower_3_Group.gltf',{h:.32},'Natur','Deko, Parks','Instanzen'],
  flower4:[SN+'Flower_4_Group.gltf',{h:.32},'Natur','Deko, Parks','Instanzen'],
  mushC:[SN+'Mushroom_Common.gltf',{h:.22},'Natur','Deko, Parks','Instanzen'],
  mushL:[SN+'Mushroom_Laetiporus.gltf',{h:.28},'Natur','Deko, Park-Etage','Instanzen'],
- rock1:[SN+'Rock_Medium_1.gltf',{h:.45},'Natur','Deko','Instanzen'],
- rock2:[SN+'Rock_Medium_2.gltf',{h:.4},'Natur','Deko','Instanzen'],
+ rock1:[KK+'Rock_1_A_Color1.gltf',{h:.45},'Natur','Deko','Instanzen'],
+ rock2:[KK+'Rock_3_A_Color1.gltf',{h:.4},'Natur','Deko','Instanzen'],
  fern:[SN+'Fern_1.gltf',{h:.45},'Natur','Deko, Förster','Instanzen'],
- grass:[SN+'Grass_Common_Tall.gltf',{h:.35},'Natur','Deko','Instanzen'],
+ grass:[KK+'Grass_1_A_Color1.gltf',{h:.3},'Natur','Deko','Instanzen'],
  clover:[SN+'Clover_1.gltf',{h:.14},'Natur','Deko','Instanzen'],
 };
-export const BARK=SN+'Textures/Bark_NormalTree.png';
