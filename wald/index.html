@@ -21,6 +21,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #pop{padding:5px 10px;font-weight:800;font-size:14px;display:flex;gap:10px;align-items:center}
 #pop .warn{color:var(--warn)}
 #season{padding:5px 10px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px}
+#seasonSel{font:inherit;font-weight:800;color:var(--ink);background:var(--paper2);border:0;border-radius:8px;padding:2px 4px;cursor:pointer}
 #season .bar{width:70px;height:6px;border-radius:3px;background:var(--paper2);overflow:hidden}
 #season .bar i{display:block;height:100%;background:var(--moss2)}
 #speed{display:flex;gap:2px;padding:3px}
@@ -69,7 +70,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
  #info{left:8px;right:8px;width:auto;top:auto;bottom:86px;max-height:45%}
  #goals{display:none}
  .ware{min-width:0;font-size:12px}
- #season .bar{width:40px}
+ #seasonSel{font:inherit;font-weight:800;color:var(--ink);background:var(--paper2);border:0;border-radius:8px;padding:2px 4px;cursor:pointer}
+#season .bar{width:40px}
 }
 </style>
 </head>
@@ -204,12 +206,16 @@ const loader=new GLTFLoader().setDRACOLoader(draco);
 const SN='models/Stylized_Nature_MegaKit/';
 const TPL={}, CLIPS={}, LEAF_MATS=new Set(), FOREST_MATS=new Set();
 // Jahreszeit im Shader: nur grüne Texel (Laub) tönen, Schnee auf nach oben zeigende Flächen. Laub bleibt immer.
-const SEASON_U={uTint:{value:new THREE.Color(1,1,1)},uSnow:{value:0}};
+const SEASON_U={uTint:{value:new THREE.Color(1,1,1)},uSnow:{value:0},uDark:{value:new THREE.Color('#3f6b2c')},uLight:{value:new THREE.Color('#a8d35a')}};
+// Laub-Farbpaar je Jahreszeit (dunkel → hell); jeder Baum liegt mit seinem Wert t irgendwo dazwischen
+const LEAF_PAL=[['#4f8a2e','#c4e86a'],['#3f6b2c','#a8d35a'],['#b4602a','#e3bb3e'],['#4a6650','#9db8a0']].map(([d,l])=>[new THREE.Color(d),new THREE.Color(l)]);
 function patchForest(m){
- m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,SEASON_U);
+ const leafMat=/^(Green|DarkGreen|Green_Bush)(\.\d+)?$/.test(m.name);
+ m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,SEASON_U); sh.uniforms.uK={value:/^DarkGreen/.test(m.name)?.7:/^Green_Bush/.test(m.name)?.8:1}; sh.uniforms.uT={value:m.userData.t??.5};
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWN;')
    .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n vec3 wn=objectNormal;\n#ifdef USE_INSTANCING\n wn=mat3(instanceMatrix)*wn;\n#endif\n vWN=normalize(mat3(modelMatrix)*wn);');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWN; uniform vec3 uTint; uniform float uSnow;')
+  if(leafMat) sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#ifdef USE_INSTANCING_COLOR\n float lt=vColor.r;\n#else\n float lt=uT;\n#endif\n diffuseColor.rgb=mix(uDark,uLight,lt)*uK;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWN; uniform vec3 uTint; uniform float uSnow; uniform vec3 uDark; uniform vec3 uLight; uniform float uK; uniform float uT;')
    .replace('#include <map_fragment>','#include <map_fragment>\n float leaf=smoothstep(.02,.12,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));\n diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*uTint,leaf);\n float up=smoothstep(.35,.8,normalize(vWN).y)*uSnow;\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.),up*.85);'); };
  m.needsUpdate=true;
 }
@@ -222,7 +228,7 @@ function normalize(root,o){
  box=new THREE.Box3().setFromObject(root); const c=box.getCenter(new THREE.Vector3());
  root.position.x-=c.x; root.position.z-=c.z; root.position.y-=box.min.y;
  g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true;
-  for(const mt of [].concat(m.material)){ if(/Leaves/.test(mt.name)) LEAF_MATS.add(mt); if(/^(forest|Green|DarkGreen|Green_Bush)$/.test(mt.name)) FOREST_MATS.add(mt); } }});
+  for(const mt of [].concat(m.material)){ if(/Leaves/.test(mt.name)) LEAF_MATS.add(mt); if(/^(forest|Green|DarkGreen|Green_Bush)(\.\d+)?$/.test(mt.name)) FOREST_MATS.add(mt); } }});
  g.updateMatrixWorld(true); g.userData.k=k; g.userData.off=root.position.clone();
  return g;
 }
@@ -247,7 +253,7 @@ async function loadAll(){
  const byName=n=>HUMAN.find(c=>c.name===n);
  HUMAN.push(part(byName('Running_A'),'Run_Legs',false),part(byName('Idle_A'),'Idle_Legs',false),part(byName('Holding_A'),'Hold_Arms',true));
  for(const k of ['h1','h2','h3']) CLIPS[k]=HUMAN;
- for(const m of FOREST_MATS){ if(/^(Green|DarkGreen)$/.test(m.name)) m.color.set(0xffffff); patchForest(m); }
+ for(const m of FOREST_MATS){ if(/^(Green|DarkGreen|Green_Bush)(\.\d+)?$/.test(m.name)) m.color.set(0xffffff); patchForest(m); }
  // Herbstlaub der Ultimate-Nature-Bäume ebenso aufhellen
  for(const k in TPL) if(/^[cb]\d[as]?$/.test(k)) TPL[k].traverse(o=>{ if(o.isMesh) for(const mt of [].concat(o.material)) if(/^(Orange|Yellow|Red)$/.test(mt.name)&&!mt.userData.lit){ mt.color.multiplyScalar(1.3); mt.userData.lit=1; } else if(mt.name==='Snow') mt.color.set(0xe4ebf3); });
  // Blätter: Alpha ausschneiden, rote TwistedTree-Blätter durch grüne ersetzen
@@ -264,22 +270,20 @@ class Inst{
   this.parts=[]; this.n=0; this.free=[]; this.cap=cap; tpl.updateMatrixWorld(true);
   tpl.traverse(o=>{ if(o.isMesh){ const im=new THREE.InstancedMesh(o.geometry,o.material,cap); im.count=0;
    im.castShadow=cast; im.receiveShadow=true; im.frustumCulled=false; scene.add(im);
-   this.parts.push({im,local:o.matrixWorld.clone(),leaf:/^(Green|DarkGreen)$/.test(o.material.name)?(o.material.name==='DarkGreen'?.7:1):0}); }});
+   this.parts.push({im,local:o.matrixWorld.clone(),leaf:/^(Green|DarkGreen)(\.\d+)?$/.test(o.material.name)?(o.material.name==='DarkGreen'?.7:1):0}); }});
  }
  add(m){ const id=this.free.length?this.free.pop():this.n++; if(id>=this.cap) return -1; this.set(id,m);
   for(const p of this.parts) p.im.count=Math.max(p.im.count,id+1); return id; }
  set(id,m){ for(const p of this.parts){ _m.multiplyMatrices(m,p.local); p.im.setMatrixAt(id,_m); p.im.instanceMatrix.needsUpdate=true;
-  if(p.leaf){ p.im.setColorAt(id,leafColor(id,p.leaf)); p.im.instanceColor.needsUpdate=true; } } }
+  if(p.leaf){ p.im.setColorAt(id,leafColor(id)); p.im.instanceColor.needsUpdate=true; } } }
  remove(id){ if(id<0) return; for(const p of this.parts){ p.im.setMatrixAt(id,ZERO); p.im.instanceMatrix.needsUpdate=true; } this.free.push(id); }
 }
-// Laubfarbe je Baum: stufenloser Verlauf zwischen dunklem Waldgrün und warmem Hellgrün.
-// Die Laub-Materialien sind weiß, die Farbe kommt ganz aus instanceColor (bzw. bei Kronen-Klonen aus einer Materialkopie).
-const LEAF_DARK=new THREE.Color('#3f6b2c'), LEAF_LIGHT=new THREE.Color('#a8d35a');
+// Laubfarbe je Baum: Wert t (0 = dunkel, 1 = hell) fest an der Instanz-ID; die Farben selbst kommen aus LEAF_PAL je Jahreszeit
 const _lc=new THREE.Color();
 const leafT=id=>Math.abs(Math.sin(id*12.9898+3.7)*43758.5453)%1;
-function leafColor(id,k=1){ return _lc.copy(LEAF_DARK).lerp(LEAF_LIGHT,leafT(id)).multiplyScalar(k); }
-function tintCrown(o){ const t=Math.random(); o.traverse(m=>{ if(!m.isMesh) return; const mt=m.material; if(!/^(Green|DarkGreen)$/.test(mt.name)) return;
- m.material=mt.clone(); m.material.color.copy(LEAF_DARK).lerp(LEAF_LIGHT,t).multiplyScalar(mt.name==='DarkGreen'?.7:1); }); return o; }
+function leafColor(id){ const t=leafT(id); return _lc.setRGB(t,t,t); }
+function tintCrown(o){ const t=Math.random(); o.traverse(m=>{ if(!m.isMesh) return; const mt=m.material; if(!/^(Green|DarkGreen)(\.\d+)?$/.test(mt.name)) return;
+ m.material=mt.clone(); m.material.userData.t=t; patchForest(m.material); }); return o; }
 const mat4=(x,z,ry=0,s=1,y=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(s,s,s));
 const INST={};
 // Baum mit Varianten je Jahreszeit (normal, Herbst, Winter): gleiche Instanz-IDs in allen Varianten, sichtbar ist nur eine
@@ -292,8 +296,8 @@ class SeasonInst{
  show(si){ for(const i of this.u) for(const p of i.parts) p.im.visible=(i===this.v[si]); }
 }
 const TREE_KINDS=['c1','c2','c3','c4','c5','b1','b2','b3','b4','b5'];
-const seasonVar=()=>season===2?1:season===3?2:0;
-const seasonKey=k=>season===2&&TPL[k+'a']?k+'a':season===3&&TPL[k+'s']?k+'s':k;
+const seasonVar=()=>season===3?2:0;
+const seasonKey=k=>season===3&&TPL[k+'s']?k+'s':k;
 
 // ---------------------------------------------------------------- Materialien
 const texL=new THREE.TextureLoader();
@@ -786,21 +790,23 @@ function stepConstruction(b,dt){
 
 // ---------------------------------------------------------------- Jahreszeiten
 const TINT=[new THREE.Color(1,1,1),new THREE.Color(.95,1.03,.88),new THREE.Color(1.35,.92,.55),new THREE.Color(.82,.93,1.05)];
-const leafBase=new Map(); let tintNow=new THREE.Color(1,1,1), snowAmt=0;
+const leafBase=new Map(); let tintNow=new THREE.Color(1,1,1), snowAmt=0, snapSeason=null;
 const snowGeo=new THREE.BufferGeometry(); const SN_N=1800; const snowPos=new Float32Array(SN_N*3);
 for(let k=0;k<SN_N;k++){ snowPos[k*3]=rnd(-30,30); snowPos[k*3+1]=rnd(0,25); snowPos[k*3+2]=rnd(-30,30); }
 snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
 const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.13,transparent:true,opacity:0})); scene.add(snow);
 function seasonFrame(dt){
- const s=season; const f=Math.min(1,dt*.6);
+ const s=season; const snap=snapSeason===s; if(snap) snapSeason=null; const f=snap?1:Math.min(1,dt*.6);
  tintNow.lerp(TINT[s],f);
  SEASON_U.uTint.value.copy(tintNow); SEASON_U.uSnow.value=snowAmt;
+ SEASON_U.uDark.value.lerp(LEAF_PAL[s][0],f); SEASON_U.uLight.value.lerp(LEAF_PAL[s][1],f);
  for(const m of LEAF_MATS){ if(!leafBase.has(m)) leafBase.set(m,m.color.clone()); m.color.copy(leafBase.get(m)).multiply(tintNow); }
- const target=s===3?1:0; const old=snowAmt; snowAmt+=(target-snowAmt)*Math.min(1,dt*.35);
+ const target=s===3?1:0; const old=snowAmt; snowAmt=snap?target:snowAmt+(target-snowAmt)*Math.min(1,dt*.35);
  if(Math.abs(old-snowAmt)>.002){ const c=new THREE.Color(); for(let v=0;v<gBase.length;v++){ c.copy(gBase[v]).lerp(gSnow[v],snowAmt*.85); c.toArray(gcols,v*3);} groundGeo.attributes.color.needsUpdate=true; }
  snow.material.opacity=snowAmt*.9;
  const p=snowGeo.attributes.position;
- if(snowAmt>.02){ for(let k=0;k<SN_N;k++){ let y=p.getY(k)-dt*1.6; if(y<0) y+=25; p.setY(k,y); p.setX(k,p.getX(k)+Math.sin(simT+k)*dt*.2); } p.needsUpdate=true; snow.position.set(controls.target.x,0,controls.target.z); }
+ if(snowAmt>.02){ for(let k=0;k<SN_N;k++){ let y=p.getY(k)-dt*1.6; if(y<0) y+=25; p.setY(k,y); let x=p.getX(k)+Math.sin(simT+k)*dt*.2, z=p.getZ(k); const cx=controls.target.x, cz=controls.target.z;
+  if(x-cx>30) x-=60; else if(x-cx<-30) x+=60; if(z-cz>30) z-=60; else if(z-cz<-30) z+=60; p.setX(k,x); p.setZ(k,z); } p.needsUpdate=true; }
  const sky=SKY.clone().lerp(new THREE.Color(0xd6dde4),snowAmt*.8).lerp(new THREE.Color(0xd9c9a0),s===2?.25:0);
  scene.background.lerp(sky,f); scene.fog.color.copy(scene.background);
 }
@@ -861,7 +867,12 @@ function renderTop(){
  const s=residents.filter(r=>r.stand==='s').length, m=residents.length-s, c=residents.filter(r=>r.role==='carrier').length;
  $('#pop').innerHTML=`<span title="Sprösslinge">🍄 ${s}</span><span title="Moosler">🌿 ${m}</span><span title="Träger" class="${c<=minCarriers()?'warn':''}">🧺 ${c}</span>`;
  const f=(simT%SEASON_LEN)/SEASON_LEN;
- $('#season').innerHTML=`${SEASON_ICON[season]} ${SEASONS[season]} <span class="bar"><i style="width:${f*100}%"></i></span> J${Math.floor(simT/SEASON_LEN/4)+1}`;
+ if(!$('#seasonSel')){
+  $('#season').innerHTML=`<select id="seasonSel" title="Jahreszeit umstellen">${SEASONS.map((n,i)=>`<option value="${i}">${SEASON_ICON[i]} ${n}</option>`).join('')}</select> <span class="bar"><i></i></span> <span id="year"></span>`;
+  $('#seasonSel').onchange=e=>{ const y=Math.floor(simT/SEASON_LEN/4); simT=(y*4+ +e.target.value)*SEASON_LEN+.01; snapSeason=+e.target.value; step(0); };
+ }
+ const sel=$('#seasonSel'); if(document.activeElement!==sel) sel.value=season;
+ $('#season .bar i').style.width=(f*100)+'%'; $('#year').textContent='J'+(Math.floor(simT/SEASON_LEN/4)+1);
 }
 const statusOf=b=>{
  if(!b.connected) return ['Nicht mit dem Lager verbunden – leg einen Weg!',1];
