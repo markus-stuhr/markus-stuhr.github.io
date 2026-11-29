@@ -241,6 +241,11 @@ async function loadAll(){
  // nur Rotationen plus root/hips-Position (sonst verzerren Proportionen)
  const keep=c=>new THREE.AnimationClip(c.name,c.duration,c.tracks.filter(t=>!t.name.endsWith('.scale')&&(!t.name.endsWith('.position')||/^(root|hips)\./.test(t.name))));
  const HUMAN=[...CLIPS.rigGen,...CLIPS.rigMove,...CLIPS.rigTools].map(keep);
+ // Tragen: Beine aus Lauf-/Stand-Clip, Arme aus Holding_A (Kiste vor dem Bauch)
+ const ARM=/^(upperarm|lowerarm|wrist|hand)/;
+ const part=(c,name,arms)=>new THREE.AnimationClip(name,c.duration,c.tracks.filter(t=>ARM.test(t.name)===arms));
+ const byName=n=>HUMAN.find(c=>c.name===n);
+ HUMAN.push(part(byName('Running_A'),'Run_Legs',false),part(byName('Idle_A'),'Idle_Legs',false),part(byName('Holding_A'),'Hold_Arms',true));
  for(const k of ['h1','h2','h3']) CLIPS[k]=HUMAN;
  for(const m of FOREST_MATS){ if(/^(Green|DarkGreen)$/.test(m.name)) m.color.multiplyScalar(1.45); patchForest(m); }
  // Herbstlaub der Ultimate-Nature-Bäume ebenso aufhellen
@@ -520,25 +525,29 @@ function bfs(fi,fj,ti,tj){
 const tileOf=p=>({i:Math.floor(p.x+HALF),j:Math.floor(p.z+HALF)});
 
 // ---------------------------------------------------------------- Waldwesen
-const ANIM_MAP={walk:'Walking_A',idle:'Idle_A',work:'Working_A',chop:'Chopping',yes:'Digging',pick:'PickUp',jump:'Spawn_Ground',dance:'Interact'};
-const boxGeo=new THREE.BoxGeometry(.2,.17,.2); const wareMats={}; WK.forEach(k=>wareMats[k]=new THREE.MeshStandardMaterial({color:WARES[k].c,roughness:.8}));
+const RUN_NAT=.49, CARRY_SPD=1.1, WORK_SPD=.85;
+const ANIM_MAP={walk:'Running_A',idle:'Idle_A',work:'Working_A',chop:'Chopping',yes:'Digging',pick:'PickUp',jump:'Spawn_Ground',dance:'Interact'};
+const boxGeo=new THREE.BoxGeometry(.2,.15,.14); const wareMats={}; WK.forEach(k=>wareMats[k]=new THREE.MeshStandardMaterial({color:WARES[k].c,roughness:.8}));
 let resId=0;
 class Res{
  constructor(home,pos){
   this.id=++resId; this.home=home; this.pos=pos.clone(); this.role='carrier'; this.state='idle'; this.route=[]; this.job=null; this.at=null;
   this.work=null; this.cargo=null; this.off=new THREE.Vector3(); this.root=new THREE.Group(); scene.add(this.root); this.box=new THREE.Mesh(boxGeo,wareMats.stamm);
-  this.box.position.y=.6; this.box.castShadow=true; this.box.visible=false; this.root.add(this.box); this.stand=null; this.setStand(home?.stand||'s'); this.root.position.copy(this.pos);
+  this.box.position.set(0,.3,.15); this.box.castShadow=true; this.box.visible=false; this.root.add(this.box); this.stand=null; this.setStand(home?.stand||'s'); this.root.position.copy(this.pos);
   this.name=pick(['Mopsi','Pilzi','Knolle','Moosbart','Hutzel','Tüpfel','Lamella','Sporo','Krempel','Wurzel','Fichti','Zapfen','Bömmel','Schirmi','Flechte','Tau','Bucheckle','Rindo']);
  }
  setStand(s){
   if(this.stand===s) return; this.stand=s; if(this.model) this.root.remove(this.model);
   const k=s==='m'?'h3':(this.id%2?'h1':'h2'); this.model=clone(k); this.model.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   this.root.add(this.model); this.mixer=new THREE.AnimationMixer(this.model); this.actions={};
-  for(const c of CLIPS[k]) this.actions[c.name]=this.mixer.clipAction(c); this.cur=null; this.play('idle');
+  for(const c of CLIPS[k]) this.actions[c.name]=this.mixer.clipAction(c); this.cur=null; this.play('idle'); if(this.cargo) this.actions.Hold_Arms?.play();
  }
- play(a){ const n=ANIM_MAP[a]||a; if(this.cur===n) return; const nx=this.actions[n]; if(!nx) return;
+ play(a){ let n=ANIM_MAP[a]||a; if(this.cargo&&(a==='walk'||a==='idle')) n=a==='walk'?'Run_Legs':'Idle_Legs';
+  const nx=this.actions[n]; if(!nx) return; if(a==='walk') nx.timeScale=(this.spd||1)/RUN_NAT;
+  if(this.cur===n) return;
   nx.reset().fadeIn(.2).play(); if(this.cur&&this.actions[this.cur]) this.actions[this.cur].fadeOut(.2); this.cur=n; }
- carry(w){ this.cargo=w; this.box.visible=!!w; if(w) this.box.material=wareMats[w]; }
+ carry(w){ this.cargo=w; this.box.visible=!!w; if(w) this.box.material=wareMats[w];
+  const h=this.actions.Hold_Arms; if(h){ if(w){ h.reset().fadeIn(.2).play(); } else h.fadeOut(.2); } this.cur=null; }
  go(route,speed,done){ this.route=route; this.spd=speed; this.done=done; }
  step(dt){
   if(this.route.length){
@@ -616,7 +625,7 @@ function plan(){
   if(fromLager) lagerRes[k]++; else src.resOut[k]++;
   if(dst.key==='lager') lagerIn[k]++; else dst.incoming[k]++;
   best.job={src,dst,k,fromLager,toLager:dst.key==='lager',phase:'pick'}; best.state='busy';
-  best.go(r1,2.4,()=>arrive(best)); return true;
+  best.go(r1,CARRY_SPD,()=>arrive(best)); return true;
  };
  for(const q of reqs){ if(!free.length) break;
   // Quelle: Ausgang eines Betriebs (Direktlieferung) oder Lager – was näher ist
@@ -638,7 +647,7 @@ function arrive(r){
   r.carry(j.k); j.phase='drop';
   const rt=routeTo(r,j.dst); if(!rt){ // Ziel nicht erreichbar → Ware zurück ins Lager
    if(j.toLager) lagerIn[j.k]--; else j.dst.incoming[j.k]--; stock[j.k]=Math.min(LAGER_CAP,stock[j.k]+1); r.carry(null); r.job=null; r.state='idle'; return; }
-  r.go(rt,2.4,()=>arrive(r)); return;
+  r.go(rt,CARRY_SPD,()=>arrive(r)); return;
  }
  // abliefern
  const d=j.dst;
@@ -665,7 +674,7 @@ function assignWorkers(){
   best.role='worker'; best.work=b; b.worker=best; best.state='towork';
   const pts=[]; if(best.at){ pts.push(...helixRoute(best.at.tree,best.pos.y,0)); best.at=null; }
   pts.push(...freeRoute(best.pos,workSpot(b),b));
-  best.go(pts,1.5,()=>{ best.state='atwork'; best.at=b.parent?{tree:b.parent}:null; });
+  best.go(pts,WORK_SPD,()=>{ best.state='atwork'; best.at=b.parent?{tree:b.parent}:null; });
  }
 }
 function workSpot(b){ if(b.parent) return floorSpot(b.parent,b.floor,0); const p=tpos(b.door.i,b.door.j); p.x+=.45; p.z-=.25; return p; }
@@ -696,14 +705,14 @@ function stepWorker(r,dt){
    let best=null,bd=1e9; for(const t of trees){ if(t.growth<1||t.res) continue; const d=Math.hypot(t.x-ctr.x,t.z-ctr.z); if(d<=def.radius&&d<bd){bd=d;best=t;} }
    if(!best){ b.status='Keine Bäume im Umkreis'; b.cool=3; return; }
    best.res=true; r.target=best; r.state='go'; b.status='Fällt einen Baum';
-   r.go([new THREE.Vector3(best.x+.45,0,best.z+.3)],1.4,()=>{ r.state='act'; r.actT=3.2; r.face=Math.atan2(best.x-r.pos.x,best.z-r.pos.z); });
+   r.go([new THREE.Vector3(best.x+.45,0,best.z+.3)],WORK_SPD,()=>{ r.state='act'; r.actT=3.2; r.face=Math.atan2(best.x-r.pos.x,best.z-r.pos.z); });
   }
   if(def.worker==='sammler'){
    if(b.outBuf.beeren>=6){ b.status='Ausgang voll'; return; }
    let best=null,bd=1e9; for(const s of bushes){ if(!s.berries||s.res) continue; const d=Math.hypot(s.x-ctr.x,s.z-ctr.z); if(d<=def.radius&&d<bd){bd=d;best=s;} }
    if(!best){ b.status=season===3?'Winter – keine Beeren':'Keine reifen Büsche'; b.cool=3; return; }
    best.res=true; r.target=best; r.state='go'; b.status='Pflückt Beeren';
-   r.go([new THREE.Vector3(best.x+.4,0,best.z+.35)],1.4,()=>{ r.state='act'; r.actT=2.2; r.face=Math.atan2(best.x-r.pos.x,best.z-r.pos.z); });
+   r.go([new THREE.Vector3(best.x+.4,0,best.z+.35)],WORK_SPD,()=>{ r.state='act'; r.actT=2.2; r.face=Math.atan2(best.x-r.pos.x,best.z-r.pos.z); });
   }
   if(def.worker==='foerster'){
    const near=trees.filter(t=>Math.hypot(t.x-ctr.x,t.z-ctr.z)<=def.radius).length;
@@ -712,7 +721,7 @@ function stepWorker(r,dt){
     if(inb(p.i,p.j)&&!occ[idx(p.i,p.j)]&&!path[idx(p.i,p.j)]) spot=p; }
    if(!spot){ b.status='Kein Platz zum Pflanzen'; b.cool=3; return; }
    occ[idx(spot.i,spot.j)]={k:'tree',o:null}; r.target={spot}; r.state='go'; b.status='Pflanzt einen Baum';
-   const p=tpos(spot.i,spot.j); r.go([new THREE.Vector3(p.x+.4,0,p.z+.3)],1.4,()=>{ r.state='act'; r.actT=2.2; r.face=Math.atan2(p.x-r.pos.x,p.z-r.pos.z); });
+   const p=tpos(spot.i,spot.j); r.go([new THREE.Vector3(p.x+.4,0,p.z+.3)],WORK_SPD,()=>{ r.state='act'; r.actT=2.2; r.face=Math.atan2(p.x-r.pos.x,p.z-r.pos.z); });
   }
  }
  if(r.state==='act'){
@@ -722,7 +731,7 @@ function stepWorker(r,dt){
    if(def.worker==='holz'){ if(trees.includes(t)){ const s={x:t.x,z:t.z,life:40}; s.id=INST.stump.add(mat4(t.x,t.z,rnd(6.28),1)); stumps.push(s); removeTree(t); r.carry('stamm'); } }
    if(def.worker==='sammler'){ if(bushes.includes(t)){ t.res=false; setBerries(t,false); t.regrow=45; r.carry('beeren'); } }
    if(def.worker==='foerster'){ occ[idx(t.spot.i,t.spot.j)]=null; addTree(t.spot.i,t.spot.j,0,pick(TREE_KINDS)); }
-   r.state='back'; r.go([home],1.4,()=>{ if(r.cargo){ b.outBuf[r.cargo]+=r.cargo==='beeren'?2:1; r.carry(null);} r.state='atwork'; b.cool=1; });
+   r.state='back'; r.go([home],WORK_SPD,()=>{ if(r.cargo){ b.outBuf[r.cargo]+=r.cargo==='beeren'?2:1; r.carry(null);} r.state='atwork'; b.cool=1; });
   }
  }
 }
