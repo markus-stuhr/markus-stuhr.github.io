@@ -247,7 +247,7 @@ async function loadAll(){
  const byName=n=>HUMAN.find(c=>c.name===n);
  HUMAN.push(part(byName('Running_A'),'Run_Legs',false),part(byName('Idle_A'),'Idle_Legs',false),part(byName('Holding_A'),'Hold_Arms',true));
  for(const k of ['h1','h2','h3']) CLIPS[k]=HUMAN;
- for(const m of FOREST_MATS){ if(/^(Green|DarkGreen)$/.test(m.name)) m.color.multiplyScalar(1.45); patchForest(m); }
+ for(const m of FOREST_MATS){ if(/^(Green|DarkGreen)$/.test(m.name)) m.color.set(0xffffff); patchForest(m); }
  // Herbstlaub der Ultimate-Nature-Bäume ebenso aufhellen
  for(const k in TPL) if(/^[cb]\d[as]?$/.test(k)) TPL[k].traverse(o=>{ if(o.isMesh) for(const mt of [].concat(o.material)) if(/^(Orange|Yellow|Red)$/.test(mt.name)&&!mt.userData.lit){ mt.color.multiplyScalar(1.3); mt.userData.lit=1; } else if(mt.name==='Snow') mt.color.set(0xe4ebf3); });
  // Blätter: Alpha ausschneiden, rote TwistedTree-Blätter durch grüne ersetzen
@@ -264,18 +264,22 @@ class Inst{
   this.parts=[]; this.n=0; this.free=[]; this.cap=cap; tpl.updateMatrixWorld(true);
   tpl.traverse(o=>{ if(o.isMesh){ const im=new THREE.InstancedMesh(o.geometry,o.material,cap); im.count=0;
    im.castShadow=cast; im.receiveShadow=true; im.frustumCulled=false; scene.add(im);
-   this.parts.push({im,local:o.matrixWorld.clone(),leaf:/^(Green|DarkGreen)$/.test(o.material.name)}); }});
+   this.parts.push({im,local:o.matrixWorld.clone(),leaf:/^(Green|DarkGreen)$/.test(o.material.name)?(o.material.name==='DarkGreen'?.7:1):0}); }});
  }
  add(m){ const id=this.free.length?this.free.pop():this.n++; if(id>=this.cap) return -1; this.set(id,m);
   for(const p of this.parts) p.im.count=Math.max(p.im.count,id+1); return id; }
  set(id,m){ for(const p of this.parts){ _m.multiplyMatrices(m,p.local); p.im.setMatrixAt(id,_m); p.im.instanceMatrix.needsUpdate=true;
-  if(p.leaf){ p.im.setColorAt(id,leafColor(id)); p.im.instanceColor.needsUpdate=true; } } }
+  if(p.leaf){ p.im.setColorAt(id,leafColor(id,p.leaf)); p.im.instanceColor.needsUpdate=true; } } }
  remove(id){ if(id<0) return; for(const p of this.parts){ p.im.setMatrixAt(id,ZERO); p.im.instanceMatrix.needsUpdate=true; } this.free.push(id); }
 }
-// Laubfarbe je Baum: vom Grundgrün bis deutlich heller/frischer, fest an der Instanz-ID (gleich in allen Jahreszeit-Varianten)
+// Laubfarbe je Baum: stufenloser Verlauf zwischen dunklem Waldgrün und warmem Hellgrün.
+// Die Laub-Materialien sind weiß, die Farbe kommt ganz aus instanceColor (bzw. bei Kronen-Klonen aus einer Materialkopie).
+const LEAF_DARK=new THREE.Color('#3f6b2c'), LEAF_LIGHT=new THREE.Color('#a8d35a');
 const _lc=new THREE.Color();
-function leafColor(id){ const h=Math.abs(Math.sin(id*12.9898+3.7)*43758.5453)%1, h2=Math.abs(Math.sin(id*78.233+1.1)*12345.678)%1;
- const k=.95+h*.8; return _lc.setRGB(k*(1+h2*.25),k*(1+h2*.12),k*.95); }
+const leafT=id=>Math.abs(Math.sin(id*12.9898+3.7)*43758.5453)%1;
+function leafColor(id,k=1){ return _lc.copy(LEAF_DARK).lerp(LEAF_LIGHT,leafT(id)).multiplyScalar(k); }
+function tintCrown(o){ const t=Math.random(); o.traverse(m=>{ if(!m.isMesh) return; const mt=m.material; if(!/^(Green|DarkGreen)$/.test(mt.name)) return;
+ m.material=mt.clone(); m.material.color.copy(LEAF_DARK).lerp(LEAF_LIGHT,t).multiplyScalar(mt.name==='DarkGreen'?.7:1); }); return o; }
 const mat4=(x,z,ry=0,s=1,y=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(s,s,s));
 const INST={};
 // Baum mit Varianten je Jahreszeit (normal, Herbst, Winter): gleiche Instanz-IDs in allen Varianten, sichtbar ist nur eine
@@ -373,7 +377,7 @@ function stumpHouse(){
  const doorB=new THREE.Mesh(new THREE.BoxGeometry(.4,.38,.08),darkWood); doorB.position.set(0,.19,.6);
  const win=new THREE.Mesh(new THREE.CircleGeometry(.11,14),glowMat); win.position.set(.27,.85,.53); win.rotation.y=.45;
  g.add(door,doorB,win);
- const crown=clone(seasonKey(pick(['c1','c3','c4']))); crown.scale.setScalar(.95); crown.position.y=.15; g.add(crown);
+ const crown=tintCrown(clone(seasonKey(pick(['c1','c3','c4'])))); crown.scale.setScalar(.95); crown.position.y=.15; g.add(crown);
  const roots=new THREE.Mesh(new THREE.TorusGeometry(.62,.13,6,14),barkMat); roots.rotation.x=Math.PI/2; roots.position.y=.06; g.add(roots);
  shadowAll(g); return g;
 }
@@ -446,7 +450,7 @@ function grossVisual(b){
  });
  // Krone: mehrere große Kronen ganz oben
  const cy=top-1.0;
- [[0,0,1.25],[1.3,.3,.85],[-1.2,.6,.9],[.2,-1.3,.85]].forEach(([x,z,s])=>{ const c=clone(seasonKey('c3')); c.scale.setScalar(s); c.position.set(x,H-1.25*s,z); c.rotation.y=rnd(6.28); g.add(c); });
+ [[0,0,1.25],[1.3,.3,.85],[-1.2,.6,.9],[.2,-1.3,.85]].forEach(([x,z,s])=>{ const c=tintCrown(clone(seasonKey('c3'))); c.scale.setScalar(s); c.position.set(x,H-1.25*s,z); c.rotation.y=rnd(6.28); g.add(c); });
  shadowAll(g); steps.receiveShadow=true;
  return g;
 }
