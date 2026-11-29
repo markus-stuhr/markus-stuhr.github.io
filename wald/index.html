@@ -263,13 +263,19 @@ class Inst{
  constructor(tpl,cap,cast=true){
   this.parts=[]; this.n=0; this.free=[]; this.cap=cap; tpl.updateMatrixWorld(true);
   tpl.traverse(o=>{ if(o.isMesh){ const im=new THREE.InstancedMesh(o.geometry,o.material,cap); im.count=0;
-   im.castShadow=cast; im.receiveShadow=true; im.frustumCulled=false; scene.add(im); this.parts.push({im,local:o.matrixWorld.clone()}); }});
+   im.castShadow=cast; im.receiveShadow=true; im.frustumCulled=false; scene.add(im);
+   this.parts.push({im,local:o.matrixWorld.clone(),leaf:/^(Green|DarkGreen)$/.test(o.material.name)}); }});
  }
  add(m){ const id=this.free.length?this.free.pop():this.n++; if(id>=this.cap) return -1; this.set(id,m);
   for(const p of this.parts) p.im.count=Math.max(p.im.count,id+1); return id; }
- set(id,m){ for(const p of this.parts){ _m.multiplyMatrices(m,p.local); p.im.setMatrixAt(id,_m); p.im.instanceMatrix.needsUpdate=true; } }
+ set(id,m){ for(const p of this.parts){ _m.multiplyMatrices(m,p.local); p.im.setMatrixAt(id,_m); p.im.instanceMatrix.needsUpdate=true;
+  if(p.leaf){ p.im.setColorAt(id,leafColor(id)); p.im.instanceColor.needsUpdate=true; } } }
  remove(id){ if(id<0) return; for(const p of this.parts){ p.im.setMatrixAt(id,ZERO); p.im.instanceMatrix.needsUpdate=true; } this.free.push(id); }
 }
+// Laubfarbe je Baum: vom Grundgrün bis deutlich heller/frischer, fest an der Instanz-ID (gleich in allen Jahreszeit-Varianten)
+const _lc=new THREE.Color();
+function leafColor(id){ const h=Math.abs(Math.sin(id*12.9898+3.7)*43758.5453)%1, h2=Math.abs(Math.sin(id*78.233+1.1)*12345.678)%1;
+ const k=.95+h*.8; return _lc.setRGB(k*(1+h2*.25),k*(1+h2*.12),k*.95); }
 const mat4=(x,z,ry=0,s=1,y=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(s,s,s));
 const INST={};
 // Baum mit Varianten je Jahreszeit (normal, Herbst, Winter): gleiche Instanz-IDs in allen Varianten, sichtbar ist nur eine
