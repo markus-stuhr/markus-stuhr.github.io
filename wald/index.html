@@ -337,7 +337,9 @@ const stock={}; WK.forEach(k=>stock[k]=0);
 const lagerRes={}; WK.forEach(k=>lagerRes[k]=0);
 const lagerIn={}; WK.forEach(k=>lagerIn[k]=0);
 let simT=0, speed=1, season=0, unlocked=false, winterHunger=false, wintersSurvived=0, totalBrot=0;
-let SITE=null;
+let SITES=[], SITE=null; // SITE = erster Bauplatz (Startweg führt dorthin)
+const siteAt=(x0,z0)=>SITES.find(t=>t.x0===x0&&t.z0===z0);
+const siteNear=p=>{ let best=null,bd=3.2; for(const t of SITES){ if(t.used) continue; const d=Math.hypot(p.x-t.cx,p.z-t.cz); if(d<bd){bd=d;best=t;} } return best; };
 
 function treeMatrix(t){ const s=t.s*(0.25+0.75*t.growth); return mat4(t.x,t.z,t.ry,s); }
 function addTree(i,j,growth=1,kind){
@@ -454,7 +456,8 @@ function grossVisual(b){
  });
  // Krone: mehrere große Kronen ganz oben
  const cy=top-1.0;
- [[0,0,1.25],[1.3,.3,.85],[-1.2,.6,.9],[.2,-1.3,.85]].forEach(([x,z,s])=>{ const c=tintCrown(clone(seasonKey('c3'))); c.scale.setScalar(s); c.position.set(x,H-1.25*s,z); c.rotation.y=rnd(6.28); g.add(c); });
+ const cs=1+Math.max(0,b.floors.length-3)*.22;
+ [[0,0,1.25],[1.3,.3,.85],[-1.2,.6,.9],[.2,-1.3,.85]].forEach(([x,z,s0])=>{ const s=s0*cs; x*=cs; z*=cs; const c=tintCrown(clone(seasonKey('c3'))); c.scale.setScalar(s); c.position.set(x,H-1.25*s,z); c.rotation.y=rnd(6.28); g.add(c); });
  shadowAll(g); steps.receiveShadow=true;
  return g;
 }
@@ -483,7 +486,7 @@ function newBuilding(key,x0,z0,opts={}){
   for(let j=z0;j<z0+size;j++) for(let i=x0;i<x0+size;i++){ clearTile(i,j); path[idx(i,j)]=0; occ[idx(i,j)]={k:'b',o:b}; }
   clearTile(b.door.i,b.door.j); path[idx(b.door.i,b.door.j)]=1;
  }
- if(key==='gross'){ b.floors=[null,null,null]; SITE.used=true; }
+ if(key==='gross'){ b.floors=[null,null,null]; const st=siteAt(x0,z0); if(st) st.used=true; }
  if(opts.built){ b.built=true; b.buildT=1; WK.forEach(k=>b.need[k]=0); }
  buildings.push(b);
  if(!b.parent){ refreshVisual(b); rebuildPaths(); } else refreshVisual(b);
@@ -491,7 +494,7 @@ function newBuilding(key,x0,z0,opts={}){
 }
 function canPlace(key,x0,z0){
  const def=DEFS[key]; const size=def.size||2;
- if(key==='gross') return SITE && !SITE.used && x0===SITE.x0 && z0===SITE.z0;
+ if(key==='gross'){ const st=siteAt(x0,z0); return !!st && !st.used; }
  for(let j=z0;j<=z0+size;j++) for(let i=x0;i<x0+size;i++){
   if(j===z0+size && i!==x0) continue;
   if(!inb(i,j)) return false; const o=occ[idx(i,j)];
@@ -509,7 +512,7 @@ function removeBuilding(b){
  if(b.worker){ const w=b.worker; b.worker=null; if(w.target){ w.target.res=false; } w.role='carrier'; w.state='idle'; w.work=null; w.carry(null); w.route=[]; w.at=null; if(b.parent){ w.route=helixRoute(b.parent,w.pos.y,0); } }
  if(b.parent){ b.parent.floors[b.floor]=null; }
  else { for(let j=b.z0;j<b.z0+b.size;j++) for(let i=b.x0;i<b.x0+b.size;i++) occ[idx(i,j)]=b.key==='gross'?{k:'site'}:null;
-  if(b.key==='gross') SITE.used=false; if(b.mesh) scene.remove(b.mesh); }
+  if(b.key==='gross'){ const st=siteAt(b.x0,b.z0); if(st) st.used=false; } if(b.mesh) scene.remove(b.mesh); }
  // Bereits gelieferte Baustoffe zur Hälfte zurück ins Lager
  WK.forEach(k=>{ stock[k]=Math.min(LAGER_CAP,stock[k]+Math.floor(b.deliv[k]/2)); });
  buildings.splice(buildings.indexOf(b),1);
@@ -952,10 +955,11 @@ addEventListener('pointerup',e=>{
  if(moved>7||btn!==0) return;
  const p=groundAt(e); if(!p) return;
  if(tool&&tool!=='weg'&&tool!=='abriss'){
-  const {x0,z0}=tool==='gross'?{x0:SITE.x0,z0:SITE.z0}:originFor(tool,p);
-  if(tool==='gross'&&Math.hypot(p.x-SITE.cx,p.z-SITE.cz)>3){ toast('Großbäume wachsen nur auf dem leuchtenden Bauplatz.'); return; }
+  const st=tool==='gross'?siteNear(p):null;
+  if(tool==='gross'&&!st){ toast('Großbäume wachsen nur auf den leuchtenden Bauplätzen.'); return; }
+  const {x0,z0}=st?{x0:st.x0,z0:st.z0}:originFor(tool,p);
   if(!canPlace(tool,x0,z0)){ toast('Hier ist kein Platz.'); return; }
-  const b=newBuilding(tool,x0,z0); if(tool==='gross'){ SITE.used=true; setTool(null); selected=b; renderInfo(); }
+  const b=newBuilding(tool,x0,z0); if(tool==='gross'){ setTool(null); selected=b; renderInfo(); }
   if(!b.connected) toast('Nicht verbunden – zieh einen Weg zum Eingang.');
   return;
  }
@@ -977,7 +981,8 @@ canvas.addEventListener('pointermove',e=>{
  if(!tool||tool==='abriss'){ ghost.visible=false; ring.visible=false; return; }
  const p=groundAt(e); if(!p) return;
  if(tool==='weg'){ const t=tileOf(p); const q=tpos(t.i,t.j); ghost.scale.set(1,1,1); ghost.position.set(q.x,.15,q.z); ghost.visible=true; ghost.material.color.set(0xd8b06a); return; }
- const def=DEFS[tool]; const s=def.size||2; const {x0,z0}=tool==='gross'?{x0:SITE.x0,z0:SITE.z0}:originFor(tool,p);
+ const def=DEFS[tool]; const s=def.size||2; const st=tool==='gross'?(siteNear(p)||SITES.find(t=>!t.used)):null; if(tool==='gross'&&!st){ ghost.visible=false; return; }
+ const {x0,z0}=st?{x0:st.x0,z0:st.z0}:originFor(tool,p);
  const ok=canPlace(tool,x0,z0); ghost.visible=true; ghost.scale.set(s,1,s); ghost.position.set(x0-HALF+s/2,.15,z0-HALF+s/2);
  ghost.material.color.set(ok?0x8fd14f:0xd9573b);
  const r=def.radius||def.park; if(r){ ring.visible=true; ring.scale.setScalar(r); ring.position.x=ghost.position.x; ring.position.z=ghost.position.z; } else ring.visible=false;
@@ -990,10 +995,12 @@ function makeWorld(){
  for(const k of ['flower3','flower4','mushC','mushL','rock1','rock2','fern','grass','clover','clover2']) INST[k]=new Inst(TPL[k],900,k.startsWith('rock')||k.startsWith('bush'));
  const stumpT=new THREE.Group(); const sm=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,.25,8),barkMat); sm.position.y=.12; stumpT.add(sm); INST.stump=new Inst(stumpT,300);
  const c=HALF;
- SITE={x0:c+4,z0:c+3,used:false}; SITE.cx=SITE.x0-HALF+2; SITE.cz=SITE.z0-HALF+2;
- siteMarker.position.x=SITE.cx; siteMarker.position.z=SITE.cz;
- for(let j=SITE.z0;j<SITE.z0+4;j++) for(let i=SITE.x0;i<SITE.x0+4;i++) occ[idx(i,j)]={k:'site'};
- const clear=(i,j)=>Math.hypot(i-c,j-c-1)<6.5 || (i>=SITE.x0-1&&i<=SITE.x0+4&&j>=SITE.z0-1&&j<=SITE.z0+5);
+ // Drei Großbaum-Bauplätze (Lichtungen)
+ SITES=[[c+4,c+3],[c-11,c+4],[c-3,c-12]].map(([x0,z0])=>{ const t={x0,z0,used:false,cx:x0-HALF+2,cz:z0-HALF+2};
+  t.marker=siteMarker.clone(); t.marker.position.set(t.cx,.07,t.cz); scene.add(t.marker);
+  for(let j=z0;j<z0+4;j++) for(let i=x0;i<x0+4;i++) occ[idx(i,j)]={k:'site'}; return t; });
+ SITE=SITES[0]; siteMarker.visible=false;
+ const clear=(i,j)=>Math.hypot(i-c,j-c-1)<6.5 || SITES.some(t=>i>=t.x0-1&&i<=t.x0+4&&j>=t.z0-1&&j<=t.z0+5);
  // Wald (Rauschen), Lichtung in der Mitte
  for(let j=0;j<N;j++) for(let i=0;i<N;i++){
   if(occ[idx(i,j)]||clear(i,j)) continue;
@@ -1025,6 +1032,41 @@ function makeWorld(){
  controls.target.set(0,0,2); controls.update();
 }
 
+// ---------------------------------------------------------------- Demo-Zustand (?demo): späte Siedlung mit drei Großbäumen
+function connectPath(i0,j0){
+ // kürzester Weg über freie Kacheln (Bäume/Deko werden gerodet) bis zum bestehenden, mit dem Lager verbundenen Netz
+ recomputeConnections(); if(reach[idx(i0,j0)]) return true;
+ const prev=new Int32Array(N*N).fill(-1), s0=idx(i0,j0); prev[s0]=s0; const q=[s0]; let h=0, hit=-1;
+ while(h<q.length){ const c=q[h++]; if(reach[c]){ hit=c; break; } const i=c%N, j=(c/N)|0;
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=i+di,b=j+dj; if(!inb(a,b)) continue; const n=idx(a,b); if(prev[n]>=0) continue;
+   const o=occ[n]; if(o&&(o.k==='b'||o.k==='site')&&!path[n]) continue; prev[n]=c; q.push(n); } }
+ if(hit<0) return false;
+ for(let c=hit;c!==s0;c=prev[c]){ const i=c%N,j=(c/N)|0; if(occ[c]?.k==='tree'||occ[c]?.k==='bush') clearTile(i,j); clearDecor(i,j); path[c]=1; }
+ rebuildPaths(); return true;
+}
+function buildDemo(){
+ unlocked=true; const B=(k,x,z)=>{ if(!canPlace(k,x,z)) return null; const b=newBuilding(k,x,z,{built:true}); connectPath(b.door.i,b.door.j); return b; };
+ const c=HALF;
+ // Großbäume mit Etagen
+ const plan=[[0,['baecker','wohn','parket','wohn','wohn']],[1,['wohn','wohn','parket','wohn']],[2,['baecker','wohn','wohn','parket','wohn','wohn']]];
+ for(const [si,mods] of plan){ const t=SITES[si]; const g=newBuilding('gross',t.x0,t.z0,{built:true}); g.floors=mods.map(()=>null);
+  mods.forEach((m,k)=>{ const f=newBuilding(m,0,0,{parent:g,floor:k,built:true}); g.floors[k]=f; }); refreshVisual(g); connectPath(g.door.i,g.door.j); }
+ // Betriebe und Hütten rund um die Lichtung
+ [['holz',c-9,c-1],['holz',c+8,c-4],['foerster',c-12,c-2],['saege',c+1,c+3],['brunnen',c-3,c+3],['brunnen',c+7,c+8],
+  ['sammler',c-7,c+7],['sammler',c+2,c-8],['feld',c-7,c-7],['feld',c+6,c-9],['muehle',c-4,c-7],['park',c-1,c+7],['park',c+10,c+1],
+  ['huette',c-9,c+3],['huette',c+9,c+4],['huette',c+1,c-4],['huette',c-5,c+9],['lager',c-12,c+9]].forEach(([k,x,z])=>B(k,x,z));
+ // spätere Gebäude können frühere Wege überbaut haben: alle Türen nochmal anbinden
+ for(let pass=0;pass<2;pass++) for(const b of buildings) if(!b.parent) connectPath(b.door.i,b.door.j);
+ recomputeConnections();
+ // Bewohner: Häuser füllen, Großbaum-Wohnungen und ein Teil der Hütten sind Moosler
+ for(const b of buildings){ if(!b.def.house) continue; b.stand=(b.parent||Math.random()<.4)?'m':'s'; b.happy=.85+Math.random()*.15;
+  const w=houseWants(b); for(const k in w) b.inBuf[k]=w[k]; while(b.residents.length<capOf(b)) spawnResident(b); b.residents.forEach(r=>{ r.setStand(b.stand); r.anim=null; }); }
+ Object.assign(stock,{stamm:34,bretter:46,beeren:28,wasser:22,getreide:12,mehl:9,brot:16});
+ simT=SEASON_LEN*4+SEASON_LEN*.35; totalBrot=40;
+ for(let k=0;k<700;k++) step(.05);   // Arbeiter an ihre Plätze, Träger unterwegs
+ controls.target.set(-2,1,1); camera.position.set(-2,30,30); controls.update();
+}
+
 // Sanftes Ausweichen: nur die Darstellung wird seitlich versetzt, Wege und Logik bleiben unberührt
 const _p=new THREE.Vector3(), _d=new THREE.Vector3();
 function spreadOut(dt){
@@ -1053,7 +1095,7 @@ function frame(){
  seasonFrame(dt);
  sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(new THREE.Vector3(-18,30,12));
  if(selected&&buildings.includes(selected)){ const s=selected.parent||selected; selRing.visible=true; selRing.position.x=s.cx; selRing.position.z=s.cz; selRing.scale.setScalar(s.size===4?2.2:1); } else selRing.visible=false;
- siteMarker.visible=!SITE.used; if(!SITE.used) siteMarker.rotation.z+=dt*.3;
+ for(const t of SITES){ t.marker.visible=!t.used; if(!t.used) t.marker.rotation.z+=dt*.3; }
  uiT-=dt; if(uiT<=0){ uiT=.4; renderTop(); if(selected) renderInfo(); }
  controls.update(); renderer.render(scene,camera);
  requestAnimationFrame(frame);
@@ -1063,7 +1105,7 @@ function frame(){
 window.__wald={step,trees,controls,camera,get state(){return {simT,season,stock:{...stock},residents:residents.length,buildings:buildings.map(b=>b.key+(b.built?'':'*'))};},buildings,residents,stock,newBuilding,setTool,tpos,path,rebuildPaths,unlock:()=>{unlocked=true;renderBuild();}};
 
 $('#go').onclick=()=>$('#intro').remove();
-loadAll().then(()=>{ makeWorld(); renderBuild(); renderGoals(); renderTop(); $('#loading').remove(); frame(); })
+loadAll().then(()=>{ makeWorld(); if(new URLSearchParams(location.search).has('demo')){ buildDemo(); $('#intro')?.remove(); } renderBuild(); renderGoals(); renderTop(); $('#loading').remove(); frame(); })
  .catch(e=>{ $('#loading').innerHTML='Fehler beim Laden: '+e.message; console.error(e); });
 </script>
 </body>
