@@ -526,8 +526,8 @@ let resId=0;
 class Res{
  constructor(home,pos){
   this.id=++resId; this.home=home; this.pos=pos.clone(); this.role='carrier'; this.state='idle'; this.route=[]; this.job=null; this.at=null;
-  this.work=null; this.cargo=null; this.root=new THREE.Group(); scene.add(this.root); this.box=new THREE.Mesh(boxGeo,wareMats.stamm);
-  this.box.position.y=.72; this.box.castShadow=true; this.box.visible=false; this.root.add(this.box); this.stand=null; this.setStand(home?.stand||'s'); this.root.position.copy(this.pos);
+  this.work=null; this.cargo=null; this.off=new THREE.Vector3(); this.root=new THREE.Group(); scene.add(this.root); this.box=new THREE.Mesh(boxGeo,wareMats.stamm);
+  this.box.position.y=.6; this.box.castShadow=true; this.box.visible=false; this.root.add(this.box); this.stand=null; this.setStand(home?.stand||'s'); this.root.position.copy(this.pos);
   this.name=pick(['Mopsi','Pilzi','Knolle','Moosbart','Hutzel','Tüpfel','Lamella','Sporo','Krempel','Wurzel','Fichti','Zapfen','Bömmel','Schirmi','Flechte','Tau','Bucheckle','Rindo']);
  }
  setStand(s){
@@ -551,7 +551,7 @@ class Res{
   } else { this.moving=false; if(this.done){ const f=this.done; this.done=null; f(); } }
  }
  frame(dt){
-  this.root.position.copy(this.pos);
+  this.root.position.copy(this.pos).add(this.off);
   if(this.face!==undefined){ let a=this.face-this.root.rotation.y; a=Math.atan2(Math.sin(a),Math.cos(a)); this.root.rotation.y+=a*Math.min(1,dt*10); }
   if(this.moving) this.play('walk'); else if(this.anim) this.play(this.anim); else this.play('idle');
   this.mixer.update(dt);
@@ -995,12 +995,30 @@ function makeWorld(){
  controls.target.set(0,0,2); controls.update();
 }
 
+// Sanftes Ausweichen: nur die Darstellung wird seitlich versetzt, Wege und Logik bleiben unberührt
+const _p=new THREE.Vector3(), _d=new THREE.Vector3();
+function spreadOut(dt){
+ const R0=.55, n=residents.length;
+ for(let a=0;a<n;a++){ const r=residents[a]; _p.set(0,0,0);
+  for(let b=0;b<n;b++){ if(a===b) continue; const o=residents[b];
+   if(Math.abs(r.pos.y-o.pos.y)>.5) continue;
+   _d.set(r.pos.x+r.off.x-o.pos.x-o.off.x,0,r.pos.z+r.off.z-o.pos.z-o.off.z); let d=_d.length();
+   if(d>=R0) continue; if(d<1e-4){ _d.set(Math.sin(r.id*7.1),0,Math.cos(r.id*7.1)); d=1e-4; } else _d.multiplyScalar(1/d);
+   _p.addScaledVector(_d,R0-d); }
+  r.off.addScaledVector(_p,Math.min(1,dt*5));
+  r.off.multiplyScalar(Math.max(0,1-dt*(r.moving?1.2:.25)));
+  if(r.off.length()>.55) r.off.setLength(.55);
+  if(r.pos.y>.05) r.off.multiplyScalar(.5);
+ }
+}
+
 // ---------------------------------------------------------------- Schleife
 let last=performance.now(), acc=0;
 function frame(){
  const now=performance.now(); const dt=Math.min(.1,(now-last)/1000); last=now;
  acc+=dt*speed; let n=0; while(acc>=.05&&n<30){ step(.05); acc-=.05; n++; } if(n>=30) acc=0;
  const vdt=dt*(speed||0);
+ spreadOut(dt);
  for(const r of residents) r.frame(speed?vdt:0);
  seasonFrame(dt);
  sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(new THREE.Vector3(-18,30,12));

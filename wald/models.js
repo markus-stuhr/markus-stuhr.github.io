@@ -3,9 +3,9 @@ const SN='models/Stylized_Nature_MegaKit/', KK='models/KayKit_Forest_Nature_Pack
 
 // key: [Datei, Normierung {h: Zielhöhe | w: Zielbreite}, Gruppe, Verwendung, Art der Darstellung]
 export const MODELS={
- h1:['models/fav/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue.glb',{h:.9},'Wesen','Sprössling (Figur 1)','Klon je Wesen'],
- h2:['models/fav/Custom_Characters/Characters/gltf/Redhead_Adventurer.glb',{h:.88},'Wesen','Sprössling (Figur 2)','Klon je Wesen'],
- h3:['models/fav/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb',{h:.9},'Wesen','Moosler','Klon je Wesen'],
+ h1:['models/fav/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue.glb',{h:.62},'Wesen','Sprössling (Figur 1)','Klon je Wesen'],
+ h2:['models/fav/Custom_Characters/Characters/gltf/Redhead_Adventurer.glb',{h:.6},'Wesen','Sprössling (Figur 2)','Klon je Wesen'],
+ h3:['models/fav/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb',{h:.64},'Wesen','Moosler','Klon je Wesen'],
  rigGen:['models/fav/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb',{h:1},'Animation','Clips Idle, Interact, PickUp','nur Clips'],
  rigMove:['models/fav/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb',{h:1},'Animation','Clips Walking, Jump','nur Clips'],
  rigTools:['models/fav/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_Tools.glb',{h:1},'Animation','Clips Chopping, Digging, Working','nur Clips'],
