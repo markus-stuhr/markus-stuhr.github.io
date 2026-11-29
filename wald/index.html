@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Waldwesen – Aufbauspiel</title>
+<script defer src="/analytics.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2f3a1f;--paper:#f6efd9;--paper2:#ebe0bf;--line:#c9b98a;--moss:#5f7d2e;--moss2:#7fa040;--warn:#b5482b;--sky:#bcd9c8}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#9cc3a8;font-family:Nunito,system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{background:var(--paper);border:2px solid var(--line);border-radius:14px;box-shadow:0 4px 18px rgba(40,50,20,.25)}
+#top{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;pointer-events:none}
+#top>*{pointer-events:auto}
+#wares{display:flex;gap:4px;flex-wrap:wrap;padding:5px 8px}
+.ware{display:flex;align-items:center;gap:3px;font-weight:800;font-size:14px;padding:1px 6px;border-radius:8px;background:var(--paper2);min-width:46px}
+.ware small{font-weight:600;opacity:.6;font-size:10px}
+#pop{padding:5px 10px;font-weight:800;font-size:14px;display:flex;gap:10px;align-items:center}
+#pop .warn{color:var(--warn)}
+#season{padding:5px 10px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px}
+#season .bar{width:70px;height:6px;border-radius:3px;background:var(--paper2);overflow:hidden}
+#season .bar i{display:block;height:100%;background:var(--moss2)}
+#speed{display:flex;gap:2px;padding:3px}
+#speed button,.btn{font:inherit;font-weight:800;border:0;border-radius:9px;background:var(--paper2);color:var(--ink);padding:4px 9px;cursor:pointer}
+#speed button.on{background:var(--moss);color:#fff}
+.btn:hover{filter:brightness(.95)}
+.btn.primary{background:var(--moss);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+#build{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:6px;overflow-x:auto;padding:6px;scrollbar-width:thin}
+.tool{flex:0 0 auto;min-width:88px;border:2px solid transparent;border-radius:11px;background:var(--paper2);padding:5px 8px;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.tool b{display:block;font-size:13px}
+.tool span{font-size:11px;opacity:.75;white-space:nowrap}
+.tool.on{border-color:var(--moss);background:#e3ecc6}
+.tool.locked{opacity:.45}
+#info{position:fixed;right:8px;top:64px;width:300px;max-height:calc(100% - 150px);overflow:auto;padding:12px 14px;display:none}
+#info h2{margin:0 0 2px;font-size:18px}
+#info .sub{font-size:12px;opacity:.7;margin-bottom:8px}
+#info .row{display:flex;justify-content:space-between;font-size:13px;margin:3px 0}
+.status{font-size:13px;font-weight:700;padding:4px 8px;border-radius:8px;background:#e3ecc6;margin:6px 0}
+.status.bad{background:#f3d6c8;color:var(--warn)}
+.meter{height:8px;border-radius:4px;background:var(--paper2);overflow:hidden;margin:2px 0 6px}
+.meter i{display:block;height:100%;background:var(--moss2)}
+.x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:20px;cursor:pointer;color:var(--ink)}
+.floor{border:2px solid var(--line);border-radius:10px;padding:6px 8px;margin:6px 0;background:#fbf6e6;position:relative}
+.floor.empty{border-style:dashed;background:transparent}
+.floor h4{margin:0 0 3px;font-size:13px}
+.floor .mods{display:flex;gap:4px;flex-wrap:wrap}
+.floor .mods .btn{font-size:11px;padding:3px 6px}
+.trunk{width:16px;background:#7a5536;border-radius:3px;position:absolute;left:-12px;top:-6px;bottom:-6px;display:none}
+#toasts{position:fixed;left:50%;top:70px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+.toast{padding:7px 14px;font-weight:800;font-size:14px;animation:tin .3s ease}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+#hint{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);padding:5px 12px;font-size:13px;font-weight:700;display:none;white-space:nowrap}
+#goals{position:fixed;left:8px;top:64px;padding:8px 12px;font-size:12px;width:200px}
+#goals h3{margin:0 0 4px;font-size:13px}
+#goals div{margin:2px 0;opacity:.75}
+#goals div.done{opacity:1;color:var(--moss);font-weight:800}
+#goals .tog{cursor:pointer}
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(40,55,30,.45);z-index:10}
+#intro .panel{max-width:460px;margin:16px;padding:18px 20px;max-height:90%;overflow:auto}
+#intro h1{margin:0 0 6px;font-size:24px}
+#intro p,#intro li{font-size:14px;line-height:1.45}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#9cc3a8;z-index:20;font-weight:800;font-size:18px;flex-direction:column;gap:10px}
+#loading .meter{width:220px;height:10px}
+@media (max-width:700px){
+ #info{left:8px;right:8px;width:auto;top:auto;bottom:86px;max-height:45%}
+ #goals{display:none}
+ .ware{min-width:0;font-size:12px}
+ #season .bar{width:40px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading"><div>Der Wald wächst …</div><div class="meter"><i id="loadbar" style="width:0"></i></div></div>
+<div id="top">
+ <div id="wares" class="panel"></div>
+ <div id="pop" class="panel"></div>
+ <div id="season" class="panel"></div>
+ <div id="speed" class="panel"><button data-s="0">❚❚</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
+</div>
+<div id="goals" class="panel"></div>
+<div id="build" class="panel"></div>
+<div id="info" class="panel"></div>
+<div id="hint" class="panel"></div>
+<div id="toasts"></div>
+<div id="intro">
+ <div class="panel">
+  <h1>🍄 Waldwesen</h1>
+  <p>Lass eine Siedlung kleiner Waldwesen wachsen. Jede Ware wird von einem Wesen getragen – du siehst die Wirtschaft fließen.</p>
+  <ul>
+   <li><b>Wege</b> verbinden alles mit dem Lager. Nur verbundene Gebäude arbeiten.</li>
+   <li><b>Sprösslinge</b> brauchen Beeren und Wasser. Mit einem <b>Park</b> in der Nähe und guter Laune werden sie zu <b>Mooslern</b> – die wollen Brot.</li>
+   <li>Ab 10 Bewohnern darfst du den <b>Großbaum</b> auf dem leuchtenden Bauplatz anlegen: Etagen für Wohnstube, Bäckerei und Park.</li>
+   <li>Im <b>Winter</b> wächst nichts und die Hütten brauchen Holz zum Heizen – sorg vor!</li>
+  </ul>
+  <p style="font-size:12px;opacity:.75">Ziehen = verschieben · Rechtsklick/zwei Finger = drehen · Rad/Pinch = zoomen · Esc = Werkzeug weg</p>
+  <button class="btn primary" id="go" style="font-size:16px;padding:8px 18px">Los geht's</button>
+ </div>
+</div>
+
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.167.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
+import {MapControls} from 'three/addons/controls/MapControls.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+// ---------------------------------------------------------------- Grundlagen
+const N=44, HALF=N/2;
+const idx=(i,j)=>j*N+i;
+const inb=(i,j)=>i>=0&&j>=0&&i<N&&j<N;
+const tpos=(i,j,y=0)=>new THREE.Vector3(i-HALF+.5,y,j-HALF+.5);
+const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const $=s=>document.querySelector(s);
+
+const WARES={
+ stamm:{n:'Stamm',e:'🪵',c:0x8a5a33},bretter:{n:'Bretter',e:'🪚',c:0xe0b469},
+ beeren:{n:'Beeren',e:'🫐',c:0x5546b8},wasser:{n:'Wasser',e:'💧',c:0x4aa8e0},
+ getreide:{n:'Getreide',e:'🌾',c:0xe6c45a},mehl:{n:'Mehl',e:'🥣',c:0xf4f1e6},brot:{n:'Brot',e:'🍞',c:0xb8742e}};
+const WK=Object.keys(WARES);
+const DEFS={
+ weg:{n:'Weg',d:'Ziehen, um Pfade zu legen. Träger laufen nur auf Wegen.',tool:true,costTxt:'gratis'},
+ lager:{n:'Lager',d:'Nimmt alle Waren auf (max. 60 je Ware).',cost:{bretter:6,stamm:4},lager:true},
+ huette:{n:'Hüttenbaum',d:'Wohnbaum für 3 Waldwesen (Moosler: 4).',cost:{bretter:4,stamm:2},house:3},
+ holz:{n:'Holzfäller',d:'Fällt Bäume im Umkreis → Stamm.',cost:{bretter:3,stamm:2},worker:'holz',radius:8},
+ foerster:{n:'Förster',d:'Pflanzt im Umkreis neue Bäume.',cost:{bretter:3},worker:'foerster',radius:6},
+ sammler:{n:'Sammler',d:'Pflückt Beeren im Umkreis. Büsche wachsen nach – nur nicht im Winter.',cost:{bretter:2,stamm:2},worker:'sammler',radius:8},
+ saege:{n:'Sägewerk',d:'1 Stamm → 2 Bretter.',cost:{bretter:3,stamm:4},worker:'prod',in:{stamm:1},make:{bretter:2},time:6},
+ brunnen:{n:'Brunnen',d:'Schöpft Wasser.',cost:{bretter:2,stamm:2},worker:'prod',make:{wasser:2},time:7},
+ park:{n:'Park',d:'Blumenwiese: Bewohner im Umkreis werden froher. Pflicht für Moosler.',cost:{bretter:2},park:7},
+ feld:{n:'Bauernhof',d:'Baut Getreide an – nicht im Winter.',cost:{bretter:4,stamm:1},worker:'prod',make:{getreide:1},time:9,nowinter:true,lock:10},
+ muehle:{n:'Mühle',d:'1 Getreide → 1 Mehl.',cost:{bretter:5,stamm:2},worker:'prod',in:{getreide:1},make:{mehl:1},time:6,lock:10},
+ gross:{n:'Großbaum',d:'Nur auf dem leuchtenden Bauplatz. Etagen für Wohnen, Bäckerei und Park.',cost:{bretter:10,stamm:8},gross:true,size:4,lock:10},
+ abriss:{n:'Abriss',d:'Weg oder Gebäude entfernen.',tool:true,costTxt:''},
+};
+const MODS={
+ wohn:{n:'Wohnstube',d:'Wohnung für 5 Waldwesen (Moosler: 6).',cost:{bretter:4},house:5},
+ baecker:{n:'Bäckerei',d:'1 Mehl + 1 Wasser → 2 Brot.',cost:{bretter:5,stamm:1},worker:'prod',in:{mehl:1,wasser:1},make:{brot:2},time:8},
+ parket:{n:'Park-Etage',d:'Hängender Garten: Park für den ganzen Baum und die Umgebung.',cost:{bretter:3},park:8},
+};
+const FLOOR_COST={bretter:6,stamm:4}, MAX_FLOORS=6, FLOOR_H=2.1, FLOOR_Y0=1.9;
+const SEASON_LEN=80, SEASONS=['Frühling','Sommer','Herbst','Winter'], SEASON_ICON=['🌱','☀️','🍂','❄️'];
+const LAGER_CAP=60, MIN_CARRIERS=2, CARRIER_SHARE=.4;
+const minCarriers=()=>Math.max(MIN_CARRIERS,Math.round(residents.length*CARRIER_SHARE));
+const costTxt=c=>Object.entries(c).map(([k,v])=>v+WARES[k].e).join(' ');
+
+// ---------------------------------------------------------------- Renderer
+const canvas=$('#c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();
+const SKY=new THREE.Color(0xbcd9c8);
+scene.background=SKY.clone(); scene.fog=new THREE.Fog(SKY.clone(),45,95);
+const camera=new THREE.PerspectiveCamera(42,1,0.1,300);
+camera.position.set(0,22,22);
+const controls=new MapControls(camera,canvas);
+controls.enableDamping=true; controls.maxPolarAngle=1.25; controls.minDistance=6; controls.maxDistance=60;
+controls.target.set(0,0,2);
+const hemi=new THREE.HemisphereLight(0xeaf6ff,0x4a5a2a,1.3); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1d6,2.2); sun.position.set(-18,30,12); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:90});
+sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.03; scene.add(sun,sun.target);
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize); resize();
+
+// ---------------------------------------------------------------- Modelle
+const draco=new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/libs/draco/gltf/');
+const loader=new GLTFLoader().setDRACOLoader(draco);
+const SN='models/Stylized_Nature_MegaKit/', RTS='models/Ultimate_Fantasy_RTS/', CM='models/Cute_Animated_Monsters_Pack/', CR='models/Ultimate_Crops_Pack/', FB='models/Farm_Buildings_Pack/';
+const MODELS={
+ mush:[CM+'Mushroom.glb',{h:.72}], moos:[CM+'Tree.glb',{h:.85}],
+ storage:[RTS+'Storage_FirstAge_Level1.glb',{w:1.9}], house1:[RTS+'Houses_FirstAge_1_Level1.glb',{w:1.45}],
+ house2:[RTS+'Houses_FirstAge_2_Level1.glb',{w:1.45}], farm:[RTS+'Farm_FirstAge_Level1_Wheat.glb',{w:1.95}],
+ mill:[RTS+'Windmill_FirstAge.glb',{w:1.6}], logs:[RTS+'Logs.glb',{w:.75}], crate:[RTS+'Crate.glb',{h:.3}],
+ barrel:[RTS+'Barrel.glb',{h:.38}], market:[RTS+'Market_FirstAge_Level1.glb',{w:1.8}], well:[FB+'Well.glb',{w:1.2}],
+ berry:[CR+'BushBerries_Crop.glb',{h:.7}], berryH:[CR+'BushBerries_Harvested.glb',{h:.7}],
+ tree1:[SN+'CommonTree_1.gltf',{h:3.4}], tree2:[SN+'CommonTree_2.gltf',{h:3.2}], tree3:[SN+'CommonTree_3.gltf',{h:3.6}],
+ tree4:[SN+'CommonTree_4.gltf',{h:3.3}], pine1:[SN+'Pine_1.gltf',{h:4}], pine3:[SN+'Pine_3.gltf',{h:3.8}],
+ twisted:[SN+'TwistedTree_1.gltf',{h:3.2}], bush:[SN+'Bush_Common.gltf',{h:.7}], bushF:[SN+'Bush_Common_Flowers.gltf',{h:.7}],
+ flower3:[SN+'Flower_3_Group.gltf',{h:.32}], flower4:[SN+'Flower_4_Group.gltf',{h:.32}], mushC:[SN+'Mushroom_Common.gltf',{h:.22}],
+ mushL:[SN+'Mushroom_Laetiporus.gltf',{h:.28}], rock1:[SN+'Rock_Medium_1.gltf',{h:.45}], rock2:[SN+'Rock_Medium_2.gltf',{h:.4}],
+ fern:[SN+'Fern_1.gltf',{h:.45}], grass:[SN+'Grass_Common_Tall.gltf',{h:.35}], clover:[SN+'Clover_1.gltf',{h:.14}],
+};
+const TPL={}, CLIPS={}, LEAF_MATS=new Set();
+function normalize(root,o){
+ const g=new THREE.Group(); g.add(root);
+ root.updateMatrixWorld(true);
+ let box=new THREE.Box3().setFromObject(root), s=box.getSize(new THREE.Vector3());
+ const k=o.h? o.h/s.y : o.w/Math.max(s.x,s.z);
+ root.scale.multiplyScalar(k); root.updateMatrixWorld(true);
+ box=new THREE.Box3().setFromObject(root); const c=box.getCenter(new THREE.Vector3());
+ root.position.x-=c.x; root.position.z-=c.z; root.position.y-=box.min.y;
+ g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true;
+  for(const mt of [].concat(m.material)) if(/Leaves/.test(mt.name)) LEAF_MATS.add(mt); }});
+ g.updateMatrixWorld(true); g.userData.k=k; g.userData.off=root.position.clone();
+ return g;
+}
+async function loadAll(){
+ const keys=Object.keys(MODELS); let done=0; let cropRaw=null;
+ const queue=[...keys];
+ const loadOne=async url=>{ for(let t=0;;t++){ try{ return await loader.loadAsync(url); }catch(e){ if(t>=3) throw e; await new Promise(r=>setTimeout(r,400*(t+1))); } } };
+ const work=async()=>{ while(queue.length){ const k=queue.shift(); await one(k); } };
+ const one=async k=>{
+  const gl=await loadOne(MODELS[k][0]);
+  if(k==='berry'){ cropRaw=gl.scene; $('#loadbar').style.width=(++done/keys.length*100)+'%'; return; }
+  TPL[k]=normalize(gl.scene,MODELS[k][1]); CLIPS[k]=gl.animations;
+  $('#loadbar').style.width=(++done/keys.length*100)+'%';
+ };
+ await Promise.all(Array.from({length:6},work));
+ // Beerenbusch = abgeernteter Busch + Beeren-Schicht im selben Maßstab
+ { const h=TPL.berryH, g=new THREE.Group(); g.add(h.clone());
+   const box=new THREE.Box3().setFromObject(h), sz=box.getSize(new THREE.Vector3()), c=box.getCenter(new THREE.Vector3());
+   const bm=new THREE.MeshStandardMaterial({color:0x3b2f9e,roughness:.35}), bg=new THREE.SphereGeometry(.055,8,6);
+   for(let k=0;k<22;k++){ const u=rnd(6.28), v=rnd(.15,1.35); const s=new THREE.Mesh(bg,bm);
+    s.position.set(c.x+Math.cos(u)*Math.sin(v)*sz.x*.5, box.min.y+sz.y*.45+Math.cos(v)*sz.y*.55, c.z+Math.sin(u)*Math.sin(v)*sz.z*.5); g.add(s); }
+   g.updateMatrixWorld(true); TPL.berry=g; CLIPS.berry=[]; }
+ // Blätter: Alpha ausschneiden, rote TwistedTree-Blätter durch grüne ersetzen
+ const green=[...LEAF_MATS].find(m=>m.name==='Leaves_NormalTree');
+ for(const m of LEAF_MATS){ if(m.name==='Leaves_TwistedTree'&&green){ m.map=green.map; m.color.set(0x9cc070); }
+  m.alphaTest=.5; m.transparent=false; m.side=THREE.DoubleSide; m.needsUpdate=true; }
+}
+const clone=k=>CLIPS[k]?.length? SkeletonUtils.clone(TPL[k]) : TPL[k].clone();
+
+// Instanzen für viele gleiche Dinge (Bäume, Büsche, Deko)
+const _m=new THREE.Matrix4(), ZERO=new THREE.Matrix4().makeScale(0,0,0);
+class Inst{
+ constructor(tpl,cap,cast=true){
+  this.parts=[]; this.n=0; this.free=[]; this.cap=cap; tpl.updateMatrixWorld(true);
+  tpl.traverse(o=>{ if(o.isMesh){ const im=new THREE.InstancedMesh(o.geometry,o.material,cap); im.count=0;
+   im.castShadow=cast; im.receiveShadow=true; im.frustumCulled=false; scene.add(im); this.parts.push({im,local:o.matrixWorld.clone()}); }});
+ }
+ add(m){ const id=this.free.length?this.free.pop():this.n++; if(id>=this.cap) return -1; this.set(id,m);
+  for(const p of this.parts) p.im.count=Math.max(p.im.count,id+1); return id; }
+ set(id,m){ for(const p of this.parts){ _m.multiplyMatrices(m,p.local); p.im.setMatrixAt(id,_m); p.im.instanceMatrix.needsUpdate=true; } }
+ remove(id){ if(id<0) return; for(const p of this.parts){ p.im.setMatrixAt(id,ZERO); p.im.instanceMatrix.needsUpdate=true; } this.free.push(id); }
+}
+const mat4=(x,z,ry=0,s=1,y=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(s,s,s));
+const INST={};
+
+// ---------------------------------------------------------------- Materialien
+const texL=new THREE.TextureLoader();
+const bark=texL.load(SN+'Textures/Bark_NormalTree.png'); bark.colorSpace=THREE.SRGBColorSpace; bark.wrapS=bark.wrapT=THREE.RepeatWrapping;
+const barkMat=new THREE.MeshStandardMaterial({map:bark,color:0xb08868,roughness:.95});
+const barkBig=bark.clone(); barkBig.repeat.set(3,4); barkBig.needsUpdate=true;
+const barkMatBig=new THREE.MeshStandardMaterial({map:barkBig,color:0xa07858,roughness:.95});
+const woodMat=new THREE.MeshStandardMaterial({color:0xb98a55,roughness:.85});
+const darkWood=new THREE.MeshStandardMaterial({color:0x5b3b22,roughness:.9});
+const glowMat=new THREE.MeshStandardMaterial({color:0xffd27a,emissive:0xffb347,emissiveIntensity:.9});
+const mossMat=new THREE.MeshStandardMaterial({color:0x6d9a3a,roughness:1});
+
+// ---------------------------------------------------------------- Boden
+const groundGeo=new THREE.PlaneGeometry(N+40,N+40,N+40,N+40); groundGeo.rotateX(-Math.PI/2);
+const gp=groundGeo.attributes.position, gcols=new Float32Array(gp.count*3), gBase=[], gSnow=[];
+for(let v=0;v<gp.count;v++){
+ const x=gp.getX(v), z=gp.getZ(v);
+ const n=Math.sin(x*.31)*Math.cos(z*.27)+Math.sin(x*.9+z*.7)*.4+rnd(.25);
+ const c=new THREE.Color().setHSL(.24+n*.015,.42+n*.04,.36+n*.035);
+ gBase.push(c); gSnow.push(new THREE.Color().setHSL(.58,.25,.86+n*.03));
+ c.toArray(gcols,v*3);
+}
+groundGeo.setAttribute('color',new THREE.BufferAttribute(gcols,3));
+const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+ground.receiveShadow=true; scene.add(ground);
+
+// Wege: instanzierte Erdplatten
+const pathGeo=new THREE.BoxGeometry(1.02,.06,1.02);
+const pathMesh=new THREE.InstancedMesh(pathGeo,new THREE.MeshStandardMaterial({color:0x9c7a4f,roughness:1}),N*N);
+pathMesh.receiveShadow=true; pathMesh.count=0; scene.add(pathMesh);
+const pathCol=new THREE.Color();
+
+// ---------------------------------------------------------------- Weltzustand
+const occ=new Array(N*N).fill(null);   // {k:'tree'|'bush'|'b'|'site', o}
+const path=new Uint8Array(N*N);
+const decor=new Array(N*N).fill(null).map(()=>[]);
+const trees=[], bushes=[], buildings=[], residents=[], stumps=[];
+const stock={}; WK.forEach(k=>stock[k]=0);
+const lagerRes={}; WK.forEach(k=>lagerRes[k]=0);
+const lagerIn={}; WK.forEach(k=>lagerIn[k]=0);
+let simT=0, speed=1, season=0, unlocked=false, winterHunger=false, wintersSurvived=0, totalBrot=0;
+let SITE=null;
+
+function treeMatrix(t){ const s=t.s*(0.25+0.75*t.growth); return mat4(t.x,t.z,t.ry,s); }
+function addTree(i,j,growth=1,kind){
+ kind=kind||pick(['tree1','tree2','tree3','tree4','tree1','tree3','pine1','pine3','twisted']);
+ const p=tpos(i,j); const t={i,j,kind,growth,x:p.x+rnd(-.2,.2),z:p.z+rnd(-.2,.2),ry:rnd(6.28),s:rnd(.8,1.15),res:false};
+ t.id=INST[kind].add(treeMatrix(t)); trees.push(t); occ[idx(i,j)]={k:'tree',o:t}; clearDecor(i,j); return t;
+}
+function removeTree(t){ INST[t.kind].remove(t.id); trees.splice(trees.indexOf(t),1); if(occ[idx(t.i,t.j)]?.o===t) occ[idx(t.i,t.j)]=null; }
+function addBush(i,j){
+ const p=tpos(i,j); const b={i,j,x:p.x,z:p.z,ry:rnd(6.28),berries:true,regrow:0,res:false};
+ b.id=INST.berry.add(mat4(b.x,b.z,b.ry)); bushes.push(b); occ[idx(i,j)]={k:'bush',o:b}; clearDecor(i,j); return b;
+}
+function setBerries(b,on){
+ if(on===b.berries) return; (b.berries?INST.berry:INST.berryH).remove(b.id);
+ b.berries=on; b.id=(on?INST.berry:INST.berryH).add(mat4(b.x,b.z,b.ry));
+}
+function removeBush(b){ (b.berries?INST.berry:INST.berryH).remove(b.id); bushes.splice(bushes.indexOf(b),1); occ[idx(b.i,b.j)]=null; }
+function addDecor(i,j,kind,x,z,s=1){ const id=INST[kind].add(mat4(x,z,rnd(6.28),s)); if(inb(i,j)) decor[idx(i,j)].push({kind,id}); }
+function clearDecor(i,j){ if(!inb(i,j)) return; for(const d of decor[idx(i,j)]) INST[d.kind].remove(d.id); decor[idx(i,j)]=[]; }
+function clearTile(i,j){
+ const o=occ[idx(i,j)]; if(o?.k==='tree') removeTree(o.o); else if(o?.k==='bush') removeBush(o.o);
+ clearDecor(i,j);
+}
+
+function rebuildPaths(){
+ let n=0;
+ for(let j=0;j<N;j++) for(let i=0;i<N;i++) if(path[idx(i,j)]){
+  const p=tpos(i,j); _m.makeTranslation(p.x,.02+((i*7+j*13)%5)*.002,p.z); pathMesh.setMatrixAt(n,_m);
+  pathCol.setHSL(.08,.32,.40+((i*31+j*17)%7)*.012); pathMesh.setColorAt(n,pathCol); n++;
+ }
+ pathMesh.count=n; pathMesh.instanceMatrix.needsUpdate=true; if(pathMesh.instanceColor) pathMesh.instanceColor.needsUpdate=true;
+ recomputeConnections();
+}
+
+// ---------------------------------------------------------------- Gebäude-Optik
+function stumpHouse(){
+ const g=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.66,1.35,14),barkMat); trunk.position.y=.67; g.add(trunk);
+ const door=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.08,16,1,false,0,Math.PI),darkWood);
+ door.rotation.x=Math.PI/2; door.rotation.z=Math.PI/2; door.position.set(0,.25,.6); door.scale.set(1,1,1.4);
+ const doorB=new THREE.Mesh(new THREE.BoxGeometry(.4,.38,.08),darkWood); doorB.position.set(0,.19,.6);
+ const win=new THREE.Mesh(new THREE.CircleGeometry(.11,14),glowMat); win.position.set(.27,.85,.53); win.rotation.y=.45;
+ g.add(door,doorB,win);
+ const crown=clone(pick(['tree1','tree3','tree4'])); crown.scale.setScalar(.95); crown.position.y=.15; g.add(crown);
+ const roots=new THREE.Mesh(new THREE.TorusGeometry(.62,.13,6,14),barkMat); roots.rotation.x=Math.PI/2; roots.position.y=.06; g.add(roots);
+ shadowAll(g); return g;
+}
+function shadowAll(g){ g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; }}); }
+function withProp(model,prop,px=.75,pz=.55){ const g=new THREE.Group(); const m=clone(model); m.position.set(-.15,0,-.2); g.add(m);
+ if(prop){ const p=prop==='sapling'? clone('fern') : clone(prop); p.position.set(px,0,pz); g.add(p); } return g; }
+function parkGroup(){
+ const g=new THREE.Group();
+ const lawn=new THREE.Mesh(new THREE.CylinderGeometry(.95,.98,.06,20),new THREE.MeshStandardMaterial({color:0x7fb24a,roughness:1}));
+ lawn.position.y=.03; lawn.receiveShadow=true; g.add(lawn);
+ for(let k=0;k<7;k++){ const f=clone(pick(['flower3','flower4','flower3','bushF','mushC'])); const a=k/7*6.28+rnd(.3), r=rnd(.3,.8);
+  f.position.set(Math.cos(a)*r,.05,Math.sin(a)*r); f.rotation.y=rnd(6.28); g.add(f); }
+ const pond=new THREE.Mesh(new THREE.CircleGeometry(.28,16),new THREE.MeshStandardMaterial({color:0x5aa7c9,roughness:.2}));
+ pond.rotation.x=-Math.PI/2; pond.position.y=.065; g.add(pond);
+ return g;
+}
+function baseVisual(b){
+ switch(b.key){
+  case 'lager': return clone('storage');
+  case 'huette': return stumpHouse();
+  case 'holz': return withProp('house1','logs');
+  case 'foerster': return withProp('house2','sapling');
+  case 'sammler': return withProp('house1','barrel');
+  case 'saege': { const g=withProp('market','logs',.7,.6); return g; }
+  case 'brunnen': return clone('well');
+  case 'park': return parkGroup();
+  case 'feld': return clone('farm');
+  case 'muehle': return clone('mill');
+ }
+}
+
+// Großbaum: Stamm + Etagen + Wendeltreppe + Krone
+function floorY(k){ return FLOOR_Y0+k*FLOOR_H; }
+function helixPoint(b,y){ const a=Math.PI/2+(y/FLOOR_H)*Math.PI*2; const r=1.95; return new THREE.Vector3(b.cx+Math.cos(a)*r,y,b.cz+Math.sin(a)*r); }
+function helixRoute(b,y0,y1){ const pts=[]; const n=Math.max(2,Math.ceil(Math.abs(y1-y0)/.12)); for(let s=1;s<=n;s++) pts.push(helixPoint(b,y0+(y1-y0)*s/n)); return pts; }
+function floorSpot(b,k,slot=0){ const a=-Math.PI/2+slot*1.1-.5; const r=2.55; return new THREE.Vector3(b.cx+Math.cos(a)*r,floorY(k)+.12,b.cz+Math.sin(a)*r); }
+function grossVisual(b){
+ const g=new THREE.Group(); const top=floorY(b.floors.length-1)+1.2;
+ const H=top+1.5;
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.55,H,22,6),barkMatBig); trunk.position.y=H/2; g.add(trunk);
+ for(let k=0;k<6;k++){ const a=k/6*6.28+.3; const root=new THREE.Mesh(new THREE.ConeGeometry(.45,2.2,8),barkMat);
+  root.position.set(Math.cos(a)*1.55,.45,Math.sin(a)*1.55); root.rotation.z=-Math.cos(a)*1.1; root.rotation.x=Math.sin(a)*1.1; g.add(root); }
+ const door=new THREE.Mesh(new THREE.BoxGeometry(.7,1,.2),darkWood); door.position.set(0,.5,1.5); g.add(door);
+ // Wendeltreppe
+ const stepGeo=new THREE.BoxGeometry(.55,.07,.3);
+ const steps=new THREE.InstancedMesh(stepGeo,woodMat,400); let sc=0;
+ for(let y=.1;y<floorY(b.floors.length-1)&&sc<400;y+=.16){ const p=helixPoint(b,y); const a=Math.atan2(p.z-b.cz,p.x-b.cx);
+  _m.compose(new THREE.Vector3(p.x-b.cx,y-.06,p.z-b.cz),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-a),new THREE.Vector3(1,1,1)); steps.setMatrixAt(sc++,_m); }
+ steps.count=sc; steps.castShadow=true; g.add(steps);
+ b.floors.forEach((f,k)=>{
+  const y=floorY(k);
+  const plat=new THREE.Mesh(new THREE.CylinderGeometry(3.0,2.8,.2,26),woodMat); plat.position.y=y; plat.castShadow=plat.receiveShadow=true; g.add(plat);
+  const rail=new THREE.Mesh(new THREE.TorusGeometry(2.95,.05,6,40),darkWood); rail.rotation.x=Math.PI/2; rail.position.y=y+.45; g.add(rail);
+  for(let p=0;p<12;p++){ const a=p/12*6.28; const post=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.45,5),darkWood); post.position.set(Math.cos(a)*2.95,y+.22,Math.sin(a)*2.95); g.add(post); }
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),glowMat); lamp.position.set(-2.9,y+.6,0); g.add(lamp);
+  const m=f; const kk=m?.key;
+  const dg=new THREE.Group(); dg.position.y=y+.1;
+  if(kk==='wohn'){ const h=clone('house1'); h.scale.setScalar(.8); h.position.set(0,0,-2.0); dg.add(h);
+   const h2=clone('house2'); h2.scale.setScalar(.65); h2.position.set(1.7,0,-1.1); h2.rotation.y=-.9; dg.add(h2); }
+  if(kk==='baecker'){ const oven=new THREE.Mesh(new THREE.SphereGeometry(.55,14,10,0,6.28,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xb46b3c,roughness:.9}));
+   oven.position.set(0,0,-2.1); dg.add(oven); const mouth=new THREE.Mesh(new THREE.CircleGeometry(.2,12),glowMat); mouth.position.set(0,.18,-1.56); dg.add(mouth);
+   const br=clone('barrel'); br.position.set(1.2,0,-1.8); dg.add(br); const cr=clone('crate'); cr.position.set(-1.2,0,-1.9); dg.add(cr); }
+  if(kk==='parket'){ for(let q=0;q<11;q++){ const a=-Math.PI/2+(q/10-.5)*3.6; const r=rnd(1.8,2.6); const d=clone(pick(['bushF','flower3','flower4','bush','mushL','fern']));
+   d.position.set(Math.cos(a)*r,0,Math.sin(a)*r); d.rotation.y=rnd(6.28); dg.add(d); } }
+  if(m && !m.built){ dg.scale.y=.25+.75*m.buildT; const sc2=clone('logs'); sc2.position.set(-1.6,0,-1.4); dg.add(sc2); }
+  g.add(dg);
+ });
+ // Krone: mehrere große Kronen ganz oben
+ const cy=top-1.0;
+ [[0,0,1.9],[1.6,.4,1.3],[-1.4,.7,1.35],[.3,-1.5,1.3],[-.4,1.5,1.2]].forEach(([x,z,s])=>{ const c=clone('tree3'); c.scale.setScalar(s*1.35); c.position.set(x,cy-2.2*s,z); c.rotation.y=rnd(6.28); g.add(c); });
+ shadowAll(g); steps.receiveShadow=true;
+ return g;
+}
+
+function refreshVisual(b){
+ if(b.parent) { refreshVisual(b.parent); return; }
+ if(b.mesh) scene.remove(b.mesh);
+ const g=new THREE.Group();
+ const v=b.key==='gross'? grossVisual(b) : baseVisual(b);
+ if(b.key==='gross'&&!b.built){ v.scale.set(1,.12+.88*b.buildT,1); const l=clone('logs'); l.position.set(2.4,0,1.6); g.add(l); }
+ else if(!b.built){ v.scale.set(1,.12+.88*b.buildT,1); const l=clone('logs'); l.position.set(.6,0,.6); l.scale.setScalar(.8); g.add(l); }
+ g.add(v); g.position.set(b.cx,0,b.cz); g.userData.b=b; scene.add(g); b.mesh=g; b.vis=v;
+}
+
+// ---------------------------------------------------------------- Gebäude anlegen
+function newBuilding(key,x0,z0,opts={}){
+ const def=DEFS[key]||MODS[key]; const size=def.size||2;
+ const b={key,def,x0,z0,size,built:false,buildT:0,need:{...(def.cost||{})},deliv:{},incoming:{},inBuf:{},outBuf:{},resOut:{},
+  worker:null,working:false,t:0,residents:[],stand:'s',happy:.65,tFood:0,tWater:0,tHeat:0,upT:0,downT:0,growT:0,leaveT:0,connected:false,
+  floors:[],parent:null,floor:-1,cool:0};
+ WK.forEach(k=>{b.need[k]=b.need[k]||0;b.incoming[k]=0;b.inBuf[k]=0;b.outBuf[k]=0;b.resOut[k]=0;b.deliv[k]=0;});
+ if(opts.parent){ const p=opts.parent; b.parent=p; b.floor=opts.floor; b.cx=p.cx; b.cz=p.cz; b.door=p.door; }
+ else {
+  b.cx=x0-HALF+size/2; b.cz=z0-HALF+size/2;
+  b.door={i:x0+(size===4?1:0),j:z0+size};
+  for(let j=z0;j<z0+size;j++) for(let i=x0;i<x0+size;i++){ clearTile(i,j); path[idx(i,j)]=0; occ[idx(i,j)]={k:'b',o:b}; }
+  clearTile(b.door.i,b.door.j); path[idx(b.door.i,b.door.j)]=1;
+ }
+ if(key==='gross'){ b.floors=[null,null,null]; SITE.used=true; }
+ if(opts.built){ b.built=true; b.buildT=1; WK.forEach(k=>b.need[k]=0); }
+ buildings.push(b);
+ if(!b.parent){ refreshVisual(b); rebuildPaths(); } else refreshVisual(b);
+ return b;
+}
+function canPlace(key,x0,z0){
+ const def=DEFS[key]; const size=def.size||2;
+ if(key==='gross') return SITE && !SITE.used && x0===SITE.x0 && z0===SITE.z0;
+ for(let j=z0;j<=z0+size;j++) for(let i=x0;i<x0+size;i++){
+  if(j===z0+size && i!==x0) continue;
+  if(!inb(i,j)) return false; const o=occ[idx(i,j)];
+  if(o && (o.k==='b'||o.k==='site')) return false;
+ }
+ return true;
+}
+function removeBuilding(b){
+ if(b.key==='lager' && buildings.filter(x=>x.key==='lager').length<=1){ toast('Das letzte Lager bleibt stehen.'); return; }
+ for(const f of b.floors) if(f) removeBuilding(f);
+ for(const r of [...residents]){
+  if(r.job && (r.job.src===b||r.job.dst===b)) cancelJob(r,true);
+  if(r.home===b) removeResident(r);
+ }
+ if(b.worker){ const w=b.worker; b.worker=null; if(w.target){ w.target.res=false; } w.role='carrier'; w.state='idle'; w.work=null; w.carry(null); w.route=[]; w.at=null; if(b.parent){ w.route=helixRoute(b.parent,w.pos.y,0); } }
+ if(b.parent){ b.parent.floors[b.floor]=null; }
+ else { for(let j=b.z0;j<b.z0+b.size;j++) for(let i=b.x0;i<b.x0+b.size;i++) occ[idx(i,j)]=b.key==='gross'?{k:'site'}:null;
+  if(b.key==='gross') SITE.used=false; if(b.mesh) scene.remove(b.mesh); }
+ // Bereits gelieferte Baustoffe zur Hälfte zurück ins Lager
+ WK.forEach(k=>{ stock[k]=Math.min(LAGER_CAP,stock[k]+Math.floor(b.deliv[k]/2)); });
+ buildings.splice(buildings.indexOf(b),1);
+ if(b.parent) refreshVisual(b.parent); else rebuildPaths();
+}
+
+// ---------------------------------------------------------------- Wegnetz
+let reach=new Uint8Array(N*N);
+function recomputeConnections(){
+ reach=new Uint8Array(N*N); const q=[];
+ for(const b of buildings) if(b.key==='lager'&&b.built){ const d=idx(b.door.i,b.door.j); if(!reach[d]){reach[d]=1;q.push(d);} }
+ while(q.length){ const c=q.shift(); const i=c%N, j=(c/N)|0;
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=i+di,b=j+dj; if(!inb(a,b)) continue; const n=idx(a,b); if(!reach[n]&&path[n]){reach[n]=1;q.push(n);} } }
+ for(const b of buildings) b.connected=!!reach[idx(b.door.i,b.door.j)];
+}
+function bfs(fi,fj,ti,tj){
+ if(!inb(fi,fj)||!inb(ti,tj)) return null;
+ const s=idx(fi,fj), t=idx(ti,tj); if(s===t) return [];
+ const prev=new Int32Array(N*N).fill(-1); prev[s]=s; const q=[s]; let h=0;
+ while(h<q.length){ const c=q[h++]; if(c===t) break; const i=c%N, j=(c/N)|0;
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=i+di,b=j+dj; if(!inb(a,b)) continue; const n=idx(a,b);
+   if(prev[n]<0 && path[n]){ prev[n]=c; q.push(n);} } }
+ if(prev[t]<0) return null;
+ const out=[]; for(let c=t;c!==s;c=prev[c]){ const p=tpos(c%N,(c/N)|0); p.x+=rnd(-.15,.15); p.z+=rnd(-.15,.15); out.push(p); }
+ return out.reverse();
+}
+const tileOf=p=>({i:Math.floor(p.x+HALF),j:Math.floor(p.z+HALF)});
+
+// ---------------------------------------------------------------- Waldwesen
+const ANIM_MAP={walk:'Walk',idle:'Idle',work:'Bite_InPlace',chop:'Bite_Front',yes:'Yes',jump:'Jump',dance:'Dance'};
+const boxGeo=new THREE.BoxGeometry(.2,.17,.2); const wareMats={}; WK.forEach(k=>wareMats[k]=new THREE.MeshStandardMaterial({color:WARES[k].c,roughness:.8}));
+let resId=0;
+class Res{
+ constructor(home,pos){
+  this.id=++resId; this.home=home; this.pos=pos.clone(); this.role='carrier'; this.state='idle'; this.route=[]; this.job=null; this.at=null;
+  this.work=null; this.cargo=null; this.root=new THREE.Group(); scene.add(this.root); this.box=new THREE.Mesh(boxGeo,wareMats.stamm);
+  this.box.position.y=.72; this.box.castShadow=true; this.box.visible=false; this.root.add(this.box); this.stand=null; this.setStand(home?.stand||'s'); this.root.position.copy(this.pos);
+  this.name=pick(['Mopsi','Pilzi','Knolle','Moosbart','Hutzel','Tüpfel','Lamella','Sporo','Krempel','Wurzel','Fichti','Zapfen','Bömmel','Schirmi','Flechte','Tau','Bucheckle','Rindo']);
+ }
+ setStand(s){
+  if(this.stand===s) return; this.stand=s; if(this.model) this.root.remove(this.model);
+  const k=s==='m'?'moos':'mush'; this.model=clone(k); this.model.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  this.root.add(this.model); this.mixer=new THREE.AnimationMixer(this.model); this.actions={};
+  for(const c of CLIPS[k]) this.actions[c.name]=this.mixer.clipAction(c); this.cur=null; this.play('idle');
+ }
+ play(a){ const n=ANIM_MAP[a]||a; if(this.cur===n) return; const nx=this.actions[n]; if(!nx) return;
+  nx.reset().fadeIn(.2).play(); if(this.cur&&this.actions[this.cur]) this.actions[this.cur].fadeOut(.2); this.cur=n; }
+ carry(w){ this.cargo=w; this.box.visible=!!w; if(w) this.box.material=wareMats[w]; }
+ go(route,speed,done){ this.route=route; this.spd=speed; this.done=done; }
+ step(dt){
+  if(this.route.length){
+   let d=this.spd*dt;
+   while(d>0&&this.route.length){ const t=this.route[0]; const dx=t.x-this.pos.x, dy=t.y-this.pos.y, dz=t.z-this.pos.z; const L=Math.hypot(dx,dy,dz);
+    if(L<=d){ this.pos.copy(t); this.route.shift(); d-=L; } else { this.pos.x+=dx/L*d; this.pos.y+=dy/L*d; this.pos.z+=dz/L*d;
+     if(Math.abs(dx)+Math.abs(dz)>1e-3) this.face=Math.atan2(dx,dz); d=0; } }
+   this.moving=true;
+   if(!this.route.length){ this.moving=false; const f=this.done; this.done=null; f&&f(); }
+  } else { this.moving=false; if(this.done){ const f=this.done; this.done=null; f(); } }
+ }
+ frame(dt){
+  this.root.position.copy(this.pos);
+  if(this.face!==undefined){ let a=this.face-this.root.rotation.y; a=Math.atan2(Math.sin(a),Math.cos(a)); this.root.rotation.y+=a*Math.min(1,dt*10); }
+  if(this.moving) this.play('walk'); else if(this.anim) this.play(this.anim); else this.play('idle');
+  this.mixer.update(dt);
+ }
+}
+function spawnResident(home){
+ const p=home.parent? tpos(home.door.i,home.door.j) : tpos(home.door.i,home.door.j);
+ const r=new Res(home,p); home.residents.push(r); residents.push(r);
+ r.anim='jump'; setTimeout(()=>{ if(r.anim==='jump') r.anim=null; },900);
+ return r;
+}
+function removeResident(r){
+ if(r.job) cancelJob(r,true);
+ if(r.role==='worker'&&r.work){ if(r.target) r.target.res=false; r.work.worker=null; }
+ if(r.home) r.home.residents.splice(r.home.residents.indexOf(r),1);
+ residents.splice(residents.indexOf(r),1); scene.remove(r.root);
+}
+
+// Routen: Träger laufen nur auf Wegen, im Großbaum über die Treppe
+function routeTo(r,b){
+ const pts=[]; let from=r.pos.clone();
+ if(r.at){ pts.push(...helixRoute(r.at.tree,r.pos.y,0)); from=pts.at(-1)||from; const dp=tpos(r.at.tree.door.i,r.at.tree.door.j); pts.push(dp); from=dp; }
+ const ft=tileOf(from); const seg=bfs(ft.i,ft.j,b.door.i,b.door.j); if(!seg) return null;
+ pts.push(...seg);
+ if(b.parent){ const t=b.parent; pts.push(new THREE.Vector3(t.cx,0,t.cz+1.95)); pts.push(...helixRoute(t,0,floorY(b.floor)+.12)); pts.push(floorSpot(t,b.floor,1+((r.id%3)*.6))); }
+ return pts;
+}
+function freeRoute(from,to,b){
+ const pts=[]; if(from.y>.05 && from.atTree){}
+ if(b?.parent){ const t=b.parent; pts.push(tpos(t.door.i,t.door.j),new THREE.Vector3(t.cx,0,t.cz+1.95),...helixRoute(t,0,floorY(b.floor)+.12),floorSpot(t,b.floor,0)); }
+ else pts.push(to);
+ return pts;
+}
+
+// ---------------------------------------------------------------- Transport-Logik
+const houseWants=b=>{ const w={}; w[b.stand==='m'?'brot':'beeren']=4; w.wasser=3; if(season>=2) w.stamm=3; return w; };
+const isHouse=b=>!!b.def.house;
+const capOf=b=>b.def.house+(b.stand==='m'?1:0);
+const active=b=>b.connected && (!b.parent || (b.parent.built));
+const dist=(a,b)=>Math.abs(a.door.i-b.door.i)+Math.abs(a.door.j-b.door.j)+(a.floor>0?a.floor*2:0)+(b.floor>0?b.floor*2:0);
+const ENOUGH=40;
+const enough=b=>b.def.make && Object.keys(b.def.make).every(k=>stock[k]>=ENOUGH);
+function lagers(){ return buildings.filter(b=>b.key==='lager'&&b.built&&b.connected); }
+function nearestLager(b){ let best=null,bd=1e9; for(const l of lagers()){ const d=dist(l,b); if(d<bd){bd=d;best=l;} } return best; }
+
+function plan(){
+ let free=residents.filter(r=>r.role==='carrier'&&r.state==='idle'&&!r.route.length);
+ if(!free.length) return;
+ const L=lagers(); if(!L.length) return;
+ const reqs=[];
+ for(const b of buildings){ if(!active(b)) continue;
+  if(!b.built){ for(const k of WK){ const m=b.need[k]-b.deliv[k]-b.incoming[k]; for(let q=0;q<m;q++) reqs.push({b,k,p:3}); } continue; }
+  if(b.def.in && b.worker && !enough(b)){ for(const k in b.def.in){ const m=3-b.inBuf[k]-b.incoming[k]; for(let q=0;q<m;q++) reqs.push({b,k,p:2}); } }
+  if(isHouse(b) && b.residents.length){ const w=houseWants(b); for(const k in w){ const m=w[k]-b.inBuf[k]-b.incoming[k]; for(let q=0;q<m;q++) reqs.push({b,k,p:b.inBuf[k]+b.incoming[k]===0?2.5:1}); } }
+ }
+ reqs.sort((a,b)=>b.p-a.p);
+ const tryAssign=(src,dst,k,fromLager)=>{
+  let best=null,bd=1e9; for(const r of free){ const t=tileOf(r.at? tpos(r.at.tree.door.i,r.at.tree.door.j) : r.pos); const d=Math.abs(t.i-src.door.i)+Math.abs(t.j-src.door.j); if(d<bd){bd=d;best=r;} }
+  if(!best) return false;
+  const r1=routeTo(best,src); if(!r1) return false;
+  free.splice(free.indexOf(best),1);
+  if(fromLager) lagerRes[k]++; else src.resOut[k]++;
+  if(dst.key==='lager') lagerIn[k]++; else dst.incoming[k]++;
+  best.job={src,dst,k,fromLager,toLager:dst.key==='lager',phase:'pick'}; best.state='busy';
+  best.go(r1,2.4,()=>arrive(best)); return true;
+ };
+ for(const q of reqs){ if(!free.length) break;
+  // Quelle: Ausgang eines Betriebs (Direktlieferung) oder Lager – was näher ist
+  let best=null,bd=1e9,fl=false;
+  for(const s of buildings){ if(s===q.b||!s.built||!active(s)) continue; if(s.outBuf[q.k]-s.resOut[q.k]>0){ const d=dist(s,q.b); if(d<bd){bd=d;best=s;fl=false;} } }
+  if(stock[q.k]-lagerRes[q.k]>0){ const l=nearestLager(q.b); if(l){ const d=dist(l,q.b)+1; if(d<bd){bd=d;best=l;fl=true;} } }
+  if(best) tryAssign(best,q.b,q.k,fl);
+ }
+ // Überschüsse ins Lager
+ for(const s of buildings){ if(!free.length) break; if(!s.built||!active(s)||s.key==='lager') continue;
+  for(const k of WK){ while(free.length && s.outBuf[k]-s.resOut[k]>0 && stock[k]+lagerIn[k]<LAGER_CAP){ const l=nearestLager(s); if(!l||!tryAssign(s,l,k,false)) break; } } }
+}
+function arrive(r){
+ const j=r.job; if(!j) { r.state='idle'; return; }
+ if(j.phase==='pick'){
+  if(j.fromLager){ lagerRes[j.k]--; if(stock[j.k]<=0){ cancelJob(r); return; } stock[j.k]--; }
+  else { j.src.resOut[j.k]--; if(j.src.outBuf[j.k]<=0){ cancelJob(r); return; } j.src.outBuf[j.k]--; }
+  r.at=j.src.parent? {tree:j.src.parent}:null;
+  r.carry(j.k); j.phase='drop';
+  const rt=routeTo(r,j.dst); if(!rt){ // Ziel nicht erreichbar → Ware zurück ins Lager
+   if(j.toLager) lagerIn[j.k]--; else j.dst.incoming[j.k]--; stock[j.k]=Math.min(LAGER_CAP,stock[j.k]+1); r.carry(null); r.job=null; r.state='idle'; return; }
+  r.go(rt,2.4,()=>arrive(r)); return;
+ }
+ // abliefern
+ const d=j.dst;
+ if(j.toLager){ lagerIn[j.k]--; stock[j.k]=Math.min(LAGER_CAP,stock[j.k]+1); }
+ else { d.incoming[j.k]--; if(!d.built) d.deliv[j.k]++; else d.inBuf[j.k]++; }
+ r.at=d.parent? {tree:d.parent}:null;
+ r.carry(null); r.job=null; r.state='idle';
+}
+function cancelJob(r,drop){
+ const j=r.job; if(!j) return;
+ if(j.phase==='pick'){ if(j.fromLager) lagerRes[j.k]--; else j.src.resOut[j.k]--; }
+ if(j.toLager) lagerIn[j.k]--; else j.dst.incoming[j.k]--;
+ if(r.cargo){ stock[r.cargo]=Math.min(LAGER_CAP,stock[r.cargo]+1); r.carry(null); }
+ r.job=null; r.state='idle'; if(drop){ r.route=[]; r.done=null; }
+}
+
+// ---------------------------------------------------------------- Arbeiter
+function assignWorkers(){
+ for(const b of buildings){
+  if(!b.def.worker||!b.built||b.worker||!active(b)) continue;
+  const carriers=residents.filter(r=>r.role==='carrier'&&r.state==='idle'&&!r.route.length);
+  if(residents.filter(r=>r.role==='carrier').length<=minCarriers()||!carriers.length) return;
+  let best=null,bd=1e9; for(const r of carriers){ const d=r.pos.distanceTo(new THREE.Vector3(b.cx,0,b.cz)); if(d<bd){bd=d;best=r;} }
+  best.role='worker'; best.work=b; b.worker=best; best.state='towork';
+  const pts=[]; if(best.at){ pts.push(...helixRoute(best.at.tree,best.pos.y,0)); best.at=null; }
+  pts.push(...freeRoute(best.pos,workSpot(b),b));
+  best.go(pts,1.5,()=>{ best.state='atwork'; best.at=b.parent?{tree:b.parent}:null; });
+ }
+}
+function workSpot(b){ if(b.parent) return floorSpot(b.parent,b.floor,0); const p=tpos(b.door.i,b.door.j); p.x+=.45; p.z-=.25; return p; }
+function stepWorker(r,dt){
+ const b=r.work; if(!b||r.state==='towork') return;
+ const def=b.def; r.anim=null;
+ if(def.worker==='prod'){
+  if(r.state!=='atwork') return;
+  if(def.nowinter && season===3){ b.status='Winterruhe'; return; }
+  const outTot=WK.reduce((s,k)=>s+b.outBuf[k],0);
+  if(!b.working){
+   if(enough(b)&&!def.in){ b.status='Pause – genug auf Lager'; return; }
+   if(enough(b)&&!Object.entries(def.in).every(([k,v])=>b.inBuf[k]>=v)){ b.status='Pause – genug auf Lager'; return; }
+   if(outTot>=6){ b.status='Ausgang voll – Träger fehlen?'; return; }
+   if(def.in && !Object.entries(def.in).every(([k,v])=>b.inBuf[k]>=v)){ b.status='Wartet auf '+Object.keys(def.in).map(k=>WARES[k].n).join(' + '); return; }
+   if(def.in) for(const k in def.in) b.inBuf[k]-=def.in[k];
+   b.working=true; b.t=0;
+  }
+  b.status='Arbeitet'; r.anim='work'; b.t+=dt;
+  if(b.t>=def.time){ for(const k in def.make){ b.outBuf[k]+=def.make[k]; if(k==='brot') totalBrot+=def.make[k]; } b.working=false; }
+  return;
+ }
+ const home=workSpot(b); const ctr=new THREE.Vector3(b.cx,0,b.cz);
+ if(r.state==='atwork'){
+  b.cool-=dt; if(b.cool>0) return;
+  if(def.worker==='holz'){
+   if(b.outBuf.stamm>=5){ b.status='Ausgang voll'; return; }
+   let best=null,bd=1e9; for(const t of trees){ if(t.growth<1||t.res) continue; const d=Math.hypot(t.x-ctr.x,t.z-ctr.z); if(d<=def.radius&&d<bd){bd=d;best=t;} }
+   if(!best){ b.status='Keine Bäume im Umkreis'; b.cool=3; return; }
+   best.res=true; r.target=best; r.state='go'; b.status='Fällt einen Baum';
+   r.go([new THREE.Vector3(best.x+.45,0,best.z+.3)],1.4,()=>{ r.state='act'; r.actT=3.2; r.face=Math.atan2(best.x-r.pos.x,best.z-r.pos.z); });
+  }
+  if(def.worker==='sammler'){
+   if(b.outBuf.beeren>=6){ b.status='Ausgang voll'; return; }
+   let best=null,bd=1e9; for(const s of bushes){ if(!s.berries||s.res) continue; const d=Math.hypot(s.x-ctr.x,s.z-ctr.z); if(d<=def.radius&&d<bd){bd=d;best=s;} }
+   if(!best){ b.status=season===3?'Winter – keine Beeren':'Keine reifen Büsche'; b.cool=3; return; }
+   best.res=true; r.target=best; r.state='go'; b.status='Pflückt Beeren';
+   r.go([new THREE.Vector3(best.x+.4,0,best.z+.35)],1.4,()=>{ r.state='act'; r.actT=2.2; r.face=Math.atan2(best.x-r.pos.x,best.z-r.pos.z); });
+  }
+  if(def.worker==='foerster'){
+   const near=trees.filter(t=>Math.hypot(t.x-ctr.x,t.z-ctr.z)<=def.radius).length;
+   if(near>=26){ b.status='Wald ist dicht genug'; b.cool=4; return; }
+   let spot=null; for(let tries=0;tries<30&&!spot;tries++){ const a=rnd(6.28), rr=rnd(1.5,def.radius); const p=tileOf(new THREE.Vector3(ctr.x+Math.cos(a)*rr,0,ctr.z+Math.sin(a)*rr));
+    if(inb(p.i,p.j)&&!occ[idx(p.i,p.j)]&&!path[idx(p.i,p.j)]) spot=p; }
+   if(!spot){ b.status='Kein Platz zum Pflanzen'; b.cool=3; return; }
+   occ[idx(spot.i,spot.j)]={k:'tree',o:null}; r.target={spot}; r.state='go'; b.status='Pflanzt einen Baum';
+   const p=tpos(spot.i,spot.j); r.go([new THREE.Vector3(p.x+.4,0,p.z+.3)],1.4,()=>{ r.state='act'; r.actT=2.2; r.face=Math.atan2(p.x-r.pos.x,p.z-r.pos.z); });
+  }
+ }
+ if(r.state==='act'){
+  r.anim=def.worker==='holz'?'chop':def.worker==='sammler'?'work':'yes'; r.actT-=dt;
+  if(r.actT<=0){
+   const t=r.target; r.target=null;
+   if(def.worker==='holz'){ if(trees.includes(t)){ const s={x:t.x,z:t.z,life:40}; s.id=INST.stump.add(mat4(t.x,t.z,rnd(6.28),1)); stumps.push(s); removeTree(t); r.carry('stamm'); } }
+   if(def.worker==='sammler'){ if(bushes.includes(t)){ t.res=false; setBerries(t,false); t.regrow=45; r.carry('beeren'); } }
+   if(def.worker==='foerster'){ occ[idx(t.spot.i,t.spot.j)]=null; addTree(t.spot.i,t.spot.j,0,pick(['tree1','tree2','tree3','tree4','pine1'])); }
+   r.state='back'; r.go([home],1.4,()=>{ if(r.cargo){ b.outBuf[r.cargo]+=r.cargo==='beeren'?2:1; r.carry(null);} r.state='atwork'; b.cool=1; });
+  }
+ }
+}
+
+// ---------------------------------------------------------------- Häuser & Bedürfnisse
+function parkNear(b){
+ for(const p of buildings){ if(!p.def.park||!p.built) continue;
+  if(p.parent && b.parent===p.parent) return true;
+  if(Math.hypot(p.cx-b.cx,p.cz-b.cz)<=p.def.park) return true; }
+ return false;
+}
+function stepHouse(b,dt){
+ const n=b.residents.length; if(!b.built) return;
+ const food=b.stand==='m'?'brot':'beeren';
+ const use=(k,fail)=>{ if(b.inBuf[k]>0){ b.inBuf[k]--; b.happy=Math.min(1,b.happy+.12); b.last[k]=true; } else { b.happy=Math.max(0,b.happy-.2); b.last[k]=false; fail&&fail(); } };
+ b.last=b.last||{};
+ if(n){
+  b.tFood+=dt*n; if(b.tFood>=75){ b.tFood=0; use(food,()=>{ if(season===3) winterHunger=true; }); }
+  b.tWater+=dt*n; if(b.tWater>=110){ b.tWater=0; use('wasser'); }
+  if(season===3){ b.tHeat+=dt; if(b.tHeat>=30){ b.tHeat=0; use('stamm',()=>{ if(season===3) winterHunger=true; }); } }
+ }
+ b.park=parkNear(b);
+ if(b.park) b.happy=Math.min(1,b.happy+dt*.002);
+ // Zuzug
+ if(n<capOf(b) && b.happy>=.5 && b.connected){ b.growT+=dt; if(b.growT>=12){ b.growT=0; spawnResident(b); } } else b.growT=0;
+ // Aufstieg / Abstieg
+ if(b.stand==='s'){ if(b.happy>=.8&&b.park&&n>=capOf(b)&&buildings.some(x=>x.key==='baecker'&&x.built)){ b.upT+=dt; if(b.upT>=20){ b.upT=0; b.stand='m'; b.residents.forEach(r=>r.setStand('m')); b.inBuf.beeren=0; toast('✨ Ein Haus wird zu Mooslern – jetzt wollen sie Brot!'); } } else b.upT=Math.max(0,b.upT-dt); }
+ else { if(b.happy<.25){ b.downT+=dt; if(b.downT>=35){ b.downT=0; b.stand='s'; b.residents.forEach(r=>r.setStand('s')); toast('Moosler ohne Brot werden wieder zu Sprösslingen.'); } } else b.downT=0; }
+ // Wegzug
+ if(b.happy<=.02&&n>1){ b.leaveT+=dt; if(b.leaveT>=40){ b.leaveT=0; const r=b.residents.find(r=>r.role==='carrier')||b.residents[0]; removeResident(r); toast('Ein unglückliches Waldwesen zieht fort.'); } } else b.leaveT=0;
+}
+
+// ---------------------------------------------------------------- Bauen
+function stepConstruction(b,dt){
+ if(b.built) return;
+ if(WK.every(k=>b.deliv[k]>=b.need[k])){
+  const old=b.buildT; b.buildT=Math.min(1,b.buildT+dt/6);
+  if(Math.floor(old*8)!==Math.floor(b.buildT*8)) refreshVisual(b);
+  if(b.buildT>=1){ b.built=true; refreshVisual(b); if(b.key==='lager') recomputeConnections(); toast('🔨 '+b.def.n+' fertig'); if(b.def.house) spawnResident(b); }
+ }
+}
+
+// ---------------------------------------------------------------- Jahreszeiten
+const TINT=[new THREE.Color(1,1,1),new THREE.Color(.95,1.03,.88),new THREE.Color(1.35,.92,.55),new THREE.Color(.82,.93,1.05)];
+const leafBase=new Map(); let tintNow=new THREE.Color(1,1,1), snowAmt=0;
+const snowGeo=new THREE.BufferGeometry(); const SN_N=1800; const snowPos=new Float32Array(SN_N*3);
+for(let k=0;k<SN_N;k++){ snowPos[k*3]=rnd(-30,30); snowPos[k*3+1]=rnd(0,25); snowPos[k*3+2]=rnd(-30,30); }
+snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
+const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.13,transparent:true,opacity:0})); scene.add(snow);
+function seasonFrame(dt){
+ const s=season; const f=Math.min(1,dt*.6);
+ tintNow.lerp(TINT[s],f);
+ for(const m of LEAF_MATS){ if(!leafBase.has(m)) leafBase.set(m,m.color.clone()); m.color.copy(leafBase.get(m)).multiply(tintNow); }
+ const target=s===3?1:0; const old=snowAmt; snowAmt+=(target-snowAmt)*Math.min(1,dt*.35);
+ if(Math.abs(old-snowAmt)>.002){ const c=new THREE.Color(); for(let v=0;v<gBase.length;v++){ c.copy(gBase[v]).lerp(gSnow[v],snowAmt*.85); c.toArray(gcols,v*3);} groundGeo.attributes.color.needsUpdate=true; }
+ snow.material.opacity=snowAmt*.9;
+ const p=snowGeo.attributes.position;
+ if(snowAmt>.02){ for(let k=0;k<SN_N;k++){ let y=p.getY(k)-dt*1.6; if(y<0) y+=25; p.setY(k,y); p.setX(k,p.getX(k)+Math.sin(simT+k)*dt*.2); } p.needsUpdate=true; snow.position.set(controls.target.x,0,controls.target.z); }
+ const sky=SKY.clone().lerp(new THREE.Color(0xd6dde4),snowAmt*.8).lerp(new THREE.Color(0xd9c9a0),s===2?.25:0);
+ scene.background.lerp(sky,f); scene.fog.color.copy(scene.background);
+}
+
+// ---------------------------------------------------------------- Simulation
+let planT=0, uiT=0;
+function step(dt){
+ simT+=dt;
+ const ns=Math.floor(simT/SEASON_LEN)%4;
+ if(ns!==season){ const prev=season; season=ns; toast(SEASON_ICON[ns]+' '+SEASONS[ns]+(ns===2?' – Holz für den Winter einlagern!':ns===3?' – nichts wächst, Hütten heizen.':''));
+  if(prev===3){ if(!winterHunger) wintersSurvived++; winterHunger=false; } }
+ for(const t of trees) if(t.growth<1){ t.growth=Math.min(1,t.growth+dt/(season===3?160:80)); INST[t.kind].set(t.id,treeMatrix(t)); }
+ for(const s of bushes) if(!s.berries && season!==3){ s.regrow-=dt; if(s.regrow<=0) setBerries(s,true); }
+ for(let k=stumps.length-1;k>=0;k--){ const s=stumps[k]; s.life-=dt; if(s.life<=0){ INST.stump.remove(s.id); stumps.splice(k,1); } }
+ for(const b of [...buildings]){ stepConstruction(b,dt); if(isHouse(b)) stepHouse(b,dt); }
+ for(const r of [...residents]){ r.step(dt); if(r.role==='worker') stepWorker(r,dt); }
+ planT-=dt; if(planT<=0){ planT=.3; assignWorkers(); plan(); }
+ checkGoals();
+}
+
+// ---------------------------------------------------------------- Ziele
+const GOALS=[
+ {t:'Holzfäller und Sägewerk bauen',f:()=>buildings.some(b=>b.key==='holz'&&b.built)&&buildings.some(b=>b.key==='saege'&&b.built)},
+ {t:'10 Bewohner – Großbaum freischalten',f:()=>residents.length>=10},
+ {t:'Großbaum anlegen',f:()=>buildings.some(b=>b.key==='gross'&&b.built)},
+ {t:'Erstes Brot backen',f:()=>totalBrot>0},
+ {t:'Erste Moosler',f:()=>buildings.some(b=>b.stand==='m')},
+ {t:'Einen Winter ohne Hunger',f:()=>wintersSurvived>0},
+ {t:'30 Bewohner',f:()=>residents.length>=30},
+ {t:'Großbaum mit 6 Etagen',f:()=>buildings.some(b=>b.key==='gross'&&b.floors.length>=6)},
+];
+function checkGoals(){
+ for(const g of GOALS) if(!g.done&&g.f()){ g.done=true; toast('🏆 '+g.t); renderGoals(); }
+ if(!unlocked&&residents.length>=10){ unlocked=true; toast('🌳 Großbaum, Bauernhof und Mühle freigeschaltet!'); renderBuild(); }
+}
+let goalsOpen=true;
+function renderGoals(){ $('#goals').innerHTML='<h3 class="tog">🎯 Ziele '+(goalsOpen?'▾':'▸')+'</h3>'+(goalsOpen?GOALS.map(g=>`<div class="${g.done?'done':''}">${g.done?'✔':'○'} ${g.t}</div>`).join(''):'');
+ $('#goals .tog').onclick=()=>{goalsOpen=!goalsOpen;renderGoals();}; }
+
+// ---------------------------------------------------------------- UI
+let tool=null, selected=null;
+function renderBuild(){
+ const el=$('#build'); el.innerHTML='';
+ for(const [k,d] of Object.entries(DEFS)){
+  const locked=d.lock&&!unlocked;
+  const b=document.createElement('button'); b.className='tool'+(tool===k?' on':'')+(locked?' locked':'');
+  b.innerHTML=`<b>${d.n}</b><span>${locked?'ab 10 Bewohnern':d.cost?costTxt(d.cost):d.costTxt}</span>`; b.title=d.d;
+  b.onclick=()=>{ if(locked){ toast('🔒 '+d.n+': erst ab 10 Bewohnern'); return; } setTool(tool===k?null:k); };
+  el.appendChild(b);
+ }
+}
+function setTool(k){ tool=k; renderBuild(); ghost.visible=false; ring.visible=false;
+ const h=$('#hint'); if(k){ h.style.display='block'; h.textContent=DEFS[k].d+(k==='gross'?'':' · Esc/Rechtsklick: abbrechen'); } else h.style.display='none';
+ siteMarker.material.opacity=k==='gross'?.9:.45; }
+function toast(t){ const d=document.createElement('div'); d.className='toast panel'; d.textContent=t; $('#toasts').appendChild(d); setTimeout(()=>d.remove(),3800); while($('#toasts').children.length>4) $('#toasts').firstChild.remove(); }
+function renderTop(){
+ $('#wares').innerHTML=WK.map(k=>`<div class="ware" title="${WARES[k].n}">${WARES[k].e} ${stock[k]}</div>`).join('');
+ const s=residents.filter(r=>r.stand==='s').length, m=residents.length-s, c=residents.filter(r=>r.role==='carrier').length;
+ $('#pop').innerHTML=`<span title="Sprösslinge">🍄 ${s}</span><span title="Moosler">🌿 ${m}</span><span title="Träger" class="${c<=minCarriers()?'warn':''}">🧺 ${c}</span>`;
+ const f=(simT%SEASON_LEN)/SEASON_LEN;
+ $('#season').innerHTML=`${SEASON_ICON[season]} ${SEASONS[season]} <span class="bar"><i style="width:${f*100}%"></i></span> J${Math.floor(simT/SEASON_LEN/4)+1}`;
+}
+const statusOf=b=>{
+ if(!b.connected) return ['Nicht mit dem Lager verbunden – leg einen Weg!',1];
+ if(!b.built){ const miss=WK.filter(k=>b.deliv[k]<b.need[k]).map(k=>(b.need[k]-b.deliv[k])+' '+WARES[k].n);
+  return [miss.length?'Baustelle – fehlt: '+miss.join(', '):'Wird gebaut … '+Math.round(b.buildT*100)+' %',0]; }
+ if(b.def.worker&&!b.worker) return ['Kein Arbeiter frei – 40 % der Wesen bleiben Träger. Mehr Wohnraum hilft!',1];
+ if(b.def.worker&&b.worker?.state==='towork') return ['Arbeiter ist unterwegs',0];
+ if(b.def.worker) return [b.status||'Bereit',/voll|Keine|Wartet|fehlen/.test(b.status||'')?1:0];
+ return null;
+};
+function bufTxt(o){ const e=WK.filter(k=>o[k]>0).map(k=>WARES[k].e+' '+o[k]); return e.length?e.join('  '):'–'; }
+let lastInfo='';
+function renderInfo(){
+ const el=$('#info'); const b=selected; if(!b||!buildings.includes(b)){ el.style.display='none'; selected=null; lastInfo=''; return; }
+ el.style.display='block';
+ let h=`<button class="x" id="ix">×</button><h2>${b.def.n}</h2><div class="sub">${b.def.d}</div>`;
+ const st=statusOf(b); if(st) h+=`<div class="status ${st[1]?'bad':''}">${st[0]}</div>`;
+ if(b.built&&isHouse(b)){
+  h+=`<div class="row"><span>${b.stand==='m'?'🌿 Moosler':'🍄 Sprösslinge'}</span><span>${b.residents.length} / ${capOf(b)}</span></div>`;
+  h+=`<div class="row"><span>Zufriedenheit</span><span>${Math.round(b.happy*100)} %</span></div><div class="meter"><i style="width:${b.happy*100}%;background:${b.happy<.3?'#c8613e':b.happy<.6?'#d8b34a':'#7fa040'}"></i></div>`;
+  const w=houseWants(b); for(const k in w) h+=`<div class="row"><span>${WARES[k].e} ${WARES[k].n}${k==='stamm'?' (Heizen)':''}</span><span>${b.inBuf[k]} / ${w[k]}${b.last?.[k]===false?' ⚠':''}</span></div>`;
+  h+=`<div class="row"><span>🌸 Park in Reichweite</span><span>${b.park?'ja':'nein'}</span></div>`;
+  if(b.stand==='s') h+=`<div class="sub" style="margin-top:6px">Aufstieg zu Mooslern: Haus voll, Zufriedenheit ≥ 80 %, Park in Reichweite und eine Bäckerei im Großbaum.${b.upT>0?' ('+Math.round(b.upT/20*100)+' %)':''}</div>`;
+  if(b.residents.length) h+=`<div class="sub">${b.residents.map(r=>r.name+(r.role==='worker'?' ('+r.work.def.n+')':'')).join(', ')}</div>`;
+ }
+ if(b.built&&b.def.worker){ if(b.def.in) h+=`<div class="row"><span>Eingang</span><span>${bufTxt(b.inBuf)}</span></div>`;
+  h+=`<div class="row"><span>Ausgang</span><span>${bufTxt(b.outBuf)}</span></div>`;
+  if(b.worker) h+=`<div class="row"><span>Arbeiter</span><span>${b.worker.name}</span></div>`;
+  if(b.working) h+=`<div class="meter"><i style="width:${b.t/b.def.time*100}%"></i></div>`; }
+ if(b.key==='lager') h+=`<div class="row"><span>Bestand</span><span>${bufTxt(stock)}</span></div><div class="sub">Höchstens ${LAGER_CAP} je Ware.</div>`;
+ if(b.key==='gross'&&b.built){
+  h+=`<div class="sub" style="margin-top:8px"><b>Querschnitt</b> – oben schwer erreichbar, Träger nehmen die Wendeltreppe.</div>`;
+  if(b.floors.length<MAX_FLOORS){ const ok=Object.entries(FLOOR_COST).every(([k,v])=>stock[k]>=v);
+   h+=`<button class="btn" id="addfloor" ${ok?'':'disabled'} style="width:100%;margin:4px 0">＋ Etage ausbauen (${costTxt(FLOOR_COST)})</button>`; }
+  for(let k=b.floors.length-1;k>=0;k--){ const f=b.floors[k];
+   if(!f) h+=`<div class="floor empty"><h4>Etage ${k+1} · frei</h4><div class="mods">${Object.entries(MODS).map(([mk,m])=>`<button class="btn" data-f="${k}" data-m="${mk}" title="${m.d}">${m.n} ${costTxt(m.cost)}</button>`).join('')}</div></div>`;
+   else { const s2=statusOf(f); let extra='';
+    if(f.built&&isHouse(f)) extra=`${f.stand==='m'?'🌿':'🍄'} ${f.residents.length}/${capOf(f)} · ${Math.round(f.happy*100)} % froh · ${bufTxt(f.inBuf)}`;
+    if(f.built&&f.def.worker) extra=`Ein ${bufTxt(f.inBuf)} · Aus ${bufTxt(f.outBuf)}`;
+    if(f.built&&f.def.park) extra='Blüht für den ganzen Baum';
+    h+=`<div class="floor"><h4>Etage ${k+1} · ${f.def.n}</h4><div style="font-size:12px">${s2?`<span style="color:${s2[1]?'var(--warn)':'inherit'}">${s2[0]}</span><br>`:''}${extra}</div><button class="btn" data-del="${k}" style="position:absolute;right:6px;top:5px;font-size:11px;padding:1px 6px">✕</button></div>`; }
+  }
+ }
+ if(h===lastInfo) return; lastInfo=h; el.innerHTML=h;
+ $('#ix').onclick=()=>{selected=null;renderInfo();};
+ const af=$('#addfloor'); if(af) af.onclick=()=>{ for(const [k,v] of Object.entries(FLOOR_COST)) stock[k]-=v; b.floors.push(null); refreshVisual(b); toast('🪜 Etage '+b.floors.length+' angebaut'); renderInfo(); };
+ el.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{ const k=+x.dataset.f; const f=newBuilding(x.dataset.m,0,0,{parent:b,floor:k}); b.floors[k]=f; f.connected=b.connected; refreshVisual(b); renderInfo(); });
+ el.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{ const f=b.floors[+x.dataset.del]; if(f) removeBuilding(f); renderInfo(); });
+}
+$('#speed').onclick=e=>{ const s=e.target.dataset.s; if(s===undefined) return; speed=+s; $('#speed').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===e.target)); };
+addEventListener('keydown',e=>{ if(e.key==='Escape'){ setTool(null); selected=null; renderInfo(); } if(e.key===' '){ speed=speed?0:1; } });
+
+// Vorschau beim Bauen
+const ghost=new THREE.Mesh(new THREE.BoxGeometry(1,.3,1),new THREE.MeshBasicMaterial({color:0x8fd14f,transparent:true,opacity:.45,depthWrite:false}));
+ghost.visible=false; scene.add(ghost);
+const ring=new THREE.Mesh(new THREE.RingGeometry(.97,1,64),new THREE.MeshBasicMaterial({color:0xfff6c0,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false}));
+ring.rotation.x=-Math.PI/2; ring.position.y=.06; ring.visible=false; scene.add(ring);
+const selRing=new THREE.Mesh(new THREE.RingGeometry(1.2,1.4,40),new THREE.MeshBasicMaterial({color:0xfff2a8,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));
+selRing.rotation.x=-Math.PI/2; selRing.position.y=.07; selRing.visible=false; scene.add(selRing);
+const siteMarker=new THREE.Mesh(new THREE.RingGeometry(2.1,2.45,48),new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.45,depthWrite:false,side:THREE.DoubleSide}));
+siteMarker.rotation.x=-Math.PI/2; siteMarker.position.y=.07; scene.add(siteMarker);
+
+const ray=new THREE.Raycaster(), mouse=new THREE.Vector2(), plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function groundAt(e){ const r=canvas.getBoundingClientRect(); mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+ ray.setFromCamera(mouse,camera); const p=new THREE.Vector3(); return ray.ray.intersectPlane(plane,p)?p:null; }
+function originFor(k,p){ const s=DEFS[k]?.size||2; return {x0:Math.round(p.x+HALF-s/2),z0:Math.round(p.z+HALF-s/2)}; }
+let down=null, painting=false, lastPaint=-1;
+canvas.addEventListener('contextmenu',e=>{ e.preventDefault(); if(tool) setTool(null); });
+canvas.addEventListener('pointerdown',e=>{
+ down={x:e.clientX,y:e.clientY,b:e.button};
+ if((tool==='weg'||tool==='abriss')&&e.button===0&&e.isPrimary){ painting=true; controls.enabled=false; lastPaint=-1; paint(e); }
+});
+addEventListener('pointerup',e=>{
+ if(painting){ painting=false; controls.enabled=true; rebuildPaths(); down=null; return; }
+ if(!down||e.target!==canvas) { down=null; return; }
+ const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y); const btn=down.b; down=null;
+ if(moved>7||btn!==0) return;
+ const p=groundAt(e); if(!p) return;
+ if(tool&&tool!=='weg'&&tool!=='abriss'){
+  const {x0,z0}=tool==='gross'?{x0:SITE.x0,z0:SITE.z0}:originFor(tool,p);
+  if(tool==='gross'&&Math.hypot(p.x-SITE.cx,p.z-SITE.cz)>3){ toast('Großbäume wachsen nur auf dem leuchtenden Bauplatz.'); return; }
+  if(!canPlace(tool,x0,z0)){ toast('Hier ist kein Platz.'); return; }
+  const b=newBuilding(tool,x0,z0); if(tool==='gross'){ SITE.used=true; setTool(null); selected=b; renderInfo(); }
+  if(!b.connected) toast('Nicht verbunden – zieh einen Weg zum Eingang.');
+  return;
+ }
+ const hits=ray.intersectObjects(buildings.filter(b=>b.mesh&&!b.parent).map(b=>b.mesh),true);
+ if(hits.length){ let o=hits[0].object; while(o&&!o.userData.b) o=o.parent; if(o){ selected=o.userData.b; renderInfo(); return; } }
+ const t=tileOf(p); if(!inb(t.i,t.j)) return;
+ const o=occ[idx(t.i,t.j)]; selected=o?.k==='b'?o.o:null; renderInfo();
+});
+function paint(e){
+ const p=groundAt(e); if(!p) return; const t=tileOf(p); if(!inb(t.i,t.j)) return; const n=idx(t.i,t.j); if(n===lastPaint) return; lastPaint=n;
+ const o=occ[n];
+ if(tool==='weg'){ if(o&&(o.k==='b'||o.k==='site'||o.k==='bush')) return; if(o?.k==='tree'){ if(o.o) removeTree(o.o); else return; } clearDecor(t.i,t.j); path[n]=1; }
+ else { if(o?.k==='b'){ if(!o.o.parent){ painting=false; controls.enabled=true; if(confirm(o.o.def.n+' abreißen?')) removeBuilding(o.o); } return; }
+  if(buildings.some(b=>!b.parent&&b.door.i===t.i&&b.door.j===t.j)) return; path[n]=0; }
+ rebuildPaths();
+}
+canvas.addEventListener('pointermove',e=>{
+ if(painting){ paint(e); return; }
+ if(!tool||tool==='abriss'){ ghost.visible=false; ring.visible=false; return; }
+ const p=groundAt(e); if(!p) return;
+ if(tool==='weg'){ const t=tileOf(p); const q=tpos(t.i,t.j); ghost.scale.set(1,1,1); ghost.position.set(q.x,.15,q.z); ghost.visible=true; ghost.material.color.set(0xd8b06a); return; }
+ const def=DEFS[tool]; const s=def.size||2; const {x0,z0}=tool==='gross'?{x0:SITE.x0,z0:SITE.z0}:originFor(tool,p);
+ const ok=canPlace(tool,x0,z0); ghost.visible=true; ghost.scale.set(s,1,s); ghost.position.set(x0-HALF+s/2,.15,z0-HALF+s/2);
+ ghost.material.color.set(ok?0x8fd14f:0xd9573b);
+ const r=def.radius||def.park; if(r){ ring.visible=true; ring.scale.setScalar(r); ring.position.x=ghost.position.x; ring.position.z=ghost.position.z; } else ring.visible=false;
+});
+
+// ---------------------------------------------------------------- Welt erzeugen
+function makeWorld(){
+ for(const k of ['tree1','tree2','tree3','tree4','pine1','pine3','twisted']) INST[k]=new Inst(TPL[k],700);
+ INST.berry=new Inst(TPL.berry,200); INST.berryH=new Inst(TPL.berryH,200);
+ for(const k of ['bush','bushF','flower3','flower4','mushC','mushL','rock1','rock2','fern','grass','clover']) INST[k]=new Inst(TPL[k],900,k.startsWith('rock')||k.startsWith('bush'));
+ const stumpT=new THREE.Group(); const sm=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,.25,8),barkMat); sm.position.y=.12; stumpT.add(sm); INST.stump=new Inst(stumpT,300);
+ const c=HALF;
+ SITE={x0:c+4,z0:c+3,used:false}; SITE.cx=SITE.x0-HALF+2; SITE.cz=SITE.z0-HALF+2;
+ siteMarker.position.x=SITE.cx; siteMarker.position.z=SITE.cz;
+ for(let j=SITE.z0;j<SITE.z0+4;j++) for(let i=SITE.x0;i<SITE.x0+4;i++) occ[idx(i,j)]={k:'site'};
+ const clear=(i,j)=>Math.hypot(i-c,j-c-1)<6.5 || (i>=SITE.x0-1&&i<=SITE.x0+4&&j>=SITE.z0-1&&j<=SITE.z0+5);
+ // Wald (Rauschen), Lichtung in der Mitte
+ for(let j=0;j<N;j++) for(let i=0;i<N;i++){
+  if(occ[idx(i,j)]||clear(i,j)) continue;
+  const n=Math.sin(i*.33+1.3)*Math.cos(j*.29)+Math.sin(i*.11-j*.17)*.9;
+  const d=Math.hypot(i-c,j-c)/HALF;
+  if(n+d*1.8>.45 && rnd()<.62) addTree(i,j,1);
+  else if(n<-.6 && rnd()<.25 && d>.25) addBush(i,j);
+ }
+ // ein paar Beerenhaine sicher in Startnähe
+ for(const [ci,cj] of [[c-9,c+5],[c+1,c-8],[c-8,c-6]]) for(let k=0;k<6;k++){ const i=ci+Math.round(rnd(-2,2)), j=cj+Math.round(rnd(-2,2)); if(inb(i,j)&&!occ[idx(i,j)]&&!clear(i,j)) addBush(i,j); }
+ // Deko
+ for(let k=0;k<1400;k++){ const x=rnd(-HALF-18,HALF+18), z=rnd(-HALF-18,HALF+18); const t=tileOf(new THREE.Vector3(x,0,z));
+  const inside=inb(t.i,t.j); if(inside&&occ[idx(t.i,t.j)]?.k==='site') continue;
+  const kind=pick(['grass','grass','grass','clover','clover','fern','flower3','flower4','mushC','mushL','rock1','rock2','bush','bushF']);
+  addDecor(t.i,t.j,kind,x,z,rnd(.7,1.25)); }
+ // Waldrand außerhalb der Karte
+ for(let k=0;k<520;k++){ const a=rnd(6.28), r=rnd(HALF+1,HALF+19); const x=Math.cos(a)*r*1.05, z=Math.sin(a)*r*1.05;
+  if(Math.abs(x)<HALF&&Math.abs(z)<HALF) continue; const kind=pick(['tree1','tree2','tree3','tree4','pine1','pine3','pine1']); INST[kind].add(mat4(x,z,rnd(6.28),rnd(.9,1.3))); }
+ // Startsiedlung
+ for(let i=c-7;i<=c+6;i++){ clearTile(i,c+1); path[idx(i,c+1)]=1; }
+ for(let j=c+1;j<=SITE.z0+4;j++){ clearTile(SITE.x0-1,j); path[idx(SITE.x0-1,j)]=1; }
+ for(let i=SITE.x0-1;i<=SITE.x0+1;i++){ clearTile(i,SITE.z0+4); path[idx(i,SITE.z0+4)]=1; }
+ const lager=newBuilding('lager',c-1,c-1,{built:true});
+ const h1=newBuilding('huette',c-5,c-1,{built:true}), h2=newBuilding('huette',c+3,c-1,{built:true});
+ recomputeConnections();
+ for(const h of [h1,h2]) for(let k=0;k<3;k++) spawnResident(h);
+ Object.assign(stock,{stamm:14,bretter:18,beeren:14,wasser:10});
+ h1.inBuf.beeren=2;h1.inBuf.wasser=2;h2.inBuf.beeren=2;h2.inBuf.wasser=2;
+ controls.target.set(0,0,2); controls.update();
+}
+
+// ---------------------------------------------------------------- Schleife
+let last=performance.now(), acc=0;
+function frame(){
+ const now=performance.now(); const dt=Math.min(.1,(now-last)/1000); last=now;
+ acc+=dt*speed; let n=0; while(acc>=.05&&n<30){ step(.05); acc-=.05; n++; } if(n>=30) acc=0;
+ const vdt=dt*(speed||0);
+ for(const r of residents) r.frame(speed?vdt:0);
+ seasonFrame(dt);
+ sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(new THREE.Vector3(-18,30,12));
+ if(selected&&buildings.includes(selected)){ const s=selected.parent||selected; selRing.visible=true; selRing.position.x=s.cx; selRing.position.z=s.cz; selRing.scale.setScalar(s.size===4?2.2:1); } else selRing.visible=false;
+ siteMarker.visible=!SITE.used; if(!SITE.used) siteMarker.rotation.z+=dt*.3;
+ uiT-=dt; if(uiT<=0){ uiT=.4; renderTop(); if(selected) renderInfo(); }
+ controls.update(); renderer.render(scene,camera);
+ requestAnimationFrame(frame);
+}
+// Großbaum-Info nicht bei jedem UI-Tick neu aufbauen, wenn man gerade klickt
+
+window.__wald={step,trees,controls,camera,get state(){return {simT,season,stock:{...stock},residents:residents.length,buildings:buildings.map(b=>b.key+(b.built?'':'*'))};},buildings,residents,stock,newBuilding,setTool,tpos,path,rebuildPaths,unlock:()=>{unlocked=true;renderBuild();}};
+
+$('#go').onclick=()=>$('#intro').remove();
+loadAll().then(()=>{ makeWorld(); renderBuild(); renderGoals(); renderTop(); $('#loading').remove(); frame(); })
+ .catch(e=>{ $('#loading').innerHTML='Fehler beim Laden: '+e.message; console.error(e); });
+</script>
+</body>
+</html>
