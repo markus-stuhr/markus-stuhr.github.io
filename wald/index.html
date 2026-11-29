@@ -97,7 +97,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
    <li>Ab 10 Bewohnern darfst du den <b>Großbaum</b> auf dem leuchtenden Bauplatz anlegen: Etagen für Wohnstube, Bäckerei und Park.</li>
    <li>Im <b>Winter</b> wächst nichts und die Hütten brauchen Holz zum Heizen – sorg vor!</li>
   </ul>
-  <p style="font-size:12px;opacity:.75">Ziehen = verschieben · Rechtsklick/zwei Finger = drehen · Rad/Pinch = zoomen · Esc = Werkzeug weg</p>
+  <p style="font-size:12px;opacity:.75">Trackpad: zwei Finger = verschieben · Pinch = zoomen · Ziehen = verschieben · Rechtsklick ziehen = drehen · Esc = Werkzeug weg</p>
   <button class="btn primary" id="go" style="font-size:16px;padding:8px 18px">Los geht's</button>
  </div>
 </div>
@@ -169,6 +169,20 @@ camera.position.set(0,22,22);
 const controls=new MapControls(camera,canvas);
 controls.enableDamping=true; controls.maxPolarAngle=1.25; controls.minDistance=6; controls.maxDistance=60;
 controls.target.set(0,0,2);
+// Trackpad: zwei Finger schieben die Karte, Pinch zoomt (Chrome/Firefox: Wheel mit ctrlKey, Safari: gesture-Events)
+controls.enableZoom=false;
+function zoomBy(f){ const off=camera.position.clone().sub(controls.target); const d=THREE.MathUtils.clamp(off.length()*f,controls.minDistance,controls.maxDistance);
+ camera.position.copy(controls.target).add(off.setLength(d)); }
+function panBy(dx,dy){ const d=camera.position.distanceTo(controls.target)*.0016;
+ const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y=0; fwd.normalize(); const right=new THREE.Vector3(-fwd.z,0,fwd.x);
+ const mv=right.multiplyScalar(dx*d).add(fwd.multiplyScalar(-dy*d)); camera.position.add(mv); controls.target.add(mv); }
+canvas.addEventListener('wheel',e=>{ e.preventDefault();
+ const k=e.deltaMode===1?16:1;
+ if(e.ctrlKey) zoomBy(Math.exp(e.deltaY*k*.01)); else panBy(e.deltaX*k,e.deltaY*k);
+},{passive:false});
+let gScale=1;
+canvas.addEventListener('gesturestart',e=>{ e.preventDefault(); gScale=1; });
+canvas.addEventListener('gesturechange',e=>{ e.preventDefault(); zoomBy(gScale/e.scale); gScale=e.scale; });
 const hemi=new THREE.HemisphereLight(0xeaf6ff,0x4a5a2a,1.3); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff1d6,2.2); sun.position.set(-18,30,12); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:90});
