@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Waldwesen – Assets</title>
+<script defer src="/analytics.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2f3a1f;--paper:#f6efd9;--paper2:#ebe0bf;--line:#c9b98a;--moss:#5f7d2e;--warn:#b5482b;--amber:#c28a1c;--bg:#dfe9d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif}
+header{padding:18px 16px 6px;max-width:1300px;margin:0 auto}
+header h1{margin:0;font-size:24px}
+header p{margin:4px 0 0;font-size:14px;opacity:.75}
+header a{color:var(--moss);font-weight:800}
+main{max-width:1300px;margin:0 auto;padding:8px 16px 40px}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.tile{background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-width:120px}
+.tile b{display:block;font-size:20px}
+.tile span{font-size:12px;opacity:.7}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:14px 0 8px}
+.bar button,.bar select{font:inherit;font-weight:700;border:2px solid var(--line);background:var(--paper);border-radius:9px;padding:4px 10px;color:var(--ink);cursor:pointer}
+.bar button.on{background:var(--moss);color:#fff;border-color:var(--moss)}
+h2{font-size:18px;margin:22px 0 6px}
+.wrap{overflow-x:auto;background:var(--paper);border:2px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--paper2);white-space:nowrap;vertical-align:middle}
+th{position:sticky;top:0;background:var(--paper2);cursor:pointer;font-weight:800;user-select:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.m{cursor:pointer}
+tr.m:hover td{background:#fbf6e6}
+td img{width:56px;height:56px;border-radius:8px;background:#cfdcc3;display:block}
+td .k{font-weight:800}
+td .p{font-size:11px;opacity:.6}
+.hot{color:var(--warn);font-weight:800}
+.warm{color:var(--amber);font-weight:800}
+.chip{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;background:var(--paper2);margin:1px}
+.note{font-size:13px;opacity:.8;margin:6px 0}
+#modal{position:fixed;inset:0;background:rgba(30,40,20,.55);display:none;align-items:center;justify-content:center;z-index:5;padding:16px}
+#modal .box{background:var(--paper);border:2px solid var(--line);border-radius:14px;width:min(900px,100%);max-height:100%;overflow:auto;display:grid;grid-template-columns:1fr 280px}
+#view{width:100%;aspect-ratio:1;display:block;background:#cfdcc3;border-radius:12px 0 0 12px}
+#detail{padding:12px 14px;font-size:13px}
+#detail h3{margin:0 0 4px;font-size:18px}
+#detail .row{display:flex;justify-content:space-between;margin:2px 0}
+#detail button{font:inherit;font-weight:700;border:0;border-radius:8px;background:var(--paper2);padding:3px 8px;margin:2px;cursor:pointer;color:var(--ink)}
+#detail button.on{background:var(--moss);color:#fff}
+.x{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:var(--ink)}
+#status{font-size:13px;font-weight:700}
+@media (max-width:700px){ #modal .box{grid-template-columns:1fr} #view{border-radius:12px 12px 0 0} }
+</style>
+</head>
+<body>
+<header>
+ <h1>🍄 Waldwesen – Assets</h1>
+ <p>Alle 3D-Modelle und Texturen, die <a href="./">das Spiel</a> lädt – mit Größe, Dreiecken, Draw-Calls und Texturspeicher, um gezielt zu optimieren. <span id="status">Lade …</span></p>
+</header>
+<main>
+ <div class="sum" id="sum"></div>
+ <div class="bar" id="filters"></div>
+ <h2>Modelle</h2>
+ <div class="note">Klick auf eine Zeile öffnet die 3D-Ansicht. <b>Instanzen</b> = ein InstancedMesh pro Teilmesh (Dreiecke zählen pro Exemplar, Draw-Calls nur einmal). <b>Klon</b> = eigenes Objekt je Gebäude oder Wesen (Draw-Calls zählen je Exemplar).</div>
+ <div class="wrap"><table id="mt"></table></div>
+ <h2>Texturen</h2>
+ <div class="note">Texturen werden zwischen Modellen eines Packs geteilt. GPU-Speicher geschätzt mit Breite × Höhe × 4 Byte × 1,33 (Mipmaps). <span class="hot">Rot</span> ab 2048 px oder 1 MB, <span class="warm">gelb</span> ab 1024 px.</div>
+ <div class="wrap"><table id="tt"></table></div>
+ <h2>Prozedural (keine Dateien)</h2>
+ <div class="note">Hüttenbaum- und Großbaum-Stamm, Etagen, Wendeltreppe, Wege, Park-Rasen, Beeren-Kugeln, Baumstümpfe, Schnee – aus three.js-Grundformen gebaut. Einzige Datei dafür: die Rindentextur <code>Bark_NormalTree.png</code>.</div>
+</main>
+<div id="modal"><div class="box"><canvas id="view"></canvas><div id="detail"></div></div></div>
+
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.167.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {MODELS,BARK} from './models.js';
+
+const $=s=>document.querySelector(s);
+const draco=new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/libs/draco/gltf/');
+const loader=new GLTFLoader().setDRACOLoader(draco);
+const fmtB=b=>b==null?'–':b<1024?b+' B':b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toFixed(2)+' MB';
+const fmtN=n=>n.toLocaleString('de-DE');
+const dirOf=u=>u.slice(0,u.lastIndexOf('/')+1);
+async function headSize(url){ try{ const r=await fetch(url,{method:'HEAD'}); const l=r.headers.get('content-length'); if(l) return +l; }catch(e){} try{ const r=await fetch(url); return (await r.arrayBuffer()).byteLength; }catch(e){ return null; } }
+
+const rows=[]; const TEX=new Map(); // key -> {key,name,w,h,bytes,users:Set,embedded}
+const MAPS=['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap'];
+
+async function inspect(key){
+ const [url,norm,group,use,mode]=MODELS[key];
+ const isGlb=url.endsWith('.glb');
+ const buf=await (await fetch(url)).arrayBuffer();
+ let json, fileBytes=buf.byteLength, binBytes=0;
+ if(isGlb){ const dv=new DataView(buf); const len=dv.getUint32(12,true); json=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,len))); }
+ else { json=JSON.parse(new TextDecoder().decode(buf)); for(const b of json.buffers||[]) if(b.uri) binBytes+=await headSize(dirOf(url)+b.uri); }
+ const gl=await new Promise((res,rej)=>loader.parse(buf,dirOf(url),res,rej));
+ const scene=gl.scene; let tris=0, verts=0, meshes=0; const mats=new Set();
+ scene.traverse(o=>{ if(o.isMesh){ meshes++; const g=o.geometry; verts+=g.attributes.position.count; tris+=(g.index?g.index.count:g.attributes.position.count)/3;
+  for(const m of [].concat(o.material)){ mats.add(m);
+   for(const slot of MAPS){ const t=m[slot]; if(!t) continue;
+    const as=gl.parser.associations.get(t); let tk, name, bytes=null, emb=false;
+    const ti=as?.textures; const src=ti!==undefined? json.textures[ti]?.source : undefined; const img=src!==undefined? json.images[src] : null;
+    if(img?.uri){ tk=dirOf(url)+img.uri; name=img.uri.split('/').pop(); }
+    else { tk=url+'#'+(img?.name||src); name=(img?.name||'eingebettet '+src)+' (in '+url.split('/').pop()+')'; emb=true; if(img?.bufferView!==undefined) bytes=json.bufferViews[img.bufferView].byteLength; }
+    let e=TEX.get(tk); if(!e){ e={key:tk,name,w:t.image?.width||0,h:t.image?.height||0,bytes,users:new Set(),slots:new Set(),embedded:emb,pack:url.split('/')[1]}; TEX.set(tk,e); }
+    e.users.add(key); e.slots.add(slot);
+   } } } });
+ const r={key,url,norm,group,use,mode,isGlb,fileBytes,binBytes,bytes:fileBytes+binBytes,tris:Math.round(tris),verts,meshes,mats:mats.size,anims:gl.animations.map(a=>a.name),
+  draco:(json.extensionsUsed||[]).includes('KHR_draco_mesh_compression'),gl};
+ rows.push(r); return r;
+}
+
+// Vorschaubilder: ein einziger Renderer für alle
+const tr=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true}); tr.setSize(112,112,false); tr.outputColorSpace=THREE.SRGBColorSpace;
+const ts=new THREE.Scene(); ts.add(new THREE.HemisphereLight(0xffffff,0x667744,2.2)); const tl=new THREE.DirectionalLight(0xffffff,1.6); tl.position.set(3,5,4); ts.add(tl);
+const tc=new THREE.PerspectiveCamera(35,1,.01,100);
+function frameObj(obj,cam){ const box=new THREE.Box3().setFromObject(obj); const s=box.getSize(new THREE.Vector3()), c=box.getCenter(new THREE.Vector3());
+ const d=Math.max(s.x,s.y,s.z)*1.9; cam.position.set(c.x+d*.75,c.y+d*.55,c.z+d*.95); cam.near=d/100; cam.far=d*20; cam.updateProjectionMatrix(); cam.lookAt(c); return c; }
+function thumb(r){ const o=r.gl.scene; ts.add(o); frameObj(o,tc); tr.render(ts,tc); const u=tr.domElement.toDataURL(); ts.remove(o); return u; }
+function fixLeaves(scene){ scene.traverse(m=>{ if(m.isMesh) for(const mt of [].concat(m.material)) if(/Leaves/.test(mt.name)){ mt.alphaTest=.5; mt.side=THREE.DoubleSide; } }); }
+
+// Tabellen
+let sortM={k:'bytes',d:-1}, sortT={k:'gpu',d:-1}, group='alle';
+const COLS_M=[['img',''],['key','Modell'],['group','Gruppe'],['mode','Darstellung'],['bytes','Datei',1],['tris','Dreiecke',1],['verts','Vertices',1],['meshes','Draw-Calls',1],['mats','Materialien',1],['tex','Texturen',1],['anims','Clips',1]];
+function renderModels(){
+ const list=rows.filter(r=>group==='alle'||r.group===group).sort((a,b)=>{ const va=val(a,sortM.k), vb=val(b,sortM.k); return (va>vb?1:va<vb?-1:0)*sortM.d; });
+ const maxB=Math.max(...rows.map(r=>r.bytes)), maxT=Math.max(...rows.map(r=>r.tris));
+ let h='<tr>'+COLS_M.map(([k,n,num])=>`<th data-k="${k}" class="${num?'num':''}">${n}${sortM.k===k?(sortM.d>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
+ for(const r of list){ const tex=[...TEX.values()].filter(t=>t.users.has(r.key));
+  h+=`<tr class="m" data-key="${r.key}"><td><img src="${r.thumb||''}" alt=""></td>
+  <td><div class="k">${r.key}</div><div class="p">${r.url.replace('models/','')}</div><div class="p">${r.use}</div></td>
+  <td>${r.group}</td><td>${r.mode}</td>
+  <td class="num ${r.bytes>=1048576?'hot':r.bytes>=300*1024?'warm':''}">${fmtB(r.bytes)}${r.draco?'<br><span class="chip">Draco</span>':''}</td>
+  <td class="num ${r.tris>=20000?'hot':r.tris>=5000?'warm':''}">${fmtN(r.tris)}</td><td class="num">${fmtN(r.verts)}</td>
+  <td class="num ${r.meshes>=6?'warm':''}">${r.meshes}</td><td class="num">${r.mats}</td><td class="num">${tex.length}</td><td class="num">${r.anims.length||'–'}</td></tr>`; }
+ $('#mt').innerHTML=h;
+ $('#mt').querySelectorAll('th').forEach(th=>th.onclick=()=>{ const k=th.dataset.k; if(k==='img') return; sortM={k,d:sortM.k===k?-sortM.d:-1}; renderModels(); });
+ $('#mt').querySelectorAll('tr.m').forEach(tr=>tr.onclick=()=>openModel(tr.dataset.key));
+}
+function val(r,k){ if(k==='anims') return r.anims.length; if(k==='tex') return [...TEX.values()].filter(t=>t.users.has(r.key)).length; return r[k]; }
+const gpu=t=>t.w*t.h*4*1.33;
+function renderTex(){
+ const list=[...TEX.values()].sort((a,b)=>{ const va=tv(a,sortT.k), vb=tv(b,sortT.k); return (va>vb?1:va<vb?-1:0)*sortT.d; });
+ const C=[['name','Textur'],['pack','Pack'],['dim','Auflösung',1],['bytes','Datei',1],['gpu','GPU (geschätzt)',1],['slots','Kanal'],['users','Genutzt von']];
+ let h='<tr>'+C.map(([k,n,num])=>`<th data-k="${k}" class="${num?'num':''}">${n}${sortT.k===k?(sortT.d>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
+ for(const t of list){ const big=Math.max(t.w,t.h);
+  h+=`<tr><td>${t.name}</td><td>${(t.pack||'').replace(/_/g,' ')}</td><td class="num ${big>=2048?'hot':big>=1024?'warm':''}">${t.w}×${t.h}</td>
+  <td class="num ${t.bytes>=1048576?'hot':''}">${fmtB(t.bytes)}</td><td class="num">${fmtB(gpu(t))}</td><td>${[...t.slots].map(s=>`<span class="chip">${s.replace('Map','')}</span>`).join('')}</td>
+  <td>${[...t.users].map(u=>`<span class="chip">${u}</span>`).join('')}</td></tr>`; }
+ $('#tt').innerHTML=h;
+ $('#tt').querySelectorAll('th').forEach(th=>th.onclick=()=>{ const k=th.dataset.k; sortT={k,d:sortT.k===k?-sortT.d:-1}; renderTex(); });
+}
+function tv(t,k){ if(k==='dim') return t.w*t.h; if(k==='gpu') return gpu(t); if(k==='users') return t.users.size; if(k==='slots') return [...t.slots].join(); return t[k]??-1; }
+function renderSum(){
+ const tex=[...TEX.values()];
+ const fileB=rows.reduce((s,r)=>s+r.bytes,0)+tex.filter(t=>!t.embedded).reduce((s,t)=>s+(t.bytes||0),0);
+ const T=[[rows.length,'Modelle'],[fmtB(fileB),'Download gesamt'],[fmtN(rows.reduce((s,r)=>s+r.tris,0)),'Dreiecke (je 1 Exemplar)'],[rows.reduce((s,r)=>s+r.meshes,0),'Teilmeshes'],
+  [tex.length,'Texturen'],[fmtB(tex.reduce((s,t)=>s+gpu(t),0)),'Texturspeicher GPU'],[rows.filter(r=>r.draco).length+' / '+rows.length,'Draco-komprimiert']];
+ $('#sum').innerHTML=T.map(([b,s])=>`<div class="tile"><b>${b}</b><span>${s}</span></div>`).join('');
+ const groups=['alle',...new Set(Object.values(MODELS).map(m=>m[2]))];
+ $('#filters').innerHTML=groups.map(g=>`<button class="${g===group?'on':''}" data-g="${g}">${g}</button>`).join('');
+ $('#filters').querySelectorAll('button').forEach(b=>b.onclick=()=>{ group=b.dataset.g; renderSum(); renderModels(); });
+}
+
+// Detailansicht
+const vr=new THREE.WebGLRenderer({canvas:$('#view'),antialias:true}); vr.outputColorSpace=THREE.SRGBColorSpace;
+const vs=new THREE.Scene(); vs.background=new THREE.Color(0xcfdcc3); vs.add(new THREE.HemisphereLight(0xffffff,0x667744,2)); const vl=new THREE.DirectionalLight(0xffffff,1.8); vl.position.set(3,6,4); vs.add(vl);
+const grid=new THREE.GridHelper(4,8,0x88a070,0xa9bb98); vs.add(grid);
+const vc=new THREE.PerspectiveCamera(35,1,.01,200); const oc=new OrbitControls(vc,vr.domElement); oc.enableDamping=true;
+let cur=null, mixer=null, wire=false, open=false; const clock=new THREE.Clock();
+function openModel(key){
+ const r=rows.find(x=>x.key===key); if(!r) return;
+ if(cur) vs.remove(cur); cur=r.gl.scene; vs.add(cur); mixer=null;
+ const box=new THREE.Box3().setFromObject(cur); const s=box.getSize(new THREE.Vector3()); grid.scale.setScalar(Math.max(s.x,s.z,s.y)/2); grid.position.y=box.min.y;
+ const c=frameObj(cur,vc); oc.target.copy(c); oc.update();
+ const tex=[...TEX.values()].filter(t=>t.users.has(key));
+ let h=`<button class="x" id="mx">×</button><h3>${key}</h3><div class="p" style="opacity:.6;font-size:11px;word-break:break-all">${r.url}</div><p>${r.use}</p>
+ <div class="row"><span>Datei</span><b>${fmtB(r.fileBytes)}${r.binBytes?' + '+fmtB(r.binBytes)+' .bin':''}</b></div>
+ <div class="row"><span>Dreiecke</span><b>${fmtN(r.tris)}</b></div><div class="row"><span>Vertices</span><b>${fmtN(r.verts)}</b></div>
+ <div class="row"><span>Teilmeshes</span><b>${r.meshes}</b></div><div class="row"><span>Materialien</span><b>${r.mats}</b></div>
+ <div class="row"><span>Draco</span><b>${r.draco?'ja':'nein'}</b></div><div class="row"><span>Im Spiel</span><b>${r.mode}</b></div>
+ <div class="row"><span>Normierung</span><b>${r.norm.h?'Höhe '+r.norm.h:'Breite '+r.norm.w} m</b></div>
+ <div class="row"><span>Originalgröße</span><b>${s.x.toFixed(2)} × ${s.y.toFixed(2)} × ${s.z.toFixed(2)}</b></div>
+ <p style="margin:8px 0 2px"><b>Texturen</b></p>${tex.map(t=>`<div class="row"><span>${t.name}</span><span>${t.w}×${t.h}</span></div>`).join('')||'<div>keine (Flächenfarben)</div>'}
+ <p style="margin:8px 0 2px"><b>Ansicht</b></p><button id="wf" class="${wire?'on':''}">Drahtgitter</button>
+ ${r.anims.length?`<p style="margin:8px 0 2px"><b>Animationen</b></p>${r.anims.map(a=>`<button data-a="${a}">${a}</button>`).join('')}`:''}`;
+ $('#detail').innerHTML=h; $('#modal').style.display='flex'; open=true; setWire(wire); resizeView();
+ $('#mx').onclick=closeModal; $('#wf').onclick=()=>{ wire=!wire; $('#wf').classList.toggle('on',wire); setWire(wire); };
+ if(r.anims.length){ mixer=new THREE.AnimationMixer(cur);
+  $('#detail').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ mixer.stopAllAction(); mixer.clipAction(r.gl.animations.find(a=>a.name===b.dataset.a)).play();
+   $('#detail').querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('on',x===b)); }); }
+}
+function setWire(on){ cur?.traverse(m=>{ if(m.isMesh) for(const mt of [].concat(m.material)) mt.wireframe=on; }); }
+function closeModal(){ $('#modal').style.display='none'; open=false; setWire(false); if(mixer) mixer.stopAllAction(); if(cur){ vs.remove(cur); cur.position.set(0,0,0);} }
+$('#modal').onclick=e=>{ if(e.target.id==='modal') closeModal(); };
+addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+function resizeView(){ const c=$('#view'); const w=c.clientWidth; vr.setPixelRatio(Math.min(devicePixelRatio,2)); vr.setSize(w,w); vc.aspect=1; vc.updateProjectionMatrix(); }
+addEventListener('resize',()=>{ if(open) resizeView(); });
+(function loop(){ requestAnimationFrame(loop); if(!open) return; const dt=clock.getDelta(); mixer?.update(dt); oc.update(); vr.render(vs,vc); })();
+
+// Start
+(async()=>{
+ const keys=Object.keys(MODELS); let done=0; const q=[...keys];
+ const work=async()=>{ while(q.length){ const k=q.shift(); try{ await inspect(k); }catch(e){ console.error(k,e); } $('#status').textContent=`Lade … ${++done}/${keys.length}`; } };
+ await Promise.all(Array.from({length:4},work));
+ // Dateigrößen der externen Texturen + die Rindentextur des prozeduralen Stamms
+ const barkTex=await new THREE.TextureLoader().loadAsync(BARK).catch(()=>null);
+ TEX.set(BARK,{key:BARK,name:BARK.split('/').pop()+' (Stamm prozedural)',w:barkTex?.image?.width||0,h:barkTex?.image?.height||0,bytes:null,users:new Set(['Großbaum','Hüttenbaum']),slots:new Set(['map']),embedded:false,pack:'Stylized_Nature_MegaKit'});
+ await Promise.all([...TEX.values()].filter(t=>!t.embedded).map(async t=>{ t.bytes=await headSize(t.key); }));
+ for(const r of rows){ fixLeaves(r.gl.scene); r.thumb=thumb(r); }
+ renderSum(); renderModels(); renderTex();
+ $('#status').textContent=`Stand: ${new Date().toLocaleDateString('de-DE')} · ${rows.length} Modelle, ${TEX.size} Texturen`;
+ window.__assets={rows,TEX};
+})();
+</script>
+</body>
+</html>
