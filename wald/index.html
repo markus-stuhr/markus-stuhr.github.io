@@ -214,7 +214,7 @@ function patchForest(m){
  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,SEASON_U); sh.uniforms.uK={value:/^DarkGreen/.test(m.name)?.7:/^Green_Bush/.test(m.name)?.8:1}; sh.uniforms.uT={value:m.userData.t??.5};
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWN;')
    .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n vec3 wn=objectNormal;\n#ifdef USE_INSTANCING\n wn=mat3(instanceMatrix)*wn;\n#endif\n vWN=normalize(mat3(modelMatrix)*wn);');
-  if(leafMat) sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#ifdef USE_INSTANCING_COLOR\n float lt=vColor.r;\n#else\n float lt=uT;\n#endif\n diffuseColor.rgb=mix(uDark,uLight,lt)*uK;');
+  if(leafMat) sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#ifdef USE_COLOR\n float lt=vColor.r;\n#else\n float lt=uT;\n#endif\n diffuseColor.rgb=mix(uDark,uLight,lt)*uK;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWN; uniform vec3 uTint; uniform float uSnow; uniform vec3 uDark; uniform vec3 uLight; uniform float uK; uniform float uT;')
    .replace('#include <map_fragment>','#include <map_fragment>\n float leaf=smoothstep(.02,.12,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));\n diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*uTint,leaf);\n float up=smoothstep(.35,.8,normalize(vWN).y)*uSnow;\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.),up*.85);'); };
  m.customProgramCacheKey=()=>'forest-'+(leafMat?'leaf':'base');
