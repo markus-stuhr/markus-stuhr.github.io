@@ -36,7 +36,7 @@
   const src = i => `img/${String(i).padStart(3, '0')}.webp`;
   const stage = document.getElementById('stage');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const GAP = 3, FOLD_MS = 1300, EVERY_MS = 1250, MAX_BUSY = 3;
+  const GAP = 3, FOLD_MS = 1500, EVERY_MS = 1250, MAX_BUSY = 3;
 
   // --- Kartenstapel: jedes Bild einmal, bevor sich etwas wiederholt
   let deck = [];
@@ -65,90 +65,168 @@
   }
 
   // --- Raster: quadratische Zellen, ein paar 2x2-Kacheln dazwischen
-  let tiles = [];
+  let tiles = [], cols = 0, rows = 0, cell = 0, bigTarget = 0;
+  const FULL = { size: 'cover', pos: 'center' };
+  // Ausschnitt eines 2x2-Bildes, pixelgenau: die vier Viertel ergeben zusammen genau das große Bild (Fugen inklusive)
+  const quarter = (dr, dc) => { const S = 2 * cell - GAP; return { size: `${S}px ${S}px`, pos: `${-dc * cell}px ${-dr * cell}px` }; };
+  function paint(el, n, look) {
+    el.style.backgroundImage = `url(${src(n)})`;
+    el.style.backgroundSize = look.size; el.style.backgroundPosition = look.pos;
+  }
+  // instant: Bild sofort zeigen (beim Teilen/Zusammenlegen), sonst sanft einblenden
+  function makeTile(r, c, span, n, look, instant) {
+    const el = document.createElement('div'); el.className = 'tile';
+    const size = cell * span - GAP;
+    Object.assign(el.style, { left: GAP + c * cell + 'px', top: GAP + r * cell + 'px', width: size + 'px', height: size + 'px' });
+    const base = document.createElement('div'); base.className = 'base';
+    el.appendChild(base); stage.appendChild(el);
+    const t = { el, base, r, c, span, size, img: n, look, busy: false, last: performance.now() - Math.random() * 6000 };
+    tiles.push(t);
+    if (instant) { base.style.transition = 'none'; paint(base, n, look); base.classList.add('on'); requestAnimationFrame(() => base.style.transition = ''); }
+    else load(n).then(() => { paint(base, n, look); setTimeout(() => base.classList.add('on'), Math.random() * 1400); });
+    return t;
+  }
+  function removeTile(t) { t.el.remove(); tiles = tiles.filter(x => x !== t); }
   function layout() {
     stage.innerHTML = ''; tiles = []; visible.clear();
     const W = innerWidth, H = innerHeight;
-    const cols = Math.max(3, Math.min(9, Math.round(W / 280)));
-    const cell = (W - GAP) / cols;
-    const rows = Math.ceil((H - GAP) / cell);
+    cols = Math.max(3, Math.min(9, Math.round(W / 280)));
+    cell = (W - GAP) / cols;
+    rows = Math.ceil((H - GAP) / cell);
     const used = Array.from({ length: rows }, () => new Array(cols).fill(false));
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       if (used[r][c]) continue;
       let span = 1;
-      if (r + 1 < rows && c + 1 < cols && !used[r][c + 1] && !used[r + 1][c] && Math.random() < .2) span = 2;
+      if (r + 1 < rows && c + 1 < cols && !used[r][c + 1] && !used[r + 1][c] && !used[r + 1][c + 1] && Math.random() < .2) span = 2;
       for (let dr = 0; dr < span; dr++) for (let dc = 0; dc < span; dc++) used[r + dr][c + dc] = true;
-      const el = document.createElement('div');
-      el.className = 'tile';
-      const size = cell * span - GAP;
-      Object.assign(el.style, { left: GAP + c * cell + 'px', top: GAP + r * cell + 'px', width: size + 'px', height: size + 'px' });
-      const base = document.createElement('div'); base.className = 'base';
-      el.appendChild(base); stage.appendChild(el);
-      const t = { el, base, size, img: -1, busy: false, last: 0 };
-      tiles.push(t);
-      const n = nextImage(); visible.add(n); t.img = n;
-      load(n).then(() => { base.style.backgroundImage = `url(${src(n)})`; setTimeout(() => base.classList.add('on'), Math.random() * 1400); });
+      const n = nextImage(); visible.add(n);
+      makeTile(r, c, span, n, FULL, false);
     }
+    bigTarget = Math.max(1, tiles.filter(t => t.span === 2).length);
   }
 
-  // --- Umklappen: die Kachel dreht sich in einem Zug wie eine Karte, hinten liegt das neue Bild
-  const FLIPS = [['Y', 1], ['Y', -1], ['X', 1], ['X', -1]];
-  function face(url, back, axis) {
+  // --- Umklappen: das alte Bild wird in der Mitte gefaltet. Die eine Hälfte klappt über die andere,
+  // auf ihrer Rückseite steht die andere Hälfte des neuen Bildes, darunter kommt der Rest des neuen Bildes hervor.
+  const L = 'inset(0 50% 0 0)', R = 'inset(0 0 0 50%)', T = 'inset(0 0 50% 0)', B = 'inset(50% 0 0 0)';
+  // fl = klappende Hälfte, st = stehende Hälfte, bk = Rückseite (im eigenen, gespiegelten Koordinatensystem)
+  const FLIPS = [
+    { axis: 'Y', to: -180, fl: R, st: L, bk: L },
+    { axis: 'Y', to: 180, fl: L, st: R, bk: R },
+    { axis: 'X', to: 180, fl: B, st: T, bk: T },
+    { axis: 'X', to: -180, fl: T, st: B, bk: B },
+  ];
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  function layer(n, look, clip, transform) {
     const f = document.createElement('div'); f.className = 'face';
-    f.style.backgroundImage = `url(${url})`; f.style.backgroundSize = 'cover'; f.style.backgroundPosition = 'center';
-    if (back) f.style.transform = `rotate${axis}(180deg)`;
+    paint(f, n, look);
+    if (clip) f.style.clipPath = f.style.webkitClipPath = clip;
+    if (transform) f.style.transform = transform;
     const s = document.createElement('div'); s.className = 'shade'; f.appendChild(s);
     return [f, s];
   }
-  function fold(t, n) {
-    const url = src(n);
+  async function fold(t, n, look = FULL, dir = null, delay = 0) {
+    if (delay) await sleep(delay);
     if (reduce) {
       t.base.classList.remove('on');
-      setTimeout(() => { t.base.style.backgroundImage = `url(${url})`; t.base.classList.add('on'); }, 900);
-      return Promise.resolve();
+      await sleep(900);
+      paint(t.base, n, look); t.base.classList.add('on'); t.img = n; t.look = look;
+      return;
     }
-    const [axis, sign] = FLIPS[Math.random() * 4 | 0];
-    const rot = v => `rotate${axis}(${v * sign}deg)`;
-    const card = document.createElement('div'); card.className = 'fold';
-    card.style.inset = '0';
-    const [front, sf] = face(t.base.style.backgroundImage.slice(5, -2) || url, false, axis);
-    const [back, sb] = face(url, true, axis);
-    card.append(front, back);
+    const d = dir || FLIPS[Math.random() * 4 | 0];
+    const rot = v => `rotate${d.axis}(${v}deg)`;
+    const card = document.createElement('div'); card.className = 'fold'; card.style.inset = '0';
+    const [under, su] = layer(n, look, null);                                 // neues Bild ganz unten
+    su.style.clipPath = su.style.webkitClipPath = d.fl;                       // Schatten nur dort, wo es aufgedeckt wird
+    const [stay, ss] = layer(t.img, t.look, d.st);                            // stehende Hälfte des alten Bildes
+    const flap = document.createElement('div'); flap.className = 'fold'; flap.style.inset = '0';
+    const [front, sf] = layer(t.img, t.look, d.fl);                           // klappende Hälfte, vorne altes Bild
+    const [back, sb] = layer(n, look, d.bk, rot(180));                        // hinten neues Bild
+    flap.append(front, back);
+    card.append(under, stay, flap);
     t.el.appendChild(card);
     t.base.style.transition = 'none'; t.base.classList.remove('on');
-    const opt = { duration: FOLD_MS, fill: 'forwards' };
-    const flip = card.animate([
-      { transform: 'translateZ(0) ' + rot(0), easing: 'cubic-bezier(.5,0,.6,1)' },
-      { transform: 'translateZ(30px) ' + rot(90), offset: .5, easing: 'cubic-bezier(.3,0,.25,1)' },
-      { transform: 'translateZ(0) ' + rot(180) }
-    ], opt);
-    sf.animate([{ opacity: 0 }, { opacity: .55, offset: .5 }, { opacity: .55 }], opt);
-    sb.animate([{ opacity: .55 }, { opacity: .55, offset: .5 }, { opacity: 0 }], opt);
     t.el.style.zIndex = 2;
-    return flip.finished.then(() => {
-      t.base.style.backgroundImage = `url(${url})`;
-      t.base.classList.add('on');
-      t.el.style.zIndex = '';
-      requestAnimationFrame(() => { card.remove(); t.base.style.transition = ''; });
-    });
+    const opt = { duration: FOLD_MS, fill: 'forwards' };
+    const ease = 'cubic-bezier(.55,.05,.35,1)';
+    const turn = flap.animate([
+      { transform: 'translateZ(1px) ' + rot(0) },
+      { transform: 'translateZ(1px) ' + rot(d.to) }
+    ], { ...opt, easing: ease });
+    su.animate([{ opacity: .6 }, { opacity: 0 }], { ...opt, easing: ease });
+    ss.animate([{ opacity: 0 }, { opacity: .35 }], { ...opt, easing: ease });
+    sf.animate([{ opacity: 0 }, { opacity: .5 }], { duration: FOLD_MS / 2, fill: 'forwards', easing: 'ease-in' });
+    sb.animate([{ opacity: .5 }, { opacity: .5, offset: .5 }, { opacity: 0 }], { ...opt, easing: ease });
+    await turn.finished;
+    paint(t.base, n, look); t.base.classList.add('on'); t.img = n; t.look = look;
+    t.el.style.zIndex = '';
+    requestAnimationFrame(() => { card.remove(); t.base.style.transition = ''; });
+  }
+
+  // Vier kleine Kacheln klappen gleichzeitig um und zeigen zusammen ein großes Bild
+  function findBlock(now) {
+    const at = new Map(tiles.map(t => [t.r * 100 + t.c, t]));
+    const spots = [];
+    for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) {
+      const four = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([dr, dc]) => at.get((r + dr) * 100 + c + dc));
+      if (four.every(t => t && t.span === 1 && !t.busy && now - t.last > 3000)) spots.push(four);
+    }
+    return spots[Math.random() * spots.length | 0];
+  }
+  async function merge(four) {
+    const n = nextImage(); visible.add(n);
+    four.forEach(t => t.busy = true);
+    await load(n);
+    const dir = FLIPS[Math.random() * 4 | 0];
+    // gestaffelt in Klapprichtung, damit es wie eine Welle wirkt
+    await Promise.all(four.map((t, i) => fold(t, n, quarter(i >> 1, i & 1), dir, (dir.axis === 'Y' ? (dir.fl === R ? 1 - (i & 1) : (i & 1)) : (dir.fl === B ? 1 - (i >> 1) : (i >> 1))) * 120)));
+    const { r, c } = four[0];
+    makeTile(r, c, 2, n, FULL, true);
+    four.forEach(t => { visible.delete(t.img); removeTile(t); });
+    visible.add(n);
+  }
+  // Ein großes Bild zerfällt in vier Viertel, die nacheinander zu neuen Bildern umklappen
+  async function split(big) {
+    big.busy = true;
+    const ns = [0, 1, 2, 3].map(() => { const n = nextImage(); visible.add(n); return n; });
+    await Promise.all(ns.map(load));
+    const four = [0, 1, 2, 3].map(i => makeTile(big.r + (i >> 1), big.c + (i & 1), 1, big.img, quarter(i >> 1, i & 1), true));
+    four.forEach(t => t.busy = true);
+    removeTile(big);
+    const dir = FLIPS[Math.random() * 4 | 0];
+    await Promise.all(four.map((t, i) => fold(t, ns[i], FULL, dir, i * 160)));
+    visible.delete(big.img);
+    four.forEach(t => { t.busy = false; t.last = performance.now(); });
   }
 
   let paused = false, busy = 0;
   async function tick() {
     if (paused || document.hidden || busy >= MAX_BUSY) return;
     const now = performance.now();
+    // ab und zu: vier zu eins oder eins zu vier, so dass die Zahl großer Kacheln ungefähr gleich bleibt
+    if (Math.random() < .14) {
+      const bigs = tiles.filter(t => t.span === 2 && !t.busy && now - t.last > 6000);
+      const nBig = tiles.filter(t => t.span === 2).length;
+      const four = nBig <= bigTarget || !bigs.length ? findBlock(now) : null;
+      busy++;
+      try {
+        if (four) await merge(four);
+        else if (bigs.length) await split(bigs[Math.random() * bigs.length | 0]);
+      } finally { busy--; }
+      return;
+    }
     const free = tiles.filter(t => !t.busy && now - t.last > 6000);
     if (!free.length) return;
     // größere Kacheln seltener tauschen, damit sie länger stehen bleiben
     const t = free[Math.random() * free.length | 0];
-    if (t.size > 400 && Math.random() < .5) return;
-    const n = nextImage();
+    if (t.span === 2 && Math.random() < .5) return;
+    const old = t.img, n = nextImage();
     t.busy = true; busy++; visible.add(n);
     await load(n);
     await fold(t, n);
-    visible.delete(t.img); t.img = n; t.busy = false; t.last = performance.now(); busy--;
+    visible.delete(old); t.busy = false; t.last = performance.now(); busy--;
   }
   setInterval(tick, EVERY_MS);
+  window.__pix = { flip: (i, k) => fold(tiles[i], (i + 50) % COUNT, FULL, FLIPS[k]), merge: () => merge(findBlock(performance.now() + 1e5)), split: () => split(tiles.find(t => t.span === 2 && !t.busy)), layout: () => tiles.map(t => `${t.r},${t.c}x${t.span}`).join(' ') };
 
   // --- Bedienung: Klick = Vollbild, Leertaste = Pause, Maus blendet nach 3 s aus
   let idleT;
