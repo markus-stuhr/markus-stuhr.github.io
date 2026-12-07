@@ -37,10 +37,10 @@
 <div id="pause">Pause</div>
 <script>
 (() => {
-  const COUNT = 264;
+  const COUNT = 391;
   const src = i => `img/${String(i).padStart(3, '0')}.webp`;
   // Video-Loops: img/<i>.mp4 neben dem Standbild img/<i>.webp
-  const VIDEOS = new Set([259, 260, 261, 262, 263]);
+  const VIDEOS = new Set([259, 260, 261, 262, 263, 345, 353]);
   const stage = document.getElementById('stage');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GAP = 3, FOLD_MS = 1500, EVERY_MS = 1250, MAX_BUSY = 3, SEAM_MS = 700;
@@ -215,17 +215,19 @@
     big.busy = false; big.last = performance.now();
   }
   // Zwei Fugen (senkrecht + waagerecht) über einer 2x2-Kachel, Breite animiert von a nach b Pixel
-  function seams(t, a, b) {
+  // bleiben = true: Fugen stehen lassen (sie verschwinden mit der Kachel), damit beim Teilen keine Lücke ohne Linien aufblitzt
+  function seams(t, a, b, bleiben = false) {
     const col = getComputedStyle(document.body).backgroundColor;
     const anims = ['v', 'h'].map(k => {
       const s = document.createElement('div');
       Object.assign(s.style, { position: 'absolute', background: col, zIndex: 3, pointerEvents: 'none' },
         k === 'v' ? { left: cell - GAP + 'px', top: 0, width: GAP + 'px', height: '100%' }
                   : { top: cell - GAP + 'px', left: 0, height: GAP + 'px', width: '100%' });
-      t.el.appendChild(s);
       const sc = v => (k === 'v' ? `scaleX(${v / GAP})` : `scaleY(${v / GAP})`);
+      s.style.transform = sc(a);                     // schon vor dem ersten Malen in Startbreite (sonst einen Frame lang volle Linie)
+      t.el.appendChild(s);
       const an = s.animate([{ transform: sc(a) }, { transform: sc(b) }], { duration: SEAM_MS, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-      return an.finished.then(() => s.remove());
+      return an.finished.then(() => { if (!bleiben) s.remove(); });
     });
     return Promise.all(anims);
   }
@@ -234,7 +236,7 @@
     big.busy = true;
     const ns = [0, 1, 2, 3].map(() => { const n = nextImage(); visible.add(n); return n; });
     await Promise.all(ns.map(load));
-    await seams(big, 0, GAP);                        // Fugen wachsen aus dem großen Bild heraus
+    await seams(big, 0, GAP, true);                  // Fugen wachsen aus dem großen Bild heraus (und bleiben, bis es weg ist)
     const four = [0, 1, 2, 3].map(i => makeTile(big.r + (i >> 1), big.c + (i & 1), 1, big.img, quarter(i >> 1, i & 1), true));
     four.forEach(t => t.busy = true);
     removeTile(big);
@@ -272,7 +274,7 @@
     visible.delete(old); t.busy = false; t.last = performance.now(); busy--;
   }
   setInterval(tick, EVERY_MS);
-  window.__pix = { video: (i = 0) => fold(tiles[i], 259 + (Math.random() * 5 | 0)), flip: (i, k) => fold(tiles[i], (i + 50) % COUNT, FULL, FLIPS[k]), merge: () => merge(findBlock(performance.now() + 1e5)), split: () => split(tiles.find(t => t.span === 2 && !t.busy)), layout: () => tiles.map(t => `${t.r},${t.c}x${t.span}`).join(' ') };
+  window.__pix = { video: (i = 0) => fold(tiles[i], [...VIDEOS][Math.random() * VIDEOS.size | 0]), flip: (i, k) => fold(tiles[i], (i + 50) % COUNT, FULL, FLIPS[k]), merge: () => merge(findBlock(performance.now() + 1e5)), split: () => split(tiles.find(t => t.span === 2 && !t.busy)), layout: () => tiles.map(t => `${t.r},${t.c}x${t.span}`).join(' ') };
 
   // --- Bedienung: Klick = Vollbild, Leertaste = Pause, Maus blendet nach 3 s aus
   let idleT;
