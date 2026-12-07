@@ -37,10 +37,10 @@
 <div id="pause">Pause</div>
 <script>
 (() => {
-  const COUNT = 391;
+  const COUNT = 390;
   const src = i => `img/${String(i).padStart(3, '0')}.webp`;
   // Video-Loops: img/<i>.mp4 neben dem Standbild img/<i>.webp
-  const VIDEOS = new Set([259, 260, 261, 262, 263, 345, 353]);
+  const VIDEOS = new Set([259, 260, 261, 262, 263, 345]);
   const stage = document.getElementById('stage');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GAP = 3, FOLD_MS = 1500, EVERY_MS = 1250, MAX_BUSY = 3, SEAM_MS = 700;
