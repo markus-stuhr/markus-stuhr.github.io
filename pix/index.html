@@ -36,7 +36,7 @@
   const src = i => `img/${String(i).padStart(3, '0')}.webp`;
   const stage = document.getElementById('stage');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const GAP = 3, FOLD_MS = 1500, EVERY_MS = 1250, MAX_BUSY = 3;
+  const GAP = 3, FOLD_MS = 1500, EVERY_MS = 1250, MAX_BUSY = 3, SEAM_MS = 700;
 
   // --- Kartenstapel: jedes Bild einmal, bevor sich etwas wiederholt
   let deck = [];
@@ -180,15 +180,35 @@
     // gestaffelt in Klapprichtung, damit es wie eine Welle wirkt
     await Promise.all(four.map((t, i) => fold(t, n, quarter(i >> 1, i & 1), dir, (dir.axis === 'Y' ? (dir.fl === R ? 1 - (i & 1) : (i & 1)) : (dir.fl === B ? 1 - (i >> 1) : (i >> 1))) * 120)));
     const { r, c } = four[0];
-    makeTile(r, c, 2, n, FULL, true);
+    const big = makeTile(r, c, 2, n, FULL, true);
+    big.busy = true;
+    const done = seams(big, GAP, 0);                 // Fugen liegen erst deckungsgleich auf dem großen Bild ...
     four.forEach(t => { visible.delete(t.img); removeTile(t); });
     visible.add(n);
+    await done;                                      // ... und werden dann immer dünner
+    big.busy = false; big.last = performance.now();
+  }
+  // Zwei Fugen (senkrecht + waagerecht) über einer 2x2-Kachel, Breite animiert von a nach b Pixel
+  function seams(t, a, b) {
+    const col = getComputedStyle(document.body).backgroundColor;
+    const anims = ['v', 'h'].map(k => {
+      const s = document.createElement('div');
+      Object.assign(s.style, { position: 'absolute', background: col, zIndex: 3, pointerEvents: 'none' },
+        k === 'v' ? { left: cell - GAP + 'px', top: 0, width: GAP + 'px', height: '100%' }
+                  : { top: cell - GAP + 'px', left: 0, height: GAP + 'px', width: '100%' });
+      t.el.appendChild(s);
+      const sc = v => (k === 'v' ? `scaleX(${v / GAP})` : `scaleY(${v / GAP})`);
+      const an = s.animate([{ transform: sc(a) }, { transform: sc(b) }], { duration: SEAM_MS, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+      return an.finished.then(() => s.remove());
+    });
+    return Promise.all(anims);
   }
   // Ein großes Bild zerfällt in vier Viertel, die nacheinander zu neuen Bildern umklappen
   async function split(big) {
     big.busy = true;
     const ns = [0, 1, 2, 3].map(() => { const n = nextImage(); visible.add(n); return n; });
     await Promise.all(ns.map(load));
+    await seams(big, 0, GAP);                        // Fugen wachsen aus dem großen Bild heraus
     const four = [0, 1, 2, 3].map(i => makeTile(big.r + (i >> 1), big.c + (i & 1), 1, big.img, quarter(i >> 1, i & 1), true));
     four.forEach(t => t.busy = true);
     removeTile(big);
