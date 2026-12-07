@@ -17,6 +17,9 @@
   .card { position: absolute; inset: 0; perspective: 1400px; }
   .tile .base { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity .9s ease; }
   .tile .base.on { opacity: 1; }
+  /* Video-Loops laufen über dem Standbild (erstes Bild), eingeblendet erst, wenn sie wirklich spielen */
+  .film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .4s ease; }
+  .film.an { opacity: 1; }
   .fold { position: absolute; transform-style: preserve-3d; }
   .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-repeat: no-repeat; }
   .shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
@@ -34,8 +37,10 @@
 <div id="pause">Pause</div>
 <script>
 (() => {
-  const COUNT = 259;
+  const COUNT = 264;
   const src = i => `img/${String(i).padStart(3, '0')}.webp`;
+  // Video-Loops: img/<i>.mp4 neben dem Standbild img/<i>.webp
+  const VIDEOS = new Set([259, 260, 261, 262, 263]);
   const stage = document.getElementById('stage');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GAP = 3, FOLD_MS = 1500, EVERY_MS = 1250, MAX_BUSY = 3, SEAM_MS = 700;
@@ -84,9 +89,22 @@
     el.appendChild(base); stage.appendChild(el);
     const t = { el, base, r, c, span, size, img: n, look, busy: false, last: performance.now() - Math.random() * 6000 };
     tiles.push(t);
-    if (instant) { base.style.transition = 'none'; paint(base, n, look); base.classList.add('on'); requestAnimationFrame(() => base.style.transition = ''); }
-    else load(n).then(() => { paint(base, n, look); setTimeout(() => base.classList.add('on'), Math.random() * 1400); });
+    if (instant) { base.style.transition = 'none'; paint(base, n, look); base.classList.add('on'); film(t); requestAnimationFrame(() => base.style.transition = ''); }
+    else load(n).then(() => { paint(base, n, look); film(t); setTimeout(() => base.classList.add('on'), Math.random() * 1400); });
     return t;
+  }
+  // Video in der Grundfläche einer Kachel. Nur bei ganzen Bildern: Viertel und Klapphälften zeigen das Standbild.
+  function film(t) {
+    const soll = VIDEOS.has(t.img) && t.look === FULL && !reduce;
+    if (t.v && (!soll || +t.v.dataset.n !== t.img)) { t.v.remove(); t.v = null; }
+    if (!soll || t.v) return;
+    const v = document.createElement('video'); v.className = 'film';
+    Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v.dataset.n = t.img; v.src = `img/${t.img}.mp4`;
+    v.addEventListener('playing', () => v.classList.add('an'), { once: true });
+    t.base.appendChild(v); t.v = v;
+    v.play().catch(() => {});
   }
   const afterPaint = fn => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fn, 120)));
   // Aus der Logik sofort raus, aus dem DOM erst nach dem Malen der Kachel, die sie ersetzt
@@ -135,7 +153,7 @@
     if (reduce) {
       t.base.classList.remove('on');
       await sleep(900);
-      paint(t.base, n, look); t.base.classList.add('on'); t.img = n; t.look = look;
+      paint(t.base, n, look); t.base.classList.add('on'); t.img = n; t.look = look; film(t);
       return;
     }
     const d = dir || FLIPS[Math.random() * 4 | 0];
@@ -164,7 +182,7 @@
     sb.animate([{ opacity: .5 }, { opacity: .5, offset: .5 }, { opacity: 0 }], { ...opt, easing: ease });
     await turn.finished;
     t.base.style.transition = 'none';               // sicherstellen: neues Bild sofort voll da (kein Einblenden aus Dunkel)
-    paint(t.base, n, look); t.base.classList.add('on'); t.img = n; t.look = look;
+    paint(t.base, n, look); t.base.classList.add('on'); t.img = n; t.look = look; film(t);
     t.el.style.zIndex = '';
     // Karte erst entfernen, wenn das neue Bild darunter sicher gemalt ist (Safari dekodiert Hintergründe gern einen Frame später)
     afterPaint(() => { card.remove(); t.base.style.transition = ''; });
@@ -254,7 +272,7 @@
     visible.delete(old); t.busy = false; t.last = performance.now(); busy--;
   }
   setInterval(tick, EVERY_MS);
-  window.__pix = { flip: (i, k) => fold(tiles[i], (i + 50) % COUNT, FULL, FLIPS[k]), merge: () => merge(findBlock(performance.now() + 1e5)), split: () => split(tiles.find(t => t.span === 2 && !t.busy)), layout: () => tiles.map(t => `${t.r},${t.c}x${t.span}`).join(' ') };
+  window.__pix = { video: (i = 0) => fold(tiles[i], 259 + (Math.random() * 5 | 0)), flip: (i, k) => fold(tiles[i], (i + 50) % COUNT, FULL, FLIPS[k]), merge: () => merge(findBlock(performance.now() + 1e5)), split: () => split(tiles.find(t => t.span === 2 && !t.busy)), layout: () => tiles.map(t => `${t.r},${t.c}x${t.span}`).join(' ') };
 
   // --- Bedienung: Klick = Vollbild, Leertaste = Pause, Maus blendet nach 3 s aus
   let idleT;
