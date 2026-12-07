@@ -15,10 +15,8 @@
   .tile { position: absolute; perspective: 1400px; background: #161618; overflow: visible; }
   .tile .base { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity .9s ease; }
   .tile .base.on { opacity: 1; }
-  .fold, .flap { position: absolute; transform-style: preserve-3d; }
+  .fold { position: absolute; transform-style: preserve-3d; }
   .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-repeat: no-repeat; }
-  .face.back { background: linear-gradient(135deg, #e9e4da, #cfc8bb); transform: rotateY(180deg); }
-  .face.back.x { transform: rotateX(180deg); }
   .shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
   #hint { position: fixed; right: 14px; bottom: 12px; padding: 7px 11px; border-radius: 8px; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #ddd; transition: opacity .6s ease; z-index: 5; }
   #hint a { color: #fff; text-decoration: none; font-weight: 600; }
@@ -38,7 +36,7 @@
   const src = i => `img/${String(i).padStart(3, '0')}.webp`;
   const stage = document.getElementById('stage');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const GAP = 3, FOLD_MS = 1700, EVERY_MS = 1250, MAX_BUSY = 3;
+  const GAP = 3, FOLD_MS = 1300, EVERY_MS = 1250, MAX_BUSY = 3;
 
   // --- Kartenstapel: jedes Bild einmal, bevor sich etwas wiederholt
   let deck = [];
@@ -93,16 +91,12 @@
     }
   }
 
-  // --- Origami-Faltung: neues Bild klappt in zwei Hälften über das alte
-  const DIRS = {
-    r: { axis: 'Y', a: { left: '50%', top: 0, width: '50%', height: '100%' }, oA: 'right center', b: { left: '-100%', top: 0, width: '100%', height: '100%' }, oB: 'right center', posA: '100% 0', posB: '0 0', bg: '200% 100%', sA: -1 },
-    l: { axis: 'Y', a: { left: 0, top: 0, width: '50%', height: '100%' }, oA: 'left center', b: { left: '100%', top: 0, width: '100%', height: '100%' }, oB: 'left center', posA: '0 0', posB: '100% 0', bg: '200% 100%', sA: 1 },
-    b: { axis: 'X', a: { left: 0, top: '50%', width: '100%', height: '50%' }, oA: 'center bottom', b: { left: 0, top: '-100%', width: '100%', height: '100%' }, oB: 'center bottom', posA: '0 100%', posB: '0 0', bg: '100% 200%', sA: 1 },
-    t: { axis: 'X', a: { left: 0, top: 0, width: '100%', height: '50%' }, oA: 'center top', b: { left: 0, top: '100%', width: '100%', height: '100%' }, oB: 'center top', posA: '0 0', posB: '0 100%', bg: '100% 200%', sA: -1 },
-  };
-  function face(url, pos, size) {
+  // --- Umklappen: die Kachel dreht sich in einem Zug wie eine Karte, hinten liegt das neue Bild
+  const FLIPS = [['Y', 1], ['Y', -1], ['X', 1], ['X', -1]];
+  function face(url, back, axis) {
     const f = document.createElement('div'); f.className = 'face';
-    Object.assign(f.style, { backgroundImage: `url(${url})`, backgroundPosition: pos, backgroundSize: size });
+    f.style.backgroundImage = `url(${url})`; f.style.backgroundSize = 'cover'; f.style.backgroundPosition = 'center';
+    if (back) f.style.transform = `rotate${axis}(180deg)`;
     const s = document.createElement('div'); s.className = 'shade'; f.appendChild(s);
     return [f, s];
   }
@@ -113,32 +107,29 @@
       setTimeout(() => { t.base.style.backgroundImage = `url(${url})`; t.base.classList.add('on'); }, 900);
       return Promise.resolve();
     }
-    const d = DIRS['rlbt'[Math.random() * 4 | 0]];
-    const rot = v => `rotate${d.axis}(${v}deg)`;
-    const A = document.createElement('div'); A.className = 'fold';
-    Object.assign(A.style, d.a, { transformOrigin: d.oA, transform: rot(90 * d.sA) });
-    const [fa, sa] = face(url, d.posA, d.bg);
-    A.appendChild(fa);
-    const B = document.createElement('div'); B.className = 'flap';
-    Object.assign(B.style, d.b, { transformOrigin: d.oB, transform: rot(180 * d.sA) + ' translateZ(.5px)' });
-    const [fb, sb] = face(url, d.posB, d.bg);
-    const back = document.createElement('div'); back.className = 'face back' + (d.axis === 'X' ? ' x' : '');
-    const bs = document.createElement('div'); bs.className = 'shade'; back.appendChild(bs);
-    B.append(fb, back);
-    A.appendChild(B);
-    t.el.appendChild(A);
-    const ease = 'cubic-bezier(.45,.05,.25,1)';
-    const anims = [
-      A.animate([{ transform: rot(90 * d.sA), offset: 0 }, { transform: rot(0), offset: .42 }, { transform: rot(0), offset: 1 }], { duration: FOLD_MS, easing: 'linear', fill: 'forwards' }),
-      B.animate([{ transform: rot(180 * d.sA) + ' translateZ(.5px)', offset: 0, easing: ease }, { transform: rot(180 * d.sA) + ' translateZ(.5px)', offset: .38, easing: ease }, { transform: rot(0), offset: 1 }], { duration: FOLD_MS, fill: 'forwards' }),
-      sa.animate([{ opacity: .65 }, { opacity: 0, offset: .42 }, { opacity: 0 }], { duration: FOLD_MS, fill: 'forwards' }),
-      bs.animate([{ opacity: .55 }, { opacity: .1, offset: .4 }, { opacity: .5, offset: .7 }, { opacity: .5 }], { duration: FOLD_MS, fill: 'forwards' }),
-      sb.animate([{ opacity: .6 }, { opacity: .6, offset: .69 }, { opacity: 0 }], { duration: FOLD_MS, fill: 'forwards' }),
-    ];
-    return anims[1].finished.then(() => {
+    const [axis, sign] = FLIPS[Math.random() * 4 | 0];
+    const rot = v => `rotate${axis}(${v * sign}deg)`;
+    const card = document.createElement('div'); card.className = 'fold';
+    card.style.inset = '0';
+    const [front, sf] = face(t.base.style.backgroundImage.slice(5, -2) || url, false, axis);
+    const [back, sb] = face(url, true, axis);
+    card.append(front, back);
+    t.el.appendChild(card);
+    t.base.style.transition = 'none'; t.base.classList.remove('on');
+    const opt = { duration: FOLD_MS, fill: 'forwards' };
+    const flip = card.animate([
+      { transform: 'translateZ(0) ' + rot(0), easing: 'cubic-bezier(.5,0,.6,1)' },
+      { transform: 'translateZ(30px) ' + rot(90), offset: .5, easing: 'cubic-bezier(.3,0,.25,1)' },
+      { transform: 'translateZ(0) ' + rot(180) }
+    ], opt);
+    sf.animate([{ opacity: 0 }, { opacity: .55, offset: .5 }, { opacity: .55 }], opt);
+    sb.animate([{ opacity: .55 }, { opacity: .55, offset: .5 }, { opacity: 0 }], opt);
+    t.el.style.zIndex = 2;
+    return flip.finished.then(() => {
       t.base.style.backgroundImage = `url(${url})`;
       t.base.classList.add('on');
-      requestAnimationFrame(() => A.remove());
+      t.el.style.zIndex = '';
+      requestAnimationFrame(() => { card.remove(); t.base.style.transition = ''; });
     });
   }
 
