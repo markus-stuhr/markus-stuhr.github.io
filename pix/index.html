@@ -157,6 +157,7 @@
     sf.animate([{ opacity: 0 }, { opacity: .5 }], { duration: FOLD_MS / 2, fill: 'forwards', easing: 'ease-in' });
     sb.animate([{ opacity: .5 }, { opacity: .5, offset: .5 }, { opacity: 0 }], { ...opt, easing: ease });
     await turn.finished;
+    t.base.style.transition = 'none';               // sicherstellen: neues Bild sofort voll da (kein Einblenden aus Dunkel)
     paint(t.base, n, look); t.base.classList.add('on'); t.img = n; t.look = look;
     t.el.style.zIndex = '';
     requestAnimationFrame(() => { card.remove(); t.base.style.transition = ''; });
