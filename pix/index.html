@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>lego_pix – Origami</title>
+<meta name="description" content="LEGO-Minifiguren, alle mit dem iPhone fotografiert – als Origami-Bildschirmschoner.">
+<meta name="theme-color" content="#0b0b0c">
+<script defer src="/analytics.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b0c; overflow: hidden; }
+  body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: #eee; user-select: none; -webkit-user-select: none; }
+  body.idle { cursor: none; }
+  #stage { position: fixed; inset: 0; }
+  .tile { position: absolute; perspective: 1400px; background: #161618; overflow: visible; }
+  .tile .base { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity .9s ease; }
+  .tile .base.on { opacity: 1; }
+  .fold, .flap { position: absolute; transform-style: preserve-3d; }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-repeat: no-repeat; }
+  .face.back { background: linear-gradient(135deg, #e9e4da, #cfc8bb); transform: rotateY(180deg); }
+  .face.back.x { transform: rotateX(180deg); }
+  .shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  #hint { position: fixed; right: 14px; bottom: 12px; padding: 7px 11px; border-radius: 8px; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #ddd; transition: opacity .6s ease; z-index: 5; }
+  #hint a { color: #fff; text-decoration: none; font-weight: 600; }
+  #hint span { opacity: .7; }
+  body.idle #hint { opacity: 0; pointer-events: none; }
+  #pause { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); padding: 10px 16px; border-radius: 10px; background: rgba(0,0,0,.6); font-size: 15px; display: none; z-index: 6; }
+  body.paused #pause { display: block; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hint"><a href="https://www.instagram.com/lego_pix/" target="_blank" rel="noopener">lego_pix</a> <span>· all shots iPhone only · Klick = Vollbild · Leertaste = Pause</span></div>
+<div id="pause">Pause</div>
+<script>
+(() => {
+  const COUNT = 259;
+  const src = i => `img/${String(i).padStart(3, '0')}.webp`;
+  const stage = document.getElementById('stage');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const GAP = 3, FOLD_MS = 1700, EVERY_MS = 1250, MAX_BUSY = 3;
+
+  // --- Kartenstapel: jedes Bild einmal, bevor sich etwas wiederholt
+  let deck = [];
+  const visible = new Set();
+  function nextImage() {
+    for (let tries = 0; tries < COUNT; tries++) {
+      if (!deck.length) {
+        deck = [...Array(COUNT).keys()];
+        for (let i = deck.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
+      }
+      const n = deck.pop();
+      if (!visible.has(n)) return n;
+    }
+    return Math.random() * COUNT | 0;
+  }
+  const cache = new Map();
+  function load(n) {
+    if (!cache.has(n)) {
+      const im = new Image();
+      const ready = new Promise(res => { im.onload = im.onerror = res; setTimeout(res, 4000); });
+      im.src = src(n);
+      cache.set(n, ready.then(() => n));
+      if (cache.size > 80) cache.delete(cache.keys().next().value);
+    }
+    return cache.get(n);
+  }
+
+  // --- Raster: quadratische Zellen, ein paar 2x2-Kacheln dazwischen
+  let tiles = [];
+  function layout() {
+    stage.innerHTML = ''; tiles = []; visible.clear();
+    const W = innerWidth, H = innerHeight;
+    const cols = Math.max(3, Math.min(9, Math.round(W / 280)));
+    const cell = (W - GAP) / cols;
+    const rows = Math.ceil((H - GAP) / cell);
+    const used = Array.from({ length: rows }, () => new Array(cols).fill(false));
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (used[r][c]) continue;
+      let span = 1;
+      if (r + 1 < rows && c + 1 < cols && !used[r][c + 1] && !used[r + 1][c] && Math.random() < .2) span = 2;
+      for (let dr = 0; dr < span; dr++) for (let dc = 0; dc < span; dc++) used[r + dr][c + dc] = true;
+      const el = document.createElement('div');
+      el.className = 'tile';
+      const size = cell * span - GAP;
+      Object.assign(el.style, { left: GAP + c * cell + 'px', top: GAP + r * cell + 'px', width: size + 'px', height: size + 'px' });
+      const base = document.createElement('div'); base.className = 'base';
+      el.appendChild(base); stage.appendChild(el);
+      const t = { el, base, size, img: -1, busy: false, last: 0 };
+      tiles.push(t);
+      const n = nextImage(); visible.add(n); t.img = n;
+      load(n).then(() => { base.style.backgroundImage = `url(${src(n)})`; setTimeout(() => base.classList.add('on'), Math.random() * 1400); });
+    }
+  }
+
+  // --- Origami-Faltung: neues Bild klappt in zwei Hälften über das alte
+  const DIRS = {
+    r: { axis: 'Y', a: { left: '50%', top: 0, width: '50%', height: '100%' }, oA: 'right center', b: { left: '-100%', top: 0, width: '100%', height: '100%' }, oB: 'right center', posA: '100% 0', posB: '0 0', bg: '200% 100%', sA: -1 },
+    l: { axis: 'Y', a: { left: 0, top: 0, width: '50%', height: '100%' }, oA: 'left center', b: { left: '100%', top: 0, width: '100%', height: '100%' }, oB: 'left center', posA: '0 0', posB: '100% 0', bg: '200% 100%', sA: 1 },
+    b: { axis: 'X', a: { left: 0, top: '50%', width: '100%', height: '50%' }, oA: 'center bottom', b: { left: 0, top: '-100%', width: '100%', height: '100%' }, oB: 'center bottom', posA: '0 100%', posB: '0 0', bg: '100% 200%', sA: 1 },
+    t: { axis: 'X', a: { left: 0, top: 0, width: '100%', height: '50%' }, oA: 'center top', b: { left: 0, top: '100%', width: '100%', height: '100%' }, oB: 'center top', posA: '0 0', posB: '0 100%', bg: '100% 200%', sA: -1 },
+  };
+  function face(url, pos, size) {
+    const f = document.createElement('div'); f.className = 'face';
+    Object.assign(f.style, { backgroundImage: `url(${url})`, backgroundPosition: pos, backgroundSize: size });
+    const s = document.createElement('div'); s.className = 'shade'; f.appendChild(s);
+    return [f, s];
+  }
+  function fold(t, n) {
+    const url = src(n);
+    if (reduce) {
+      t.base.classList.remove('on');
+      setTimeout(() => { t.base.style.backgroundImage = `url(${url})`; t.base.classList.add('on'); }, 900);
+      return Promise.resolve();
+    }
+    const d = DIRS['rlbt'[Math.random() * 4 | 0]];
+    const rot = v => `rotate${d.axis}(${v}deg)`;
+    const A = document.createElement('div'); A.className = 'fold';
+    Object.assign(A.style, d.a, { transformOrigin: d.oA, transform: rot(90 * d.sA) });
+    const [fa, sa] = face(url, d.posA, d.bg);
+    A.appendChild(fa);
+    const B = document.createElement('div'); B.className = 'flap';
+    Object.assign(B.style, d.b, { transformOrigin: d.oB, transform: rot(180 * d.sA) + ' translateZ(.5px)' });
+    const [fb, sb] = face(url, d.posB, d.bg);
+    const back = document.createElement('div'); back.className = 'face back' + (d.axis === 'X' ? ' x' : '');
+    const bs = document.createElement('div'); bs.className = 'shade'; back.appendChild(bs);
+    B.append(fb, back);
+    A.appendChild(B);
+    t.el.appendChild(A);
+    const ease = 'cubic-bezier(.45,.05,.25,1)';
+    const anims = [
+      A.animate([{ transform: rot(90 * d.sA), offset: 0 }, { transform: rot(0), offset: .42 }, { transform: rot(0), offset: 1 }], { duration: FOLD_MS, easing: 'linear', fill: 'forwards' }),
+      B.animate([{ transform: rot(180 * d.sA) + ' translateZ(.5px)', offset: 0, easing: ease }, { transform: rot(180 * d.sA) + ' translateZ(.5px)', offset: .38, easing: ease }, { transform: rot(0), offset: 1 }], { duration: FOLD_MS, fill: 'forwards' }),
+      sa.animate([{ opacity: .65 }, { opacity: 0, offset: .42 }, { opacity: 0 }], { duration: FOLD_MS, fill: 'forwards' }),
+      bs.animate([{ opacity: .55 }, { opacity: .1, offset: .4 }, { opacity: .5, offset: .7 }, { opacity: .5 }], { duration: FOLD_MS, fill: 'forwards' }),
+      sb.animate([{ opacity: .6 }, { opacity: .6, offset: .69 }, { opacity: 0 }], { duration: FOLD_MS, fill: 'forwards' }),
+    ];
+    return anims[1].finished.then(() => {
+      t.base.style.backgroundImage = `url(${url})`;
+      t.base.classList.add('on');
+      requestAnimationFrame(() => A.remove());
+    });
+  }
+
+  let paused = false, busy = 0;
+  async function tick() {
+    if (paused || document.hidden || busy >= MAX_BUSY) return;
+    const now = performance.now();
+    const free = tiles.filter(t => !t.busy && now - t.last > 6000);
+    if (!free.length) return;
+    // größere Kacheln seltener tauschen, damit sie länger stehen bleiben
+    const t = free[Math.random() * free.length | 0];
+    if (t.size > 400 && Math.random() < .5) return;
+    const n = nextImage();
+    t.busy = true; busy++; visible.add(n);
+    await load(n);
+    await fold(t, n);
+    visible.delete(t.img); t.img = n; t.busy = false; t.last = performance.now(); busy--;
+  }
+  setInterval(tick, EVERY_MS);
+
+  // --- Bedienung: Klick = Vollbild, Leertaste = Pause, Maus blendet nach 3 s aus
+  let idleT;
+  function wake() { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); }
+  addEventListener('mousemove', wake); addEventListener('touchstart', wake, { passive: true }); wake();
+  stage.addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+  addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; document.body.classList.toggle('paused', paused); e.preventDefault(); }
+    if (e.key === 'f' || e.key === 'F') stage.click();
+  });
+  // Neu aufbauen nur bei echter Größenänderung (nicht beim Ein-/Ausblenden der mobilen Adressleiste)
+  let rt, lastW = innerWidth, lastH = innerHeight;
+  addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      if (Math.abs(innerWidth - lastW) > 40 || Math.abs(innerHeight - lastH) > 150) { lastW = innerWidth; lastH = innerHeight; layout(); }
+    }, 300);
+  });
+  layout();
+})();
+</script>
+</body>
+</html>
