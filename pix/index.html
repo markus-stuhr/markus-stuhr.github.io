@@ -12,7 +12,9 @@
   body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: #eee; user-select: none; -webkit-user-select: none; }
   body.idle { cursor: none; }
   #stage { position: fixed; inset: 0; }
-  .tile { position: absolute; perspective: 1400px; background: #161618; overflow: visible; }
+  .tile { position: absolute; background: #161618; overflow: visible; }
+  /* Karte bleibt flach (keine Tiefensortierung, sonst flackern in Safari die deckungsgleichen Ebenen); nur die Klappe ist 3D */
+  .card { position: absolute; inset: 0; perspective: 1400px; }
   .tile .base { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity .9s ease; }
   .tile .base.on { opacity: 1; }
   .fold { position: absolute; transform-style: preserve-3d; }
@@ -86,7 +88,9 @@
     else load(n).then(() => { paint(base, n, look); setTimeout(() => base.classList.add('on'), Math.random() * 1400); });
     return t;
   }
-  function removeTile(t) { t.el.remove(); tiles = tiles.filter(x => x !== t); }
+  const afterPaint = fn => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fn, 120)));
+  // Aus der Logik sofort raus, aus dem DOM erst nach dem Malen der Kachel, die sie ersetzt
+  function removeTile(t) { tiles = tiles.filter(x => x !== t); afterPaint(() => t.el.remove()); }
   function layout() {
     stage.innerHTML = ''; tiles = []; visible.clear();
     const W = innerWidth, H = innerHeight;
@@ -134,7 +138,7 @@
     }
     const d = dir || FLIPS[Math.random() * 4 | 0];
     const rot = v => `rotate${d.axis}(${v}deg)`;
-    const card = document.createElement('div'); card.className = 'fold'; card.style.inset = '0';
+    const card = document.createElement('div'); card.className = 'card';
     const [under, su] = layer(n, look, null);                                 // neues Bild ganz unten
     su.style.clipPath = su.style.webkitClipPath = d.fl;                       // Schatten nur dort, wo es aufgedeckt wird
     const [stay, ss] = layer(t.img, t.look, d.st);                            // stehende Hälfte des alten Bildes
@@ -149,8 +153,8 @@
     const opt = { duration: FOLD_MS, fill: 'forwards' };
     const ease = 'cubic-bezier(.55,.05,.35,1)';
     const turn = flap.animate([
-      { transform: 'translateZ(1px) ' + rot(0) },
-      { transform: 'translateZ(1px) ' + rot(d.to) }
+      { transform: rot(0) },
+      { transform: rot(d.to) }
     ], { ...opt, easing: ease });
     su.animate([{ opacity: .6 }, { opacity: 0 }], { ...opt, easing: ease });
     ss.animate([{ opacity: 0 }, { opacity: .35 }], { ...opt, easing: ease });
@@ -160,7 +164,8 @@
     t.base.style.transition = 'none';               // sicherstellen: neues Bild sofort voll da (kein Einblenden aus Dunkel)
     paint(t.base, n, look); t.base.classList.add('on'); t.img = n; t.look = look;
     t.el.style.zIndex = '';
-    requestAnimationFrame(() => { card.remove(); t.base.style.transition = ''; });
+    // Karte erst entfernen, wenn das neue Bild darunter sicher gemalt ist (Safari dekodiert Hintergründe gern einen Frame später)
+    afterPaint(() => { card.remove(); t.base.style.transition = ''; });
   }
 
   // Vier kleine Kacheln klappen gleichzeitig um und zeigen zusammen ein großes Bild
