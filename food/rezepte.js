@@ -1399,5 +1399,60 @@ window.REZEPTE = [
           "Das Filet nur kurz anbraten, es gart in der Sauce nach.",
           "Zitronenschale vor dem Servieren wieder herausfischen."
       ]
+  },
+  {
+      "id": "putenrollbraten",
+      "neu": true,
+      "titel": "Würziger Putenrollbraten",
+      "kategorie": "Deutsch",
+      "bild": "img/putenrollbraten.svg",
+      "emoji": "🍖",
+      "farbe": ["#9a5a2c", "#f2d3a2"],
+      "portionen": "4–6 Portionen",
+      "zeit": "1 Std. 30 Min. + über Nacht",
+      "teaser": "Am Abend vorher gewürzt, im Bräter mit Zwiebel, Tomaten und Schinken geschmort – dazu eine cremige Sauce aus dem Bratenfond mit Crème fraîche.",
+      "tags": ["Pute", "Ofen", "Klassiker"],
+      "abschnitte": [
+          {
+              "titel": "Braten",
+              "zutaten": [
+                  ["1 kg", "Putenrollbraten"],
+                  ["", "Salz, Pfeffer"],
+                  ["", "Thymian"],
+                  ["4–5 EL", "Öl"],
+                  ["1", "Zwiebel"],
+                  ["1", "Knoblauchzehe"],
+                  ["30 g", "Schinken"],
+                  ["2", "Tomaten aus dem Glas oder der Dose"],
+                  ["¼ l", "Gemüsebrühe"]
+              ],
+              "schritte": [
+                  {"t": "Am Abend vorher einlegen", "x": "Putenrollbraten trocken tupfen und kräftig mit Salz, Pfeffer und Thymian einreiben. Abgedeckt im Kühlschrank durchziehen lassen.", "z": "über Nacht"},
+                  {"t": "Ofen vorheizen", "x": "Backofen auf 225 °C (Gas Stufe 4) vorheizen. Den Rollbraten in einen Bräter legen, das Öl erhitzen und darübergießen.", "zt": ["Putenrollbraten", "Öl"]},
+                  {"t": "Anbraten", "x": "Ohne Deckel im Ofen braten und das Fleisch gelegentlich wenden.", "z": "20 Min."},
+                  {"t": "Gemüse vorbereiten", "x": "Zwiebel und Knoblauchzehe schälen und vierteln, Schinken würfeln. Mit den Tomaten zum Fleisch geben."},
+                  {"t": "Schmoren", "x": "Mit geschlossenem Deckel weiterschmoren. Nach Bedarf etwas Gemüsebrühe angießen.", "z": "40 Min."},
+                  {"t": "Braten warm halten", "x": "Den fertigen Rollbraten herausnehmen und mit Alufolie abgedeckt warm stellen.", "zt": []}
+              ]
+          },
+          {
+              "titel": "Sauce",
+              "zutaten": [
+                  ["2 gehäufte TL", "Speisestärke"],
+                  ["150 g", "Crème fraîche (1 Becher)"],
+                  ["1 EL", "Oregano oder Thymian"]
+              ],
+              "schritte": [
+                  {"t": "Fond aufkochen", "x": "Den Bratenfond mit der restlichen Gemüsebrühe aufkochen und durch ein Sieb passieren, das Gemüse dabei etwas ausdrücken. Mit Wasser auf gut ⅜ l auffüllen."},
+                  {"t": "Sauce binden", "x": "Speisestärke in der Crème fraîche glatt rühren und die Sauce damit binden. Nach Wunsch noch sämig einkochen und kräftig abschmecken."},
+                  {"t": "Anrichten", "x": "Braten in Scheiben schneiden, mit etwas Sauce überziehen und mit Oregano oder Thymian bestreuen. Die restliche Sauce dazu reichen."}
+              ]
+          }
+      ],
+      "tipps": [
+          "Dazu: Gemüseplatte aus Erbsen, Möhren, Blumenkohl, Grilltomaten und Spargel, außerdem Kartoffelkroketten.",
+          "Im Originalrezept: 50 g Palmin statt Öl, 30 g durchwachsener Speck statt Schinken, 2 frische Tomaten, Fleischbrühe und 1 EL grob gehacktes Basilikum zum Bestreuen.",
+          "Alles lässt sich nach Geschmack anpassen."
+      ]
   }
 ];
