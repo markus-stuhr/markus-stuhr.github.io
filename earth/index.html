@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erde: Systemstatus der Klimaziele</title>
+<meta name="description" content="Wie steht es um die globalen Klimaziele? Acht Ziele mit Ampel, CO₂-Restbudget als Countdown und täglich frische Messwerte.">
+<meta name="theme-color" content="#eef2f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1113" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script defer src="/analytics.js"></script>
+</head>
+<body>
+<header class="top wrap">
+  <a class="marke" href="#" data-i="marke"></a>
+  <nav><a href="#ziele" data-i="navZiele"></a><a href="#messwerte" data-i="navMess"></a><a href="#laender" data-i="navLand"></a>
+  <button id="sprache" type="button"></button></nav>
+</header>
+
+<main class="wrap">
+  <section class="banner" aria-labelledby="gesamt">
+    <div class="lage">
+      <h1 id="gesamt"></h1>
+      <p id="gesamtText"></p>
+      <ul id="zaehler"></ul>
+    </div>
+    <div class="uhr">
+      <h2 data-i="budgetTitel"></h2>
+      <div id="budget" class="budget" role="timer" aria-live="off"></div>
+      <p id="budgetText"></p>
+    </div>
+  </section>
+
+  <section class="streifen" aria-labelledby="stTitel">
+    <div class="zeile"><h2 id="stTitel" data-i="streifenTitel"></h2><span id="stWert" class="leise"></span></div>
+    <div id="streifen"></div>
+    <div class="zeile leise klein"><span>1850</span><span data-i="streifenMitte"></span><span id="stEnde">2025</span></div>
+  </section>
+
+  <section id="ziele">
+    <h2 class="gross" data-i="zieleTitel"></h2>
+    <p class="vor" data-i="zieleText"></p>
+    <div id="zielListe" class="karte liste"></div>
+    <ul class="regel" id="regel"></ul>
+  </section>
+
+  <section id="pfad">
+    <h2 class="gross" data-i="pfadTitel"></h2>
+    <p class="vor" data-i="pfadText"></p>
+    <div class="karte" id="cPfad"></div>
+  </section>
+
+  <section id="messwerte">
+    <h2 class="gross" data-i="messTitel"></h2>
+    <p class="vor" data-i="messText"></p>
+    <div class="raster">
+      <div class="karte" id="cTemp"></div>
+      <div class="karte" id="cEis"></div>
+      <div class="karte" id="cCo2"></div>
+      <div class="karte" id="cCh4"></div>
+      <div class="karte" id="cWarm"></div>
+      <div class="karte" id="cWende"></div>
+    </div>
+  </section>
+
+  <section id="laender">
+    <h2 class="gross" data-i="landTitel"></h2>
+    <p class="vor" data-i="landText"></p>
+    <div class="modi" id="modi" role="group"></div>
+    <div class="weltraster">
+      <div class="karte kartenfeld"><div id="karte"></div><div id="legende"></div></div>
+      <div class="karte" id="landInfo"></div>
+    </div>
+    <div class="karte" id="rang"></div>
+  </section>
+
+  <section id="protokoll">
+    <h2 class="gross" data-i="protTitel"></h2>
+    <ol id="protListe"></ol>
+  </section>
+
+  <section id="methode">
+    <h2 class="gross" data-i="methTitel"></h2>
+    <div id="methText" class="text"></div>
+  </section>
+</main>
+<footer class="wrap leise" id="fuss"></footer>
+<div id="tipp" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
