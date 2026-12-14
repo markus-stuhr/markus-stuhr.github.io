@@ -179,15 +179,26 @@
   .footer a { color: inherit; }
   .ic { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .loading .scene, .loading .grid, .loading .days { opacity: .35; transition: opacity .3s; }
-  .histbars { display: grid; grid-template-columns: repeat(11, 1fr); gap: 6px; align-items: end; height: 120px; margin-top: 14px; position: relative; }
-  .histbars .hb { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; position: relative; }
-  .histbars .hb b { font-size: 11px; font-weight: 600; color: var(--ink-2); margin-bottom: 3px; }
-  .histbars .hb i { display: block; width: 100%; max-width: 30px; border-radius: 5px; min-height: 3px; transition: height 1s cubic-bezier(.2,.8,.2,1); }
-  .histbars .hb.cur b { color: var(--ink); }
-  .histbars .hb.cur i { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--accent); }
-  .histyears { display: grid; grid-template-columns: repeat(11, 1fr); gap: 6px; font-size: 10px; color: var(--ink-3); text-align: center; margin-top: 5px; }
-  .histyears .cur { color: var(--accent); font-weight: 600; }
-  .histavg { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ink-3); opacity: .6; pointer-events: none; }
+  .histkey { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; }
+  .histkey span { display: inline-flex; align-items: center; gap: 6px; }
+  .histkey svg { width: 18px; height: 6px; overflow: visible; }
+  .histplot { position: relative; margin-top: 10px; height: 160px; }
+  .histplot > svg { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; }
+  .histplot path, .histkey path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .h-year { stroke: var(--ink-3); stroke-width: 1.2; opacity: .42; }
+  .histkey .h-year { opacity: .9; stroke-width: 1.6; }
+  .h-year.on { stroke: var(--ink-2); stroke-width: 2; opacity: 1; }
+  .h-avg { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 2 4; }
+  .h-cur { stroke: var(--accent); stroke-width: 2.8; }
+  .h-dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+  .h-grid { stroke: var(--line); stroke-width: 1; }
+  .h-now, .h-cross { stroke: var(--ink-3); stroke-width: 1; }
+  .h-cross { opacity: .7; }
+  .histplot text { font-size: 10.5px; fill: var(--ink-2); }
+  .histplot text.now { fill: var(--ink); font-weight: 600; }
+  .histplot text.val { font-size: 13px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+  .histtip { position: absolute; top: 0; pointer-events: none; background: var(--card); color: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 7px 10px; font-size: 12px; line-height: 1.45; white-space: nowrap; display: none; z-index: 2; }
+  .histtip b { color: var(--ink); font-weight: 600; }
   .err { padding: 14px 26px; color: #d0465b; font-size: 14px; display: none; }
 </style>
 <script defer src="/analytics.js"></script>
@@ -286,10 +297,9 @@
     </div>
 
     <div class="card c-hist wide">
-      <h3><svg viewBox="0 0 24 24" class="ic" style="color:#e9446a"><path d="M3 3v18h18M7 16v-4M11 16V8M15 16v-6M19 16V6"/></svg><span data-i="hist"></span><span id="histDelta" style="margin-left:auto;font-weight:500;color:var(--ink-2);font-size:14px"></span></h3>
-      <div class="sub" id="histSub"></div>
-      <div class="histbars" id="histBars"></div>
-      <div class="histyears" id="histYears"></div>
+      <h3><svg viewBox="0 0 24 24" class="ic" style="color:#e9446a"><path d="M3 3v18h18M7 15l4-5 4 3 5-7"/></svg><span data-i="hist"></span><span id="histDelta" style="margin-left:auto;white-space:nowrap;font-weight:500;color:var(--ink-2);font-size:14px"></span></h3>
+      <div class="sub histkey" id="histSub"></div>
+      <div class="histplot" id="histPlot"></div>
     </div>
 
     <div class="card moon">
@@ -319,14 +329,14 @@ const LANG = (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' 
 const T = {
   de: { hourly: 'Nächste 24 Stunden', humidity: 'Luftfeuchte', pressure: 'Luftdruck', uv: 'UV-Index', wind: 'Wind', sun: 'Sonnenauf- & -untergang',
         sunrise: 'Aufgang', sunset: 'Untergang', data: 'Daten:', maps: 'Wetterkarten', feels: 'Gefühlt', dew: 'Taupunkt', now: 'Jetzt', today: 'Heute',
-        search: 'Stadt suchen…', snow: 'Schnee', snowNear: 'Nächster Schnee liegt', snowHere: 'Hier liegt Schnee', snowToday: 'Heute', snowTomorrow: 'Morgen', snowIn: n => `in ${n} Tagen`, snowNone: 'Kein Schnee in Sicht', snowNoneSub: 'in den nächsten 16 Tagen', snowFar: 'weiter als 800 km', hist: 'Dieser Tag in den letzten 10 Jahren', histSub: 'Höchsttemperatur heute, Vorjahre gemittelt über ±3 Tage', histAvg: 'Ø', histWarmer: d => `${d}° wärmer als üblich`, histColder: d => `${d}° kälter als üblich`, histSame: 'wie üblich', histToday: 'heute', chance: 'Regen-/Schneechance', more: n => `Alle ${n} Tage`, less: 'Weniger', later: 'Trend – unsicherer', tides: 'Ebbe & Flut', high: 'Hochwasser', low: 'Niedrigwasser', moon: 'Mond', skyNow: 'Planeten heute Nacht', solar: 'Sonnensystem heute', visible: 'jetzt sichtbar', rises: 'Aufgang', sets: 'Untergang', below: 'unter Horizont', full: 'Vollmond', newm: 'Neumond', solarNote: 'Planetenpositionen um die Sonne · Abstände nicht maßstäblich', phases: ['Neumond','Zunehmende Sichel','Erstes Viertel','Zunehmender Mond','Vollmond','Abnehmender Mond','Letztes Viertel','Abnehmende Sichel'], pn: { Mercury: 'Merkur', Venus: 'Venus', Earth: 'Erde', Mars: 'Mars', Jupiter: 'Jupiter', Saturn: 'Saturn', Uranus: 'Uranus', Neptune: 'Neptun' }, home: 'Mein Standort', myplace: 'Mein Ort', rising: 'steigend', falling: 'fallend', steady: 'stabil', daylight: 'Tageslicht', gusts: 'Böen', from: 'aus',
+        search: 'Stadt suchen…', snow: 'Schnee', snowNear: 'Nächster Schnee liegt', snowHere: 'Hier liegt Schnee', snowToday: 'Heute', snowTomorrow: 'Morgen', snowIn: n => `in ${n} Tagen`, snowNone: 'Kein Schnee in Sicht', snowNoneSub: 'in den nächsten 16 Tagen', snowFar: 'weiter als 800 km', hist: '10-Jahres-Vergleich', histCur: 'Höchstwert', histAvg: 'Ø', histRange: 'Spanne', histWarmer: d => `${d}° wärmer als üblich`, histColder: d => `${d}° kälter als üblich`, histSame: 'wie üblich', chance: 'Regen-/Schneechance', more: n => `Alle ${n} Tage`, less: 'Weniger', later: 'Trend – unsicherer', tides: 'Ebbe & Flut', high: 'Hochwasser', low: 'Niedrigwasser', moon: 'Mond', skyNow: 'Planeten heute Nacht', solar: 'Sonnensystem heute', visible: 'jetzt sichtbar', rises: 'Aufgang', sets: 'Untergang', below: 'unter Horizont', full: 'Vollmond', newm: 'Neumond', solarNote: 'Planetenpositionen um die Sonne · Abstände nicht maßstäblich', phases: ['Neumond','Zunehmende Sichel','Erstes Viertel','Zunehmender Mond','Vollmond','Abnehmender Mond','Letztes Viertel','Abnehmende Sichel'], pn: { Mercury: 'Merkur', Venus: 'Venus', Earth: 'Erde', Mars: 'Mars', Jupiter: 'Jupiter', Saturn: 'Saturn', Uranus: 'Uranus', Neptune: 'Neptun' }, home: 'Mein Standort', myplace: 'Mein Ort', rising: 'steigend', falling: 'fallend', steady: 'stabil', daylight: 'Tageslicht', gusts: 'Böen', from: 'aus',
         uvT: ['Niedrig', 'Mäßig', 'Hoch', 'Sehr hoch', 'Extrem'], err: 'Wetterdaten konnten nicht geladen werden.',
         dirs: ['N','NO','O','SO','S','SW','W','NW'], beaufort: ['Windstill','Leiser Zug','Leichte Brise','Schwache Brise','Mäßige Brise','Frische Brise','Starker Wind','Steifer Wind','Stürmisch','Sturm','Schwerer Sturm','Orkanartig','Orkan'],
         hum: h => h < 30 ? 'Trocken' : h < 60 ? 'Angenehm' : h < 80 ? 'Feucht' : 'Sehr feucht',
         codes: { clear: 'Klar', mostly: 'Überwiegend klar', partly: 'Teils bewölkt', cloudy: 'Bewölkt', fog: 'Nebel', drizzle: 'Niesel', rain: 'Regen', heavy: 'Starkregen', snow: 'Schnee', sleet: 'Schneeregen', storm: 'Gewitter', sunny: 'Sonnig' } },
   en: { hourly: 'Next 24 hours', humidity: 'Humidity', pressure: 'Pressure', uv: 'UV index', wind: 'Wind', sun: 'Sunrise & sunset',
         sunrise: 'Sunrise', sunset: 'Sunset', data: 'Data:', maps: 'Weather maps', feels: 'Feels like', dew: 'Dew point', now: 'Now', today: 'Today',
-        search: 'Search city…', snow: 'Snow', snowNear: 'Nearest snow on the ground', snowHere: 'Snow on the ground here', snowToday: 'Today', snowTomorrow: 'Tomorrow', snowIn: n => `in ${n} days`, snowNone: 'No snow in sight', snowNoneSub: 'in the next 16 days', snowFar: 'more than 800 km', hist: 'This day over the last 10 years', histSub: 'Today’s high, past years averaged over ±3 days', histAvg: 'avg', histWarmer: d => `${d}° warmer than usual`, histColder: d => `${d}° colder than usual`, histSame: 'about usual', histToday: 'today', chance: 'precipitation chance', more: n => `All ${n} days`, less: 'Less', later: 'Outlook – less certain', tides: 'Tides', high: 'High tide', low: 'Low tide', moon: 'Moon', skyNow: 'Planets tonight', solar: 'Solar system today', visible: 'visible now', rises: 'rises', sets: 'sets', below: 'below horizon', full: 'Full moon', newm: 'New moon', solarNote: 'Planet positions around the Sun · distances not to scale', phases: ['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'], pn: { Mercury: 'Mercury', Venus: 'Venus', Earth: 'Earth', Mars: 'Mars', Jupiter: 'Jupiter', Saturn: 'Saturn', Uranus: 'Uranus', Neptune: 'Neptune' }, home: 'My location', myplace: 'My place', rising: 'rising', falling: 'falling', steady: 'steady', daylight: 'Daylight', gusts: 'gusts', from: 'from',
+        search: 'Search city…', snow: 'Snow', snowNear: 'Nearest snow on the ground', snowHere: 'Snow on the ground here', snowToday: 'Today', snowTomorrow: 'Tomorrow', snowIn: n => `in ${n} days`, snowNone: 'No snow in sight', snowNoneSub: 'in the next 16 days', snowFar: 'more than 800 km', hist: '10-year comparison', histCur: 'Daily high', histAvg: 'avg', histRange: 'Range', histWarmer: d => `${d}° warmer than usual`, histColder: d => `${d}° colder than usual`, histSame: 'about usual', chance: 'precipitation chance', more: n => `All ${n} days`, less: 'Less', later: 'Outlook – less certain', tides: 'Tides', high: 'High tide', low: 'Low tide', moon: 'Moon', skyNow: 'Planets tonight', solar: 'Solar system today', visible: 'visible now', rises: 'rises', sets: 'sets', below: 'below horizon', full: 'Full moon', newm: 'New moon', solarNote: 'Planet positions around the Sun · distances not to scale', phases: ['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'], pn: { Mercury: 'Mercury', Venus: 'Venus', Earth: 'Earth', Mars: 'Mars', Jupiter: 'Jupiter', Saturn: 'Saturn', Uranus: 'Uranus', Neptune: 'Neptune' }, home: 'My location', myplace: 'My place', rising: 'rising', falling: 'falling', steady: 'steady', daylight: 'Daylight', gusts: 'gusts', from: 'from',
         uvT: ['Low', 'Moderate', 'High', 'Very high', 'Extreme'], err: 'Could not load weather data.',
         dirs: ['N','NE','E','SE','S','SW','W','NW'], beaufort: ['Calm','Light air','Light breeze','Gentle breeze','Moderate breeze','Fresh breeze','Strong breeze','Near gale','Gale','Strong gale','Storm','Violent storm','Hurricane'],
         hum: h => h < 30 ? 'Dry' : h < 60 ? 'Comfortable' : h < 80 ? 'Humid' : 'Very humid',
@@ -1053,46 +1063,80 @@ async function load() {
     $('err').textContent = T.err; $('err').style.display = 'block';
   }
 }
-// ---------- history: same date in past years ----------
-const histCache = {};
+// ---------- history: last 10 days vs. the same dates in the past 10 years (those run 10 days further) ----------
+const HN = 10, histCache = {};
+let histView = null;
+const dayISO = (y, md, k) => new Date(Date.UTC(y, +md.slice(0, 2) - 1, +md.slice(3) + k)).toISOString().slice(0, 10);
 function renderHist() {
-  const want = loc, key = `${(+loc.lat).toFixed(2)},${(+loc.lon).toFixed(2)}`;
-  const today = data.daily.time[0], Y = +today.slice(0, 4);
-  const draw = yrs => {
+  const want = loc, today = data.daily.time[0], todayMax = data.daily.temperature_2m_max[0], Y = +today.slice(0, 4), md = today.slice(5);
+  const key = `${(+loc.lat).toFixed(2)},${(+loc.lon).toFixed(2)},${today}`;
+  const show = h => {
     if (want !== loc) return;
-    const todayMax = data.daily.temperature_2m_max[0];
-    const past = yrs.filter(y => y.v != null);
-    if (!past.length) { $('histBars').innerHTML = ''; $('histYears').innerHTML = ''; $('histSub').textContent = '–'; return; }
-    const avg = past.reduce((a, y) => a + y.v, 0) / past.length;
-    const all = [...past, { y: Y, v: todayMax, cur: true }];
-    const vals = all.map(y => y.v), lo = Math.min(...vals, 0) - 2, hi = Math.max(...vals) + 1, sp = Math.max(1, hi - lo);
-    const col = v => { const t = Math.min(1, Math.max(0, (v + 10) / 45)); return `hsl(${Math.round(230 - t * 230)} 80% 60%)`; };
-    $('histSub').textContent = T.histSub;
-    $('histBars').innerHTML = all.map(y => `<div class="hb${y.cur ? ' cur' : ''}" title="${y.y}: ${fmtT(y.v)}°"><b>${fmtT(y.v)}°</b><i style="height:${(y.v - lo) / sp * 82}%;background:${col(y.v)}"></i></div>`).join('')
-      + `<div class="histavg" style="bottom:${(avg - lo) / sp * 82}%" title="${T.histAvg} ${fmtT(avg)}°"></div>`;
-    $('histYears').innerHTML = all.map(y => `<span class="${y.cur ? 'cur' : ''}">${y.cur ? T.histToday : "'" + String(y.y).slice(2)}</span>`).join('');
-    const dC = todayMax - avg, dU = Math.round(Math.abs(unit === 'F' ? dC * 1.8 : dC));
-    $('histDelta').textContent = `${T.histAvg} ${fmtT(avg)}° · ` + (dU === 0 ? T.histSame : dC > 0 ? T.histWarmer(dU) : T.histColder(dU));
+    h.cur[HN] = todayMax;
+    histView = { ...h, today, Y };
+    drawHist();
   };
-  if (histCache[key] && histCache[key].day === today) return draw(histCache[key].yrs);
-  $('histSub').textContent = '…';
-  const s = `${Y - 10}-01-01`, e = `${Y - 1}-12-31`;
-  fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${loc.lat}&longitude=${loc.lon}&start_date=${s}&end_date=${e}&daily=temperature_2m_max&timezone=auto`)
-    .then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(j => {
-      const idx = {}; j.daily.time.forEach((t, i) => idx[t] = j.daily.temperature_2m_max[i]);
-      const md = today.slice(5), yrs = [];
-      for (let y = Y - 10; y < Y; y++) {
-        const c = new Date(Date.UTC(y, +md.slice(0, 2) - 1, +md.slice(3)));
-        const v = [];
-        for (let k = -3; k <= 3; k++) { const t = new Date(+c + k * 864e5).toISOString().slice(0, 10); if (idx[t] != null) v.push(idx[t]); }
-        yrs.push({ y, v: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null });
-      }
-      histCache[key] = { day: today, yrs };
-      draw(yrs);
-    })
-    .catch(err => { console.error(err); if (want === loc) $('histSub').textContent = T.err; });
+  if (histCache[key]) return show(histCache[key]);
+  histView = null;
+  $('histSub').textContent = '…'; $('histDelta').textContent = ''; $('histPlot').innerHTML = '';
+  const get = u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status));
+  const byDay = j => { const m = {}; j.daily.time.forEach((t, i) => m[t] = j.daily.temperature_2m_max[i]); return m; };
+  const q = `latitude=${loc.lat}&longitude=${loc.lon}&daily=temperature_2m_max&timezone=auto`;
+  Promise.all([
+    get(`https://archive-api.open-meteo.com/v1/archive?${q}&start_date=${dayISO(Y - 10, md, -HN)}&end_date=${dayISO(Y - 1, md, HN)}`),
+    get(`https://api.open-meteo.com/v1/forecast?${q}&past_days=${HN}&forecast_days=1`)
+  ]).then(([a, f]) => {
+    const past = byDay(a), now = byDay(f), years = [];
+    const row = (m, y, to) => Array.from({ length: HN + to + 1 }, (_, i) => m[dayISO(y, md, i - HN)] ?? null);
+    for (let y = Y - 10; y < Y; y++) { const v = row(past, y, HN); if (v.some(x => x != null)) years.push({ y, v }); }
+    if (!years.length) throw new Error('no history');
+    const avg = years[0].v.map((_, i) => { const v = years.map(y => y.v[i]).filter(x => x != null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; });
+    show(histCache[key] = { years, avg, cur: row(now, Y, 0) });
+  }).catch(err => { console.error(err); if (want === loc) $('histSub').textContent = T.err; });
 }
+function drawHist() {
+  const h = histView, box = $('histPlot'); if (!h || !box.clientWidth) return;
+  const W = box.clientWidth, H = box.clientHeight, L = 28, R = 10, TP = 8, B = 20, n = 2 * HN;
+  const all = [...h.years.flatMap(y => y.v), ...h.cur].filter(v => v != null).map(deg);
+  const mn = Math.min(...all), mx = Math.max(...all), step = [2, 5, 10, 20].find(s => (mx - mn) / s <= 5) || 50;
+  const lo = mn - 1, hi = mx + 1;
+  const X = i => L + i / n * (W - L - R), yy = v => TP + (hi - v) / (hi - lo) * (H - TP - B), P = v => yy(deg(v));
+  const line = v => { let d = '', pen = 'M'; v.forEach((t, i) => { if (t == null) { pen = 'M'; return; } d += `${pen}${X(i).toFixed(1)} ${P(t).toFixed(1)}`; pen = 'L'; }); return d; };
+  const date = (i, o) => new Date(dayISO(h.Y, h.today.slice(5), i - HN)).toLocaleDateString(LANG, { day: 'numeric', month: 'short', timeZone: 'UTC', ...o });
+  let g = '';
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) g += `<line class="h-grid" x1="${L}" x2="${W - R}" y1="${yy(t)}" y2="${yy(t)}"/><text x="${L - 6}" y="${yy(t) + 3.5}" text-anchor="end">${t}°</text>`;
+  const ticks = [0, 5, 10, 15, 20].map(i => `<text x="${X(i)}" y="${H - 4}" class="${i === HN ? 'now' : ''}" text-anchor="${i === 0 ? 'start' : i === n ? 'end' : 'middle'}">${i === HN ? T.today : date(i)}</text>`).join('');
+  const tv = h.cur[HN];
+  const first = h.years[0].y, last = h.years[h.years.length - 1].y;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T.hist}: ${T.histCur} ${T.today} ${fmtT(tv)}°, ${T.histAvg} ${first}–${last} ${fmtT(h.avg[HN])}°">${g}
+    <line class="h-now" x1="${X(HN)}" x2="${X(HN)}" y1="${TP}" y2="${H - B}"/>
+    ${h.years.map(y => `<path class="h-year" data-y="${y.y}" d="${line(y.v)}"/>`).join('')}
+    <path class="h-avg" d="${line(h.avg)}"/><path class="h-cur" d="${line(h.cur)}"/>
+    <line class="h-cross" y1="${TP}" y2="${H - B}" style="display:none"/>
+    <circle class="h-dot" cx="${X(HN)}" cy="${P(tv)}" r="5"/><text class="val" x="${X(HN) + 9}" y="${Math.max(TP + 10, P(tv) - 5)}">${fmtT(tv)}°</text>${ticks}</svg><div class="histtip"></div>`;
+  const key = (c, t) => `<span><svg viewBox="0 0 18 6"><path class="${c}" d="M0 3H18"/></svg>${t}</span>`;
+  $('histSub').innerHTML = key('h-cur', `${T.histCur} ${h.Y}`) + key('h-year', `${first}–${last}`) + key('h-avg', T.histAvg);
+  const dU = Math.round(deg(tv) - deg(h.avg[HN]));
+  $('histDelta').textContent = dU === 0 ? T.histSame : dU > 0 ? T.histWarmer(dU) : T.histColder(-dU);
+
+  const svg = box.querySelector('svg'), tip = box.querySelector('.histtip'), cross = box.querySelector('.h-cross');
+  const hide = () => { tip.style.display = cross.style.display = 'none'; box.querySelectorAll('.h-year.on').forEach(e => e.classList.remove('on')); };
+  svg.onpointerleave = svg.onpointercancel = hide;
+  svg.onpointermove = svg.onpointerdown = e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, py = (e.clientY - r.top) / r.height * H;
+    const i = Math.max(0, Math.min(n, Math.round((px - L) / (W - L - R) * n)));
+    const ys = h.years.filter(y => y.v[i] != null); if (!ys.length) return hide();
+    const near = ys.reduce((a, b) => Math.abs(P(b.v[i]) - py) < Math.abs(P(a.v[i]) - py) ? b : a);
+    const cold = ys.reduce((a, b) => b.v[i] < a.v[i] ? b : a), warm = ys.reduce((a, b) => b.v[i] > a.v[i] ? b : a);
+    box.querySelectorAll('.h-year').forEach(p => p.classList.toggle('on', +p.dataset.y === near.y));
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.style.display = '';
+    tip.innerHTML = `<b>${date(i)}</b><br>` + (h.cur[i] != null ? `${h.Y}: <b>${fmtT(h.cur[i])}°</b><br>` : '') + `${near.y}: <b>${fmtT(near.v[i])}°</b><br>${T.histAvg} <b>${fmtT(h.avg[i])}°</b><br>${T.histRange} ${fmtT(cold.v[i])}° (${cold.y}) – ${fmtT(warm.v[i])}° (${warm.y})`;
+    tip.style.display = 'block';
+    const tw = tip.offsetWidth, x = X(i);
+    tip.style.left = Math.max(0, Math.min(W - tw, x + 12 + tw > W ? x - tw - 12 : x + 12)) + 'px';
+  };
+}
+new ResizeObserver(drawHist).observe($('histPlot'));
 
 // "now" in the location's wall-clock, so it compares with API times parsed as local
 const nowMs = () => Date.now() + (window.__shift || 0);
