@@ -6,7 +6,7 @@ Nur Standardbibliothek. Läuft täglich per GitHub Action (.github/workflows/ear
 und landet im Branch earth-data. Fällt eine Quelle aus oder liefert Unsinn, bleibt
 der letzte gute Stand dieser Quelle stehen.
 """
-import csv, io, json, sys, time, urllib.request
+import csv, io, json, subprocess, sys, time, urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -25,6 +25,8 @@ def hole(url):
                 return r.read().decode("utf-8-sig")
         except Exception as e:
             fehler = e
+            if "TLSV1_ALERT" in str(e):   # altes System-Python auf dem Mac ohne TLS 1.3
+                return subprocess.run(["curl", "-sfL", "-m", "90", url], check=True, capture_output=True, text=True).stdout
             time.sleep(4 * (versuch + 1))
     raise fehler
 
@@ -127,6 +129,33 @@ def erwaermung():
     return {"stand": str(reihe[-1][0]), "gemessen": reihe, "mensch": mensch}
 
 
+def vorlaeufig():
+    """Jahre, die in der IGCC-Reihe noch fehlen, aus den NASA-Monatswerten (GISTEMP).
+
+    GISTEMP zählt ab 1951-1980. Umgerechnet wird mit dem mittleren Abstand zur IGCC-Reihe
+    in den letzten zehn gemeinsamen Jahren, jeweils über dieselben Monate."""
+    igcc = dict(erwaermung()["gemessen"])
+    text = hole("https://data.giss.nasa.gov/gistemp/tabledata_v4/GLB.Ts+dSST.csv")
+    nasa = {}
+    for z in csv.reader(text.splitlines()[1:]):
+        if z and z[0].isdigit():
+            nasa[int(z[0])] = [float(v) if "*" not in v else None for v in z[1:13]]
+    letztes, jahre = max(igcc), []
+    for j in sorted(x for x in nasa if x > letztes):
+        n = next((i for i, v in enumerate(nasa[j]) if v is None), 12)   # Monate ab Januar ohne Lücke
+        if n < 3:
+            continue
+        mittel = lambda x: sum(nasa[x][:n]) / n
+        basis = [igcc[x] - mittel(x) for x in range(letztes - 9, letztes + 1)]
+        abstand = sum(basis) / len(basis)
+        streuung = max(abs(b - abstand) for b in basis)
+        wert = round(mittel(j) + abstand, 2)
+        pruefe(wert, 0.8, 2.5, "Erwärmung vorläufig")
+        print(f"        {j}: {n} Monate, NASA {mittel(j):.3f} + {abstand:.3f} = {wert} (max. Abweichung {streuung:.3f})")
+        jahre.append([j, wert, n])
+    return {"stand": f"{jahre[-1][0]}-{jahre[-1][2]:02d}" if jahre else str(letztes), "jahre": jahre}
+
+
 def wende():
     def welt(slug, spalte, ab):
         return [[int(z["Year"]), round(float(z[spalte]), 1)] for z in zeilen(OWID + slug + ".csv")
@@ -186,7 +215,8 @@ def schreibe(datei, quellen):
 
 if __name__ == "__main__":
     f = schreibe("live.json", {"co2": co2, "ch4": ch4, "temperatur": temperatur, "eis": eis,
-                               "emissionen": emissionen, "erwaermung": erwaermung, "wende": wende})
+                               "emissionen": emissionen, "erwaermung": erwaermung,
+                               "vorlaeufig": vorlaeufig, "wende": wende})
     f += schreibe("laender.json", {"emittenten": laender})
     # Nur wenn fast alles ausfällt, soll die Action rot werden
     sys.exit(1 if len(f) >= 4 else 0)

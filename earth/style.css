@@ -82,3 +82,4 @@ footer { padding-top:60px; padding-bottom:40px; font-size:14px; }
 @media (max-width:560px) { .wrap { padding-left:14px; padding-right:14px; } .top nav a { display:none; } #protListe li { grid-template-columns:1fr; gap:2px; } .rz { grid-template-columns:112px 1fr; font-size:14px; } .budget { font-size:clamp(22px,7.4vw,32px); } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } .pfeil { transition:none; } }
 .plot svg:focus:not(:focus-visible) { outline:none; }
+#streifen i.neu { margin-left:2px; background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 2px,transparent 2px 5px) !important; min-width:7px; }

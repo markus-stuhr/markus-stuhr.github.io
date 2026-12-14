@@ -42,14 +42,18 @@ function kopfbereich() {
   tick(); clearInterval(kopfbereich.uhr); kopfbereich.uhr = setInterval(tick, matchMedia('(prefers-reduced-motion: reduce)').matches ? 5000 : 100);
 }
 
+// Jahre, für die es noch keinen endgültigen Wert gibt: [Jahr, Wert, Anzahl Monate]
+const neueJahre = () => (live.vorlaeufig?.jahre || []).filter(j => j[0] > live.erwaermung.gemessen.at(-1)[0]);
+const monatsname = n => new Date(Date.UTC(2001, n - 1, 1)).toLocaleDateString(ORT(), { timeZone: 'UTC', month: 'long' });
+
 function streifen() {
-  const r = live.erwaermung.gemessen, box = $('streifen'); box.replaceChildren();
+  const neu = neueJahre(), r = [...live.erwaermung.gemessen, ...neu], box = $('streifen'); box.replaceChildren();
   const mix = v => v < 0 ? `color-mix(in oklab,#257de0 ${Math.min(100, 25 - v * 220)}%,#e4e8e7)` : v < 1 ? `color-mix(in oklab,#dc3c3d ${v * 88}%,#e4e8e7)` : `color-mix(in oklab,#5e0f14 ${Math.min(100, (v - 1) * 170)}%,#d33)`;
-  for (const [j, v] of r) { const i = h('i'); i.style.background = mix(v); i.dataset.j = j; i.dataset.v = v; box.append(i); }
+  for (const [j, v] of r) { const i = h('i'); i.style.background = mix(v); i.dataset.j = j; i.dataset.v = v; if (j > live.erwaermung.gemessen.at(-1)[0]) i.className = 'neu'; box.append(i); }
   box.setAttribute('role', 'img'); box.setAttribute('aria-label', `${t.warmKopf}: ${r.at(-1)[0]} ${vz(r.at(-1)[1], 2)} °C`);
-  const auf = e => { const i = document.elementFromPoint(e.clientX, e.clientY); if (i?.dataset.j) zeigeTipp(e.clientX, e.clientY, i.dataset.j, [[vz(+i.dataset.v, 2) + ' °C', '']]); };
+  const auf = e => { const i = document.elementFromPoint(e.clientX, e.clientY); if (i?.dataset.j) zeigeTipp(e.clientX, e.clientY, i.dataset.j, [[vz(+i.dataset.v, 2) + ' °C', i.className ? t.vorlaeufig : '']]); };
   box.onpointermove = auf; box.onpointerdown = auf; box.onpointerleave = versteckeTipp;
-  $('stWert').textContent = `${r.at(-1)[0]}: ${vz(r.at(-1)[1], 2)} °C`; $('stEnde').textContent = r.at(-1)[0];
+  $('stWert').textContent = `${neu.length ? t.bisherJahr(r.at(-1)[0]) : r.at(-1)[0]}: ${vz(r.at(-1)[1], 2)} °C${neu.length ? ` (${t.vorlaeufig})` : ''}`; $('stEnde').textContent = r.at(-1)[0];
 }
 
 function ziele() {
@@ -117,12 +121,13 @@ function messwerte() {
   const monat = m.stand.slice(5), m20 = m.monate.find(p => Math.abs(p[0] - (2020 + (monat - .5) / 12)) < .02);
   gas('cCh4', t.ch4Kopf, m, 0, 'ppb', t.ch4Text(vz(m.wert - m20[1], 0) + ' ppb'), [1600, 2000], [1600, 1700, 1800, 1900, 2000], [1983, 2027], jahre(1990, 2020, 10));
 
-  const [gj, gv] = g.gemessen.at(-1), k = kopf('cWarm', t.warmKopf, vz(gv, 2), '°C', t.warmText(z(g.mensch.at(-1)[1], 2) + ' °C', gj));
+  const [gj, gv] = g.gemessen.at(-1), neu = neueJahre(), nj = neu.at(-1), gm2 = z(g.mensch.at(-1)[1], 2) + ' °C';
+  const k = nj ? kopf('cWarm', t.warmKopf, vz(nj[1], 2), '°C', t.warmNeu(nj[0], monatsname(nj[2]), gj, vz(gv, 2) + ' °C', gm2)) : kopf('cWarm', t.warmKopf, vz(gv, 2), '°C', t.warmText(gm2, gj));
   schluessel(k, [[t.mensch, 'var(--s2)'], [t.gemessen, 'var(--s1)']]);
-  diagramm(k, { label: t.warmKopf, x: [1850, 2027], y: [-.4, 1.8], yTicks: [0, .5, 1], xTicks: jahre(1850, 2000, 50), fy: (v, a) => z(v, a ? 1 : 2) + (a ? '' : ' °C'), fx: String, linien: [{ y: 1.5, text: t.grenze, name: 'Paris' }],
-    reihen: [{ name: t.gemessen, farbe: 'var(--s1)', dick: 1.5, punkte: g.gemessen }, { name: t.mensch, farbe: 'var(--s2)', dick: 2.5, punkte: g.mensch, punkt: 1 }] });
-  fuss(k, `${t.stand}: ${gj}`);
-  const gm = new Map(g.mensch); tabelle(k, t.tabelle, [t.jahr, t.gemessen, t.mensch], [...g.gemessen].reverse().map(([j, v]) => [j, z(v, 2), gm.has(j) ? z(gm.get(j), 2) : '']));
+  diagramm(k, { label: t.warmKopf, x: [1850, 2030], y: [-.4, 1.8], yTicks: [0, .5, 1], xTicks: jahre(1850, 2000, 50), fy: (v, a) => z(v, a ? 1 : 2) + (a ? '' : ' °C'), fx: String, linien: [{ y: 1.5, text: t.grenze, name: 'Paris' }],
+    reihen: [{ name: t.gemessen, farbe: 'var(--s1)', dick: 1.5, punkte: g.gemessen }, { name: t.mensch, farbe: 'var(--s2)', dick: 2.5, punkte: g.mensch, punkt: 1 }, ...(nj ? [{ name: t.vorlaeufig, farbe: 'var(--s1)', dick: 1.5, punkte: neu.map(p => [p[0], p[1]]), punkt: 1, offen: 1 }] : [])] });
+  fuss(k, nj ? `${t.stand}: ${datum(live.vorlaeufig.stand)}. ${t.warmQ}.` : `${t.stand}: ${gj}`);
+  const gm = new Map(g.mensch); tabelle(k, t.tabelle, [t.jahr, t.gemessen, t.mensch], [...g.gemessen, ...neu.map(p => [`${p[0]} (${t.vorlaeufig})`, p[1]])].reverse().map(([j, v]) => [j, z(v, 2), gm.has(j) ? z(gm.get(j), 2) : '']));
 
   const q = kopf('cWende', t.wendeKopf, prozent(s.strom.at(-1)[1]), '', `${t.wendeText} ${prozent(s.auto.at(-1)[1])}.`);
   schluessel(q, [[t.strom, 'var(--s1)'], [t.auto, 'var(--s2)']]);

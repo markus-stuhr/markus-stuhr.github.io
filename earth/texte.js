@@ -20,7 +20,9 @@ de: {
   eisKopf: 'Meereis in der Arktis', eisEinheit: 'Mio. km²', eisText: (a, w) => `${a} Mio. km² ${w ? 'weniger' : 'mehr'} als im Mittel 1981–2010 an diesem Tag.`,
   co2Kopf: 'CO₂ in der Luft', co2Text: a => `${a} gegenüber derselben Woche im Vorjahr. Vor der Industrialisierung waren es rund 280 ppm.`,
   ch4Kopf: 'Methan in der Luft', ch4Text: a => `${a} gegenüber demselben Monat 2020, dem Ausgangsjahr des Methan-Ziels.`,
-  warmKopf: 'Erwärmung seit 1850', warmText: (m, j) => `So warm war ${j} im Vergleich zu 1850–1900. Vom Menschen verursacht: ${m}.`, gemessen: 'Gemessen', mensch: 'Vom Menschen verursacht', grenze: '1,5 °C',
+  warmKopf: 'Erwärmung seit 1850', warmText: (m, j) => `So warm war ${j} im Vergleich zu 1850–1900. Vom Menschen verursacht: ${m}.`,
+  warmNeu: (j, bis, alt, v, m) => `${j} bis ${bis}, vorläufig, verglichen mit 1850–1900. ${alt} waren es ${v}, davon ${m} vom Menschen verursacht. Das 1,5-°C-Ziel meint den langjährigen Wert, nicht ein einzelnes Jahr.`,
+  bisherJahr: j => `${j} bisher`, warmQ: 'Vorläufiger Wert: Monatswerte der NASA, umgerechnet auf 1850–1900, Spielraum etwa ±0,05 °C', gemessen: 'Gemessen', mensch: 'Vom Menschen verursacht', grenze: '1,5 °C',
   wendeKopf: 'Saubere Technik', wendeText: 'des Stroms weltweit kommen ohne CO₂ aus. Bei neuen Autos liegt der E-Anteil schon bei', strom: 'Strom ohne CO₂', auto: 'E-Autos bei Neuwagen', wendeFuss: 'Strom ohne CO₂ heißt: Erneuerbare und Kernkraft. E-Autos einschließlich Plug-in-Hybride.',
   trend: 'Jahreszeiten herausgerechnet', monat: 'Monatswert', spanne: 'Spanne', mittel: 'Mittel', tabelle: 'Als Tabelle', jahr: 'Jahr', datum: 'Datum',
   landTitel: 'Wer wie viel ausstößt', landText: 'CO₂ aus fossilen Energien und Zement. Je nach Blickwinkel sieht die Welt anders aus: heute, pro Kopf oder über die ganze Geschichte.',
@@ -31,6 +33,7 @@ de: {
   protTitel: 'Störungsprotokoll', methTitel: 'So entsteht die Seite',
   meth: `<p>Die Ampeln sind eine eigene Einstufung nach der Regel oben, keine offizielle Bewertung. Verglichen wird das zuletzt gemeldete Jahr. Ein einzelnes gutes oder schlechtes Jahr kann eine Ampel deshalb verschieben.</p>
 <p>Das CO₂-Budget ist eine Schätzung mit großer Unsicherheit. Hier steht der Wert des Global Carbon Budget: 150 Mrd. Tonnen ab Anfang 2027. Die Indicators of Global Climate Change rechnen strenger, danach wäre es schon um 2029 aufgebraucht. Der Countdown verteilt den Ausstoß von 43,3 Mrd. Tonnen gleichmäßig über das Jahr.</p>
+<p>Das laufende Jahr steht bei der Erwärmung als vorläufiger Wert. Er kommt aus den Monatswerten der NASA, die ab 1951–1980 zählen. Umgerechnet wird mit dem mittleren Abstand beider Reihen in den letzten zehn Jahren. Er ändert sich jeden Monat, bis der endgültige Jahreswert erscheint.</p>
 <p>Die Messwerte holt ein Programm zweimal täglich direkt bei den Instituten. Die Ziele stammen aus Jahresberichten und werden von Hand nachgetragen, zuletzt im Dezember 2026.</p>`,
   quellen: 'Datenquellen', kopie: 'Der aktuelle Datenstand war nicht erreichbar, gezeigt wird eine gespeicherte Kopie.', abruf: 'Daten abgerufen', fehler: 'Die Daten konnten nicht geladen werden. Bitte die Seite neu laden.',
 },
@@ -55,7 +58,9 @@ en: {
   eisKopf: 'Arctic sea ice', eisEinheit: 'm km²', eisText: (a, w) => `${a} m km² ${w ? 'less' : 'more'} than the 1981–2010 average for this day.`,
   co2Kopf: 'CO₂ in the air', co2Text: a => `${a} compared with the same week last year. Before industrialisation it was around 280 ppm.`,
   ch4Kopf: 'Methane in the air', ch4Text: a => `${a} compared with the same month in 2020, the base year of the methane goal.`,
-  warmKopf: 'Warming since 1850', warmText: (m, j) => `How warm ${j} was compared with 1850–1900. Human-induced: ${m}.`, gemessen: 'Observed', mensch: 'Human-induced', grenze: '1.5 °C',
+  warmKopf: 'Warming since 1850', warmText: (m, j) => `How warm ${j} was compared with 1850–1900. Human-induced: ${m}.`,
+  warmNeu: (j, bis, alt, v, m) => `${j} up to ${bis}, preliminary, compared with 1850–1900. ${alt} was ${v}, of which ${m} human-induced. The 1.5 °C goal refers to the long-term value, not a single year.`,
+  bisherJahr: j => `${j} so far`, warmQ: 'Preliminary value: NASA monthly data, converted to 1850–1900, margin about ±0.05 °C', gemessen: 'Observed', mensch: 'Human-induced', grenze: '1.5 °C',
   wendeKopf: 'Clean technology', wendeText: "of the world's electricity is CO₂-free. Among new cars, the electric share has reached", strom: 'CO₂-free electricity', auto: 'Electric share of new cars', wendeFuss: 'CO₂-free electricity means renewables and nuclear. Electric cars include plug-in hybrids.',
   trend: 'Seasons removed', monat: 'Monthly value', spanne: 'Range', mittel: 'Average', tabelle: 'Show as table', jahr: 'Year', datum: 'Date',
   landTitel: 'Who emits how much', landText: 'CO₂ from fossil fuels and cement. The world looks different depending on the angle: today, per person or across all of history.',
@@ -66,6 +71,7 @@ en: {
   protTitel: 'Incident log', methTitel: 'How this page works',
   meth: `<p>The lights are our own rating based on the rule above, not an official assessment. They use the latest reported year, so a single good or bad year can shift a light.</p>
 <p>The carbon budget is an estimate with large uncertainty. This page uses the Global Carbon Budget: 150 bn tonnes from the start of 2027. The Indicators of Global Climate Change are stricter and see it used up by around 2029. The countdown spreads emissions of 43.3 bn tonnes evenly across the year.</p>
+<p>For warming, the current year is shown as a preliminary value. It comes from NASA's monthly data, which count from 1951–1980, converted using the average gap between the two series over the last ten years. It changes every month until the final annual value is published.</p>
 <p>A script fetches the readings twice a day directly from the institutes. The goals come from annual reports and are entered by hand, most recently in December 2026.</p>`,
   quellen: 'Data sources', kopie: 'The latest data could not be reached, so a saved copy is shown.', abruf: 'Data fetched', fehler: 'The data could not be loaded. Please reload the page.',
 } };
@@ -73,6 +79,7 @@ en: {
 export const QUELLEN = [
   ['NOAA Global Monitoring Laboratory', 'https://gml.noaa.gov/ccgg/trends/', { de: 'CO₂, Methan', en: 'CO₂, methane' }],
   ['Copernicus / ECMWF Climate Pulse (ERA5)', 'https://pulse.climate.copernicus.eu/', { de: 'Temperatur pro Tag', en: 'daily temperature' }],
+  ['NASA GISTEMP v4', 'https://data.giss.nasa.gov/gistemp/', { de: 'Erwärmung im laufenden Jahr', en: 'warming in the current year' }],
   ['NSIDC Sea Ice Index', 'https://nsidc.org/data/g02135', { de: 'Meereis', en: 'sea ice' }],
   ['Indicators of Global Climate Change (CC BY 4.0)', 'https://github.com/ClimateIndicator/data', { de: 'Erwärmung, Emissionen', en: 'warming, emissions' }],
   ['Our World in Data (CC BY 4.0)', 'https://github.com/owid/co2-data', { de: 'Länder, Strom, E-Autos', en: 'countries, electricity, electric cars' }],

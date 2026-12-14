@@ -35,9 +35,9 @@ export function diagramm(ziel, o) {
     }
     for (const l of o.linien || []) s.append(el('line', { x1: L, x2: B - R, y1: Y(l.y), y2: Y(l.y), 'stroke-dasharray': '6 4', style: 'stroke:var(--ink2);stroke-width:1.5' }), el('text', { x: L + 6, y: Y(l.y) - 6, class: 'stark' }, l.text));
     for (const r of o.reihen) {
-      s.append(el('path', { d: weg(r.punkte), style: `fill:none;stroke:${r.farbe};stroke-width:${r.dick || 2};stroke-linejoin:round;stroke-linecap:round` }));
+      s.append(el('path', { d: weg(r.punkte), style: `fill:none;stroke:${r.farbe};stroke-width:${r.dick || 2};stroke-linejoin:round;stroke-linecap:round${r.strich ? ';stroke-dasharray:3 4' : ''}` }));
       const e = [...r.punkte].reverse().find(p => p[1] != null);
-      if (r.punkt) s.append(el('circle', { cx: X(e[0]), cy: Y(e[1]), r: 5, style: `fill:${r.farbe};stroke:var(--card);stroke-width:2` }));
+      if (r.punkt) s.append(el('circle', { cx: X(e[0]), cy: Y(e[1]), r: 5, style: r.offen ? `fill:var(--card);stroke:${r.farbe};stroke-width:2` : `fill:${r.farbe};stroke:var(--card);stroke-width:2` }));
       if (r.ende) s.append(el('text', { x: X(e[0]) + 9, y: Y(e[1]) + 4, class: 'stark' }, r.ende));
     }
     const faden = el('line', { y1: O, y2: H - U, style: 'stroke:var(--axis)', visibility: 'hidden' }); s.append(faden);
