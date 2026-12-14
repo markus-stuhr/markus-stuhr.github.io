@@ -22,6 +22,7 @@
     --ink-3: #a6acc6;
     --line: #e6e8f0;
     --accent: #2b2f9e;
+    --h-new: #c3c8dc; --h-old: #596080;
     --r: 26px;
     --r2: 14px;
     --shadow: 0 10px 30px rgba(40, 48, 90, .10), 0 1px 3px rgba(40, 48, 90, .06);
@@ -29,7 +30,7 @@
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #0d1020; --card: #171b30; --ink: #eef0fa; --ink-2: #a4aac6; --ink-3: #5d6488;
-      --line: #252a45; --accent: #9ea4ff; --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --line: #252a45; --accent: #9ea4ff; --h-new: #b9bfd8; --h-old: #383e60; --shadow: 0 10px 30px rgba(0,0,0,.35);
     }
   }
   * { box-sizing: border-box; }
@@ -185,9 +186,11 @@
   .histplot { position: relative; margin-top: 10px; height: 160px; }
   .histplot > svg { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; }
   .histplot path, .histkey path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-  .h-year { stroke: var(--ink-3); stroke-width: 1.2; opacity: .42; }
-  .histkey .h-year { opacity: .9; stroke-width: 1.6; }
-  .h-year.on { stroke: var(--ink-2); stroke-width: 2; opacity: 1; }
+  /* past years: --t runs from 0 (oldest, dark) to 1 (most recent, light) */
+  .h-year { stroke: var(--ink-3); stroke-width: 1.2; }
+  @supports (color: color-mix(in oklab, red, blue)) { .h-year { stroke: color-mix(in oklab, var(--h-new) calc(var(--t, 1) * 100%), var(--h-old)); } }
+  .histkey .h-year { stroke-width: 2.4; stroke-linecap: butt; }
+  .histplot .h-year.on { stroke: var(--ink); stroke-width: 2.2; }
   .h-avg { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 2 4; }
   .h-cur { stroke: var(--accent); stroke-width: 2.8; }
   .h-dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
@@ -1110,12 +1113,12 @@ function drawHist() {
   const first = h.years[0].y, last = h.years[h.years.length - 1].y;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T.hist}: ${T.histCur} ${T.today} ${fmtT(tv)}°, ${T.histAvg} ${first}–${last} ${fmtT(h.avg[HN])}°">${g}
     <line class="h-now" x1="${X(HN)}" x2="${X(HN)}" y1="${TP}" y2="${H - B}"/>
-    ${h.years.map(y => `<path class="h-year" data-y="${y.y}" d="${line(y.v)}"/>`).join('')}
+    ${h.years.map(y => `<path class="h-year" data-y="${y.y}" style="--t:${((y.y - h.Y + 10) / 9).toFixed(2)}" d="${line(y.v)}"/>`).join('')}
     <path class="h-avg" d="${line(h.avg)}"/><path class="h-cur" d="${line(h.cur)}"/>
     <line class="h-cross" y1="${TP}" y2="${H - B}" style="display:none"/>
     <circle class="h-dot" cx="${X(HN)}" cy="${P(tv)}" r="5"/><text class="val" x="${X(HN) + 9}" y="${Math.max(TP + 10, P(tv) - 5)}">${fmtT(tv)}°</text>${ticks}</svg><div class="histtip"></div>`;
   const key = (c, t) => `<span><svg viewBox="0 0 18 6"><path class="${c}" d="M0 3H18"/></svg>${t}</span>`;
-  $('histSub').innerHTML = key('h-cur', `${T.histCur} ${h.Y}`) + key('h-year', `${first}–${last}`) + key('h-avg', T.histAvg);
+  $('histSub').innerHTML = key('h-cur', `${T.histCur} ${h.Y}`) + `<span><svg viewBox="0 0 18 6">${[0, 1, 2, 3, 4, 5].map(i => `<path class="h-year" style="--t:${i / 5}" d="M${i * 3} 3h3"/>`).join('')}</svg>${first}–${last}</span>` + key('h-avg', T.histAvg);
   const dU = Math.round(deg(tv) - deg(h.avg[HN]));
   $('histDelta').textContent = dU === 0 ? T.histSame : dU > 0 ? T.histWarmer(dU) : T.histColder(-dU);
 
