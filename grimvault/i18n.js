@@ -1,0 +1,22 @@
+const D = {
+  de: { sub: 'Schach, bei dem die Figuren wirklich kämpfen', side_w: 'Die Lebenden', side_b: 'Die Untoten', sideD_w: 'Weiß, du ziehst zuerst', sideD_b: 'Schwarz, der Gegner beginnt', mode: 'Modus', ai: 'Gegen den Computer', two: 'Zu zweit', demo: 'Zuschauen', level: 'Gegner', side: 'Deine Seite',
+    l0: 'Einsteiger, etwa 400', l1: 'Gelegenheitsspieler, etwa 700', l2: 'Hobbyspieler, etwa 1000', l3: 'Vereinsspieler, 1350', l4: 'Starker Spieler, 1600', l5: 'Experte, 1900', l6: 'Meister, 2300', l7: 'Stockfish, über 3000',
+    go: 'Gruft betreten', goDemo: 'Kampf ansehen', resume: 'Partie fortsetzen', loading: 'Die Gruft erwacht', err: 'Die Gruft ließ sich nicht laden. Bitte die Seite neu laden.', yourTurn: 'Du bist am Zug', think: 'Der Gegner überlegt', turn: '{} sind am Zug', demoTurn: '{} sind am Zug', check: 'Schach!', checkB: 'Schach', mateB: 'Schachmatt',
+    hit: 'Treffer', crit: 'Kritischer Treffer', skip: 'Tippen zum Überspringen', fFull: 'Kämpfe: ganz', fShort: 'Kämpfe: kurz', fOff: 'Kämpfe: ohne Kamera', undo: 'Zug zurück', new: 'Menü', home: 'Ansicht zurücksetzen', mute: 'Ton', promo: 'Umwandeln in',
+    win_w: 'Die Lebenden siegen', win_b: 'Die Untoten siegen', draw: 'Unentschieden', youWin: 'Du hast den gegnerischen König bezwungen.', youLose: 'Dein König ist gefallen.', mateD: 'Der König ist gefallen.', stale: 'Patt: Kein Zug mehr möglich.', three: 'Dreimal dieselbe Stellung.', insuff: 'Zu wenig Figuren zum Mattsetzen.', fifty: '50 Züge ohne Schlagen oder Bauernzug.', again: 'Noch eine Partie', menu: 'Menü',
+    n_wp: 'Wächter', n_wn: 'Ritter', n_wb: 'Erzmagier', n_wr: 'Runengolem', n_wq: 'Königin', n_wk: 'König', n_bp: 'Skelett', n_bn: 'Todesritter', n_bb: 'Nekromant', n_br: 'Gruftgolem', n_bq: 'Lich-Königin', n_bk: 'Knochenkönig', p_p: 'Bauer', p_n: 'Springer', p_b: 'Läufer', p_r: 'Turm', p_q: 'Dame', p_k: 'König', cred: 'Figuren und Kulisse: KayKit, Quaternius. Töne: Kenney. Musik: cynicmusic. Schach: Stockfish.' },
+  en: { sub: 'Chess where the pieces really fight', side_w: 'The Living', side_b: 'The Undead', sideD_w: 'White, you move first', sideD_b: 'Black, your opponent starts', mode: 'Mode', ai: 'Against the computer', two: 'Two players', demo: 'Watch', level: 'Opponent', side: 'Your side',
+    l0: 'Beginner, about 400', l1: 'Casual, about 700', l2: 'Hobby player, about 1000', l3: 'Club player, 1350', l4: 'Strong player, 1600', l5: 'Expert, 1900', l6: 'Master, 2300', l7: 'Stockfish, over 3000',
+    go: 'Enter the vault', goDemo: 'Watch the battle', resume: 'Continue game', loading: 'The vault awakens', err: 'The vault could not be loaded. Please reload the page.', yourTurn: 'Your move', think: 'Your opponent is thinking', turn: '{} to move', demoTurn: '{} to move', check: 'Check!', checkB: 'Check', mateB: 'Checkmate',
+    hit: 'Hit', crit: 'Critical hit', skip: 'Tap to skip', fFull: 'Fights: full', fShort: 'Fights: short', fOff: 'Fights: no camera', undo: 'Undo move', new: 'Menu', home: 'Reset view', mute: 'Sound', promo: 'Promote to',
+    win_w: 'The Living prevail', win_b: 'The Undead prevail', draw: 'Draw', youWin: 'You have defeated the enemy king.', youLose: 'Your king has fallen.', mateD: 'The king has fallen.', stale: 'Stalemate: no legal move left.', three: 'The same position three times.', insuff: 'Not enough pieces to checkmate.', fifty: '50 moves without a capture or pawn move.', again: 'Play again', menu: 'Menu',
+    n_wp: 'Watchman', n_wn: 'Knight', n_wb: 'Archmage', n_wr: 'Rune Golem', n_wq: 'Queen', n_wk: 'King', n_bp: 'Skeleton', n_bn: 'Death Knight', n_bb: 'Necromancer', n_br: 'Crypt Golem', n_bq: 'Lich Queen', n_bk: 'Bone King', p_p: 'Pawn', p_n: 'Knight', p_b: 'Bishop', p_r: 'Rook', p_q: 'Queen', p_k: 'King', cred: 'Characters and scenery: KayKit, Quaternius. Sounds: Kenney. Music: cynicmusic. Chess: Stockfish.' },
+};
+let L = localStorage.getItem('grimvault.lang') || (navigator.language.startsWith('de') ? 'de' : 'en');
+export const lang = () => L;
+export const setLang = (l) => { L = l; localStorage.setItem('grimvault.lang', l); };
+export const t = (k, a) => (D[L][k] ?? k).replace('{}', a ?? '');
+export function applyLang() {
+  document.documentElement.lang = L; document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll('[data-l]').forEach((e) => { e.title = t(e.dataset.l); e.setAttribute('aria-label', t(e.dataset.l)); }); document.querySelectorAll('.lang').forEach((b) => { b.textContent = L === 'de' ? 'EN' : 'DE'; });
+}
