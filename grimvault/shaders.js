@@ -18,7 +18,8 @@ import * as T from 'three';
 // Rausch-Textur nach dem iq-Verfahren: G ist R um (37,17) versetzt, so reicht
 // ein einziger Zugriff für 3D-Rauschen.
 const N = 256, d = new Uint8Array(N * N * 4), r = new Uint8Array(N * N);
-for (let i = 0; i < N * N; i++) r[i] = Math.random() * 256;
+// Fester Startwert: Himmel, Eis und Wald sehen bei jedem Laden gleich aus
+let seed = 20261228; for (let i = 0; i < N * N; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; r[i] = seed >>> 24; }
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
   const i = (y * N + x) * 4;
   d[i] = r[y * N + x];

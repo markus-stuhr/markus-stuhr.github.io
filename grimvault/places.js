@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stoneify, NOISE, noiseTex } from './shaders.js';
 import { props, Fig } from './figures.js';
 import { buildDragon, horn } from './dragon.js';
-import { TAU, clamp, sm, hash, noise, fbm, emit, many, cone, colossus, placeColossus, basalt, lavafall, crystals, clump, chain, link, cage, bats, vista, abyss } from './scenery.js';
+import { TAU, clamp, sm, hash, noise, fbm, emit, many, cone, colossus, placeColossus, basalt, lavafall, crystals, clump, chain, link, cage, bats, abyss } from './scenery.js';
+import { vista } from './fjord.js';
 import { rnd } from './clock.js';
 
 export const FLOOR = -1.2, WARM = 0xff8a35, GREEN = 0x3dff86;
@@ -124,7 +125,7 @@ function hoard(G, H, low) {
   many(G, cone(7), emit(st, hot + '+smoothstep(2.5,-1.5,vGv.y)*.16);'), up); H.ceil = many(G, cone(7), rock(0x4d3b37), dn);
   // Basaltsäulen steigen zur Wand hin an, dazwischen stürzt Lava in die Seen
   const falls = [[22.4, 4, -PI / 2, 4.2, 11.5], [-22.4, 4, PI / 2, 4.2, 11.5]];
-  basalt(G, emit(rock(0xa08a80, { scale: 0.7, bump: 0.05, cracks: 0 }), hot + '+smoothstep(6.5,-1.5,vGv.y)*.2*(.5+gvF(vGv*.8)));'), 19.3, 25.6, 1.25, (x, z, r, q) => {
+  H.back = basalt(G, emit(rock(0xa08a80, { scale: 0.7, bump: 0.05, cracks: 0 }), hot + '+smoothstep(6.5,-1.5,vGv.y)*.2*(.5+gvF(vGv*.8)));'), 19.3, 25.6, 1.25, (x, z, r, q) => {
     if (chan(x, z) < 1.5 && r < 22 || py(x, z) > 0 || (z < -13 && abs(x) < 12 && r < 23)) return 0; for (const f of falls) if (hypot(x - f[0], z - f[1]) < f[3] * 0.62) return 0; for (const c of [[19.8, -6.5], [-19.8, -6.5]]) if (hypot(x - c[0], z - c[1]) < 3.6) return 0;
     if (z < -14 && abs(x) < 15.5) return 0; return max(0.3, sm(19, 25, r) * (7 + 5 * noise(x * 0.16, 2, z * 0.16)) + q * 1.5 + noise(x * 0.4, 9, z * 0.4) * 1.2 - 0.4); }, (k, i) => k.setHSL(0.04, 0.12, 0.42 + hash(i, 1, 1) * 0.3));
   for (const [x, z, ry, w, top] of falls) lavafall(G, T0, x, z, ry, w, top, FLOOR - 0.7);
@@ -146,7 +147,7 @@ function hoard(G, H, low) {
 function ice(G, H, low) {
   const { batch } = kit(G, 0xa9bfd6), T0 = { value: 0 };
   const glow = (c, k) => `{ float f=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.2); totalEmissiveRadiance += vec3(${c})*(f*${k}+${(k * 0.45).toFixed(3)}*smoothstep(.42,.75,gvF(vGv*.4+3.))); }`;
-  const wallM = emit(stoneify(new T.MeshStandardMaterial({ color: 0x4f86b4, roughness: 0.62, flatShading: true }), { scale: 0.35, dark: 0.55, sat: 1, bump: 0.05, cracks: 0, wet: 0.25 }), glow('.07,.22,.55', 0.2) + ' if(vGv.z*gTurn<0.&&vGv.y>-.7&&abs(vGv.x)<14.2+(gvF(vec3(1.,vGv.y*.35,2.))-.5)*5.-max(0.,vGv.y-6.)*.55&&vGv.y<15.2-vGv.x*vGv.x*.036+(gvF(vec3(vGv.x*.4,5.,5.))-.5)*4.) discard;', { gTurn: H.turnU });
+  const wallM = emit(stoneify(new T.MeshStandardMaterial({ color: 0x4f86b4, roughness: 0.62, flatShading: true }), { scale: 0.35, dark: 0.55, sat: 1, bump: 0.05, cracks: 0, wet: 0.25 }), glow('.07,.22,.55', 0.2) + ' if(vGv.z*gTurn<0.&&vGv.y>-.7){ float eg=min(14.2+(gvF(vec3(1.,vGv.y*.35,2.))-.5)*5.+(gvF(vec3(3.,vGv.y*1.6,2.))-.5)*1.2-max(0.,vGv.y-6.)*.55-abs(vGv.x),15.2-vGv.x*vGv.x*.036+(gvF(vec3(vGv.x*.4,5.,5.))-.5)*4.+(gvF(vec3(vGv.x*1.7,5.,8.))-.5)*1.1-vGv.y); if(eg>0.) discard; totalEmissiveRadiance+=vec3(.16,.36,.50)*(smoothstep(-.5,0.,eg)*.75+smoothstep(-2.2,0.,eg)*.22)*(.5+gvF(vGv*1.7)); }', { gTurn: H.turnU });
   // Nach Norden ist die Höhle offen: Dort stehen Polarlicht und Berge
   shell(G, wallM, { amp: 3.2 });
   const north = (x, z) => sm(-13, -18, z) * sm(18, 13.5, abs(x));
@@ -162,7 +163,7 @@ function ice(G, H, low) {
   { const { body, eyes } = colossus('frost'); placeColossus(G, H, body, eyes, [[17, FLOOR, -14.2, -0.72, 1.05], [-17, FLOOR, -14.2, 0.72, 1.05]], emit(stoneify(new T.MeshStandardMaterial({ color: 0x9cc8e6, roughness: 0.35, flatShading: true }), { scale: 0.6, dark: 0.6, sat: 1, bump: 0.03, cracks: 0.7, wet: 0.2 }), glow('.12,.42,.8', 0.4)), new T.Color(0.6, 2.4, 3.4)); }
 
   // Sechseckige Eissäulen steigen an den Seitenwänden auf
-  basalt(G, emit(stoneify(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, flatShading: true }), { scale: 0.6, dark: 0.7, sat: 1, bump: 0.02, cracks: 0.6, wet: 0.1 }), glow('.10,.40,.85', 0.42)), 19, 25.6, 1.35, (x, z, r, q) => { if (north(x, z) > 0.02 || lake(x, z) < 1.25) return 0; for (const c of [[17, -14.2], [-17, -14.2], [-20.4, -8.6], [21, 9.4], [15.2, 18.6], [-14.6, 17.4]]) if (hypot(x - c[0], z - c[1]) < 3.4) return 0; return max(0, sm(19, 24.5, r) * (7.5 + 6 * noise(x * 0.17, 5, z * 0.17)) + (q - 0.4) * 2.2); }, (k, i) => k.setHSL(0.54 + hash(i, 2, 1) * 0.06, 0.5, 0.5 + hash(i, 1, 1) * 0.25));
+  H.back = basalt(G, emit(stoneify(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, flatShading: true }), { scale: 0.6, dark: 0.7, sat: 1, bump: 0.02, cracks: 0.6, wet: 0.1 }), glow('.10,.40,.85', 0.42)), 19, 25.6, 1.35, (x, z, r, q) => { if (north(x, z) > 0.02 || lake(x, z) < 1.25) return 0; for (const c of [[17, -14.2], [-17, -14.2], [-20.4, -8.6], [21, 9.4], [15.2, 18.6], [-14.6, 17.4]]) if (hypot(x - c[0], z - c[1]) < 3.4) return 0; return max(0, sm(19, 24.5, r) * (7.5 + 6 * noise(x * 0.17, 5, z * 0.17)) + (q - 0.4) * 2.2); }, (k, i) => k.setHSL(0.54 + hash(i, 2, 1) * 0.06, 0.5, 0.5 + hash(i, 1, 1) * 0.25));
 
   // Kristalle, von innen leuchtend
   const cr = new T.CylinderGeometry(0.72, 1, 0.8, 6, 1).translate(0, 0.4, 0), tip = new T.ConeGeometry(0.72, 0.34, 6, 1).translate(0, 0.97, 0), cg = mergeGeometries([cr, tip]);

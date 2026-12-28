@@ -52,7 +52,8 @@ export function placeColossus(G, H, body, eyes, list, mat, eyeColor) { for (cons
 export function basalt(G, mat, r0, r1, step, at, tint) {
   const g = flat(new T.CylinderGeometry(0.93, 1, 1, 6, 1).translate(0, 0.5, 0)), L = []; const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.9) p.setY(i, 1 + p.getX(i) * 0.02); g.computeVertexNormals();
   for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) { const x = (i + (j & 1) * 0.5) * step, z = j * step * 0.866, r = hypot(x, z); if (r < r0 || r > r1) continue; const h = at(x, z, r, hash(i, j, 3)); if (h > 0.2) L.push([x, -1.8, z, (hash(i, j, 5) - 0.5) * 0.05, PI / 6, (hash(i, j, 6) - 0.5) * 0.05, step * 0.57, h + 0.6, step * 0.57]); }
-  const m = many(G, g, mat, L, tint); m.receiveShadow = true; return m;
+  // Die Südseite ist ein eigenes Mesh: Es verschwindet, sobald die Kamera dahinter steht
+  const S = L.filter((q) => q[2] > abs(q[0]) * 0.55), N = L.filter((q) => q[2] <= abs(q[0]) * 0.55); many(G, g, mat, N, tint).receiveShadow = true; const m = many(G, g, mat, S, tint); m.receiveShadow = true; return m;
 }
 
 // Lava- oder Wasserfall: Band aus einer Kurve, der Shader lässt es fließen
@@ -85,68 +86,7 @@ export function bats(G, time, n, color, y = 9) {
   const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { time, col: { value: new T.Color(color) }, yy: { value: y } }, vertexShader: `attribute vec4 s; uniform float time,yy; void main(){ float a=s.x+time*.42*s.w, r=s.y+sin(time*.5+s.x*3.)*2.; vec3 p=position; p.y+=abs(p.x)*sin(time*13.*s.w+s.x*9.)*.95; p*=s.w*.8; float c=cos(-a),d=sin(-a); p=vec3(c*p.x+d*p.z,p.y,-d*p.x+c*p.z); p+=vec3(cos(a)*r,yy+s.z+sin(time*.9+s.x*5.)*.8,sin(a)*r); gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p,1.); }`, fragmentShader: 'uniform vec3 col; void main(){ gl_FragColor=vec4(col,1.); }' })); m.frustumCulled = false; G.add(m); return m;
 }
 
-// ---------- Fernsicht vor der Eishöhle ----------
-// Himmel als GLSL-Funktion: Sterne, Mond, Polarlicht. Der Fjord nutzt sie noch einmal für die Spiegelung
-export const MOON = [-0.36, 0.3, -0.88];
-const SKY = `${NOISE}
-  float curt(float a,float y,float s,float b,float amp){ float bx=a*1.5+s*7.; float base=b+(gvF(vec3(bx,time*.03+s,s))-.5)*amp+sin(a*4.1+s*5.+time*.05)*.07+sin(a*9.+s*3.-time*.07)*.022;
-    float fold=(gvF(vec3(a*5.+s*3.,time*.06,s+4.))-.5)*1.6; float ray=gvN(vec3((a+fold*.09)*34.,time*.22,s*3.)); ray=mix(ray,gvN(vec3((a+fold*.05)*95.,time*.3,s)),.4);
-    float e=y-base; float len=mix(2.6,8.5,ray); return smoothstep(-.02,.05,e)*exp(-max(e,0.)*len)*(.3+1.1*ray*ray)*smoothstep(.32,.62,gvF(vec3(a*1.3+s*2.,time*.025,s+8.))); }
-  vec3 sky(vec3 r, float stars){ float a=atan(r.x,-r.z), y=r.y; vec3 c=mix(vec3(.020,.065,.13),vec3(.003,.008,.028),smoothstep(-.02,.55,y)); c+=vec3(.02,.10,.11)*exp(-abs(y)*9.);
-    vec3 q=r*190., i=floor(q), f=fract(q)-.5; float s=fract(sin(dot(i,vec3(12.98,78.23,37.7)))*43758.5); c+=mix(vec3(.7,.85,1.),vec3(1.,.85,.7),fract(s*77.))*step(.988,s)*smoothstep(.42,.0,length(f))*(1.1+.7*sin(time*2.3+s*4000.))*smoothstep(.0,.2,y)*stars*2.2;
-    float mw=gvF(vec3(r.x*3.+r.y*4.,r.y*3.-r.x*2.,2.)); c+=vec3(.05,.06,.12)*smoothstep(.35,.0,abs(r.x*.7+r.y-.62+(mw-.5)*.3))*mw*stars;
-    vec3 m=normalize(vec3(${MOON})); float d=dot(r,m); float md=smoothstep(.99893,.99908,d); c=mix(c,vec3(.95,1.,1.06)*(.62+.38*gvF(vec3(r.xy*62.,1.))),md); c+=vec3(.30,.42,.62)*pow(max(d,0.),420.)*.55*(1.-md)+vec3(.10,.17,.28)*pow(max(d,0.),26.)*.55;
-    float c1=curt(a,y,1.,.17,.20), c2=curt(a,y,2.3,.30,.24), c3=curt(a,y,4.1,.10,.12); vec3 lo=vec3(.10,1.,.50), hi=vec3(.62,.16,.95);
-    c+=(1.-md)*(mix(lo,hi,smoothstep(.22,.58,y))*c1*1.9+mix(vec3(.08,.85,.8),hi,smoothstep(.32,.62,y))*c2*1.35+lo*c3*.7);
-    float sh=mod(time,17.); if(sh<.9){ vec3 k=normalize(vec3(-.5+sh*.9,.62-sh*.28,-.8)); float w=length(cross(r,k)); c+=vec3(1.4)*exp(-w*340.)*smoothstep(.9,.5,sh)*step(0.,dot(r,k))*stars; }
-    return c; }`;
-const Lm = new T.Vector3(-0.62, 0.62, 0.34).normalize(), Lg = new T.Vector3(0.35, 0.55, -0.75).normalize();
-// Fertig beleuchtete Farben je Fläche: Mondlicht, Polarlicht von oben, Dunst mit der Entfernung
-function bake(g, base, haze = 1) {
-  g = flat(g); const p = g.attributes.position, C = new Float32Array(p.count * 3), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), k = new T.Color(), fog = new T.Color(0.028, 0.092, 0.15);
-  for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); n.subVectors(b, a).cross(c.sub(a)).normalize(); const d = max(0, n.dot(Lm)), e = max(0, n.dot(Lg)); base(k, a, n, i); const r = k.r, G = k.g, B = k.b; k.setRGB(r * (0.045 + d * 0.62 + e * 0.03), G * (0.075 + d * 0.74 + e * 0.17), B * (0.14 + d * 0.95 + e * 0.12)); k.lerp(fog, haze * sm(35, 175, -a.z) * 0.78); for (let j = 0; j < 3; j++) k.toArray(C, (i + j) * 3); }
-  g.setAttribute('color', new T.BufferAttribute(C, 3)); g.deleteAttribute('normal'); return g;
-}
 const basic = () => new T.MeshBasicMaterial({ vertexColors: true });
-const snow = (k, n, rock = 0x55677c, lim = 0.62) => k.set(n.y > lim ? 0xe9f3ff : rock);
-const WATER = -8;
-
-export function vista(G, H, time, props, low) {
-  const S = new T.Mesh(new T.SphereGeometry(90, 48, 28), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { time, tNoise: { value: noiseTex } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 d; uniform float time; ${SKY} void main(){ gl_FragColor=vec4(sky(normalize(d),1.),1.); }` })); S.renderOrder = -5; S.frustumCulled = false; G.add(S);
-  // Fjord: dunkles Wasser mit Eisschollen am Rand, spiegelt den Himmel
-  const w = new T.Mesh(new T.PlaneGeometry(260, 150).rotateX(-PI / 2).translate(0, WATER, -103), new T.ShaderMaterial({ uniforms: { time, gTurn: H.turnU, tNoise: { value: noiseTex } }, vertexShader: 'varying vec3 l,v; uniform float gTurn; void main(){ l=position; vec4 q=modelMatrix*vec4(position,1.); v=(q.xyz-cameraPosition)*vec3(gTurn,1.,gTurn); gl_Position=projectionMatrix*viewMatrix*q; }',
-    fragmentShader: `varying vec3 l,v; uniform float time; ${SKY} void main(){ vec3 r=normalize(v); vec2 p=l.xz; float n=gvF(vec3(p*vec2(.35,.9)+vec2(0.,time*.12),time*.08))-.5, n2=gvF(vec3(p*vec2(1.1,2.6),time*.15))-.5; vec3 k=normalize(vec3(r.x+n*.10+n2*.05,abs(r.y)+.02+abs(n)*.10+n2*.05,r.z)); float fr=pow(1.-abs(r.y),4.); vec3 c=mix(vec3(.004,.020,.034),sky(k,.0)*.85,.28+.62*fr);
-      float ice=smoothstep(.53,.57,gvF(vec3(p*.16,3.))+.16*smoothstep(-44.,-30.,l.z)); float cr=smoothstep(.028,.0,abs(gvF(vec3(p*.42,7.))-.5)); c=mix(c,vec3(.13,.27,.38)*(.65+.6*gvF(vec3(p*.7,1.)))*(1.-cr*.75),ice*.9); c=mix(c,vec3(.028,.092,.15),smoothstep(60.,175.,-l.z)*.7); gl_FragColor=vec4(c,1.); }` })); w.frustumCulled = false; G.add(w);
-
-  // Bergketten: gefaltetes Gelände, in der Mitte der Fjord
-  const ridge = (x, z) => { let s = 0, a = 1, f = 0.026, q = 1; for (let i = 0; i < 5; i++) { const n = 1 - abs(noise(x * f + i * 13, i * 7, z * f)); const m = n * n * q; s += m * a; q = clamp(m * 1.6); a *= 0.48; f *= 2.1; } return s; };
-  const mh = (x, z) => { const d = -z, mid = 9 + 12 * sin(d * 0.021 + 0.4), off = abs(x + 7 * sin(d * 0.03)) - mid, bank = sm(0, 34, off), end = sm(118, 150, d); const peak = 35 * max(0, 1 - hypot((x - 30) / 27, (z + 136) / 30)) ** 1.35 + 26 * max(0, 1 - hypot((x + 44) / 24, (z + 120) / 26)) ** 1.2; return WATER - 2 + 4.6 * Math.exp(-((x - 13.4) ** 2 + (z + 46.5) ** 2) / 70) + (sm(-3, 3, off) * 2.6 + bank * (6 + ridge(x, z) * 17) * sm(24, 62, d) + end * (6 + ridge(x, z) * 9) + peak * (0.62 + 0.38 * ridge(x * 1.6, z * 1.6))) * 1; };
-  const nx = low ? 90 : 150, nz = low ? 48 : 80, g = new T.PlaneGeometry(1, 1, nx, nz).rotateX(-PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = 0.5 - p.getZ(i), d = 27 + pow(v, 1.35) * 131, x = p.getX(i) * (70 + d * 1.35) + (hash(i, 2, 1) - 0.5) * d * 0.012, z = -d + (hash(i, 5, 1) - 0.5) * d * 0.012; p.setXYZ(i, x, mh(x, z), z); }
-  const M = new T.Mesh(bake(g, (k, a, n) => { snow(k, n, a.y > 9 ? 0x5c6d86 : 0x46566a, 0.56 + 0.14 * noise(a.x * 0.2, 1, a.z * 0.2)); if (a.y < WATER + 0.9) k.set(0x9fc4dc); }), basic()); M.frustumCulled = false; G.add(M);
-
-  // Tannen: gezackte Etagen mit Schnee obenauf
-  const tiers = []; for (let t = 0; t < 5; t++) { const r = 1.25 - t * 0.23, y = 0.55 + t * 0.62, seg = 14, P = [], q = (i) => { const a = i / seg * TAU + t, rr = r * (i % 2 ? 0.62 : 1); return [sin(a) * rr, y - (i % 2 ? 0 : 0.2), cos(a) * rr]; }; for (let i = 0; i < seg; i++) { const A = q(i), B = q((i + 1) % seg), top = [0, y + 1.05, 0], m = (v) => v.map((c, j) => c * 0.5 + top[j] * 0.5); P.push(...A, ...B, ...m(B), ...A, ...m(B), ...m(A), ...m(A), ...m(B), ...top); } const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); tiers.push(gg); } tiers.push(flat(new T.CylinderGeometry(0.12, 0.18, 0.8, 6).translate(0, 0.3, 0)));
-  for (const t of tiers) for (const k of Object.keys(t.attributes)) if (k !== 'position') t.deleteAttribute(k); const pine = bake(mergeGeometries(tiers), (k, a, n, i) => k.set(i % 27 >= 9 && hash(i, 3, 3) > 0.22 || i % 27 >= 18 ? 0xe4f0ff : 0x2f5a55), 0), T1 = []; for (let i = 0; i < 1600 && T1.length < (low ? 110 : 260); i++) { const z = -rnd(29, 84), x = rnd(-1, 1) * (16 - z * 0.62), y = mh(x, z), e = hypot(mh(x + 1, z) - y, mh(x, z + 1) - y); if (y < WATER + 0.9 || e > 1.15 || y > 10 || (abs(x) < 7 && z > -40) || hypot(x - 13, z + 45) < 7.5) continue; const s = rnd(0.8, 1.6); T1.push([x, y - 0.15, z, 0, rnd(6), 0, s, s * rnd(1, 1.35), s]); }
-  many(G, pine, basic(), T1, (k, i) => k.setScalar(1 - 0.35 * sm(-40, -84, T1[i][2])));
-
-  // Eisfestung auf dem Felsen im Fjord
-  const o = [], win = [], fx = -15, fz = -78, base = -4.5, tower = (x, z, r, h, roof, y = base) => { o.push(flat(new T.CylinderGeometry(r * 0.88, r, h, 8).translate(x, y + h / 2, z)), flat(new T.CylinderGeometry(r * 1.18, r * 0.9, 0.7, 8).translate(x, y + h, z)), flat(new T.ConeGeometry(r * 1.22, roof, 8).translate(x, y + h + 0.35 + roof / 2, z))); for (let i = 0; i < h / 1.5 - 1; i++) { const a = (hash(i, x, z) - 0.5) * 1.6; win.push([x + sin(a) * r * 0.97, y + 1.2 + i * 1.5, z + cos(a) * r * 0.97, 0, a, 0, 0.16, 0.34, 0.1]); } };
-  tower(fx, fz, 1.9, 13, 6.5); tower(fx - 3.4, fz + 1, 1.25, 8, 4.4); tower(fx + 3.2, fz + 0.6, 1.35, 9.5, 5); tower(fx + 5.6, fz + 2.4, 0.95, 5.5, 3.2); tower(fx - 5.6, fz + 2.6, 0.95, 5, 3.2); tower(fx + 1.1, fz + 3, 0.7, 7.5, 3.6);
-  for (const [x, z, ww, h] of [[fx - 2.6, fz + 2.6, 6, 3.4], [fx + 2.8, fz + 2.8, 6, 3.6], [fx, fz - 1, 8, 6]]) { o.push(tb(ww, h, 1.6, x, base, z)); for (let i = 0; i < 6; i++) o.push(tb(0.5, 0.5, 1.7, x - ww / 2 + 0.4 + i * (ww - 0.8) / 5, base + h, z)); }
-  o.forEach((q) => q.deleteAttribute('normal')); G.add(new T.Mesh(bake(mergeGeometries(o), (k, a, n) => k.set(n.y > 0.25 ? 0xeaf5ff : 0x8fb8d8), 0.7), basic()));
-  const crag = new T.CylinderGeometry(7.8, 11, base - WATER + 1.5, 17, 6), cp = crag.attributes.position; for (let i = 0; i < cp.count; i++) { const y = cp.getY(i), top = y > (base - WATER) / 2; const k = top ? 1 : 1 + 0.3 * noise(cp.getX(i) * 0.45, y * 0.55, cp.getZ(i) * 0.45); cp.setXYZ(i, cp.getX(i) * k, y, cp.getZ(i) * k * 0.72); } crag.translate(fx, (base + WATER - 1.5) / 2, fz + 0.8); G.add(new T.Mesh(bake(crag, (k, a, n) => k.set(a.y > base + 0.2 && n.y > 0.8 ? 0xe9f3ff : 0x66798f).multiplyScalar(0.85 + 0.3 * hash(a.x, a.y, a.z)), 0.6), basic()));
-
-  // Dorf am rechten Ufer
-  const vil = [], hut = (x, z, ry, s) => { const y = max(WATER + 0.4, mh(x, z)) - 0.1, m = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(s, s, s)), roof = new T.CylinderGeometry(1.75, 1.75, 3.3, 3, 1).rotateX(PI / 2).rotateZ(PI).scale(1, 0.86, 1).translate(0, 2.1, 0), pts = [[0, 0.75, 1.42, 0], [0.62, 0.9, 1.42, 0], [1.22, 0.8, 0.3, PI / 2], [-1.22, 0.8, -0.3, PI / 2], [-0.62, 0.9, 1.42, 0]]; for (const q of [tb(2.4, 1.5, 2.8, 0, 0, 0), flat(roof), tb(0.4, 1.2, 0.4, 0.6, 2.4, -0.6)]) vil.push(q.applyMatrix4(m)); for (const [a, b, c, r] of pts) { const v = new T.Vector3(a, b, c).applyMatrix4(m); win.push([v.x, v.y, v.z, 0, ry + r, 0, 0.17 * s, 0.24 * s, 0.05]); } return y; };
-  for (const [x, z, r, s] of [[10.5, -36, -0.5, 1], [14.6, -38.4, -0.3, 1.15], [12, -41.5, 0.2, 0.95], [18, -42.5, -0.7, 1], [8.4, -40.8, 0.1, 0.85], [16.4, -34.4, -0.9, 0.9]]) hut(x, z - 8, r, s);
-  vil.forEach((q) => q.deleteAttribute('normal')); G.add(new T.Mesh(bake(mergeGeometries(vil), (k, a, n) => k.set(n.y > 0.2 ? 0xf0f7ff : 0x7a5a44), 0.4), basic()));
-  many(G, new T.BoxGeometry(2, 2, 2), new T.MeshBasicMaterial({ color: new T.Color(3.4, 1.55, 0.45) }), win);
-
-  // Wikingerschiff, im Ufereis festgefroren
-  if (props.longship) { const l = [], m = new T.Matrix4().compose(new T.Vector3(-1.5, WATER + 0.5, -47), new T.Quaternion().setFromEuler(new T.Euler(0.03, 1.15, 0.07)), new T.Vector3(2.7, 2.7, 2.7)); const src = props.longship, bx = new T.Box3().setFromObject(src), ct = bx.getCenter(new T.Vector3()); src.updateMatrixWorld(true); src.traverse((q) => { if (!q.isMesh) return; const c = q.material.color, gg = q.geometry.clone().applyMatrix4(q.matrixWorld).translate(-ct.x, -bx.min.y - 0.3, -ct.z).applyMatrix4(m); for (const k of Object.keys(gg.attributes)) if (k !== 'position') gg.deleteAttribute(k); l.push(bake(gg, (k, a, n) => (n.y > 0.72 ? k.set(0xe6f2ff) : k.copy(c).multiplyScalar(1.5)), 0)); }); const sh = new T.Mesh(mergeGeometries(l), basic()); sh.material.side = T.DoubleSide; G.add(sh); }
-  return { mh };
-}
-
 // ---------- Fernsicht im Drachenhort: versunkene Zwergenstadt über einem Lavasee ----------
 export function abyss(G, H, time, low) {
   const LV = -9, warm = new T.Color(0.34, 0.085, 0.022);

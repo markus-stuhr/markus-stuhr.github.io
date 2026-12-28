@@ -101,6 +101,7 @@ export function buildHall(scene, low) {
   };
   // Alles ausblenden, was zwischen Kamera und Blickpunkt steht
   H.occlude = (cam, look) => {
+    (H.eye ||= new T.Vector3()).set(cam.x * H.turn, cam.y, cam.z * H.turn); if (H.back) H.back.visible = H.eye.z < 18;
     if (H.sides.S) { H.sides.S.visible = cam.z < 25.5; H.sides.N.visible = cam.z > -25.5; H.sides.E.visible = cam.x < 21.5; H.sides.W.visible = cam.x > -21.5; }
     if (H.ceil) H.ceil.visible = cam.y < 8.5;
     v.subVectors(look, cam); const L = v.length(); v.divideScalar(L);
@@ -113,7 +114,7 @@ export function buildHall(scene, low) {
   H.has = (key) => key in PLACES;
   H.setPlace = (key) => {
     const P = PLACES[key] || PLACES.vault; H.decor.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.isMesh || o.isPoints) for (const m of [].concat(o.material)) m.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); }); H.decor.clear();
-    H.key = key; H.turn = H.turnU.value = 1; H.decor.rotation.y = 0; H.place = {}; H.boost = 0; H.sides = {}; H.ceil = null; H.occ = [...H.occ0]; H.gate.position.set(...P.gate[1]); H.gate.color.set(P.gate[0]); H.gate.userData.i = P.gate[2]; H.dens = P.dens; H.P = P;
+    H.key = key; H.turn = H.turnU.value = 1; H.decor.rotation.y = 0; H.place = {}; H.boost = 0; H.sides = {}; H.ceil = H.back = null; H.occ = [...H.occ0]; H.gate.position.set(...P.gate[1]); H.gate.color.set(P.gate[0]); H.gate.userData.i = P.gate[2]; H.dens = P.dens; H.P = P;
     const fire = H.braziers.filter((l) => l !== H.gate); fire.forEach((l, i) => { const c = l.userData.p.z > 0 ? P.south : P.north; l.color.set(c); l.userData.i = P.fire[l.userData.p.z > 0 ? 0 : 1]; H.coals[i].color.set(c).multiplyScalar(1.6); });
     H.flames = H.fire0.map((f) => [...f.slice(0, 4), f[2] > 0 ? P.south : P.north]);
     H.stone.forEach((m, i) => m.color.set(P.stone[Math.min(i, 2)])); H.tiles.l.color.set(P.tiles[0]); H.tiles.d.color.set(P.tiles[1]); H.tiles.l.roughness = P.tiles[2]; H.tiles.d.roughness = P.tiles[3]; H.frame.material.color.set(P.frame);

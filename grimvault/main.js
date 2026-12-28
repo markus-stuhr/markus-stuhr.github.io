@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { loadFjord } from './fjord.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Engine } from '../chess/engine.js';
@@ -53,7 +54,7 @@ function resize() {
 // Kamerastand, bei dem das ganze Brett ins Bild passt
 function homeView(side = view) {
   const s = side === 'w' ? 1 : -1, T0 = hall?.P?.tilt, el = camera.aspect < 0.8 ? (T0 ? 0.8 : 1.13) : T0 ?? 0.9, vf = 17 * Math.PI / 180, hf = Math.atan(Math.tan(vf) * camera.aspect);
-  const d = Math.max(19 / (2 * Math.tan(hf)) + 4.5, (camera.aspect < 0.8 ? 19 : 16.2) / (2 * Math.tan(vf)) * (T0 ? 1.25 : 1)); return { p: new T.Vector3(0, Math.sin(el) * d, Math.cos(el) * d * s), l: new T.Vector3(0, 0, (T0 ? (camera.aspect >= 0.8 ? -5 : -4) : 0.75) * s) };
+  const d = Math.max(19 / (2 * Math.tan(hf)) + 4.5, (camera.aspect < 0.8 ? 19 : 16.2) / (2 * Math.tan(vf)) * (T0 ? 1.25 : 1)); return { p: new T.Vector3(0, Math.sin(el) * d, Math.cos(el) * d * s), l: new T.Vector3(0, 0, (T0 ? (camera.aspect >= 0.8 ? -6.6 : -4) : 0.75) * s) };
 }
 let view = 'w', flying = false, pause = 0;
 async function fly(v, d = 1.1) {
@@ -190,7 +191,7 @@ function frame(now) {
 
 (async () => {
   applyLang(); sync_ui(); try { await document.fonts.load('700 40px "Grenze Gotisch"'); } catch {}
-  await loadFigures((p) => { $('#bar i').style.width = p * 85 + '%'; }); fx = new FX(scene, camera); hall = buildHall(scene, low); post = new Post(renderer, scene, camera, hall.moon, low);
+  const fj = loadFjord(); await loadFigures((p) => { $('#bar i').style.width = p * 85 + '%'; }); await fj; fx = new FX(scene, camera); hall = buildHall(scene, low); post = new Post(renderer, scene, camera, hall.moon, low);
   battle = new Battle({ scene, fx, dir, figs, hall, post, hud, back }); fogL.push(...hall.fog, ...fx.lights.map((l) => ({ l, k: 0.02, r: 9 })), { l: battle.rim, k: 0.012, r: 8 });
   hall.cast(battle.key, low ? 1024 : 1536, 1, true); battle.key.shadow.bias = -0.0008; if (!low) for (const l of fx.lights) hall.cast(l, 512, 0.8, true); hall.extra.push(battle.rim, ...(low ? fx.lights : [])); hall.mode(false);
   resize(); setPlace(cfg.place, true);
