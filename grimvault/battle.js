@@ -4,6 +4,7 @@ import * as T from 'three';
 import { clock, tween, wait, ease, rnd, pick } from './clock.js';
 import { hitT, COL, props } from './figures.js';
 import { snd } from './sound.js';
+import { kit, DUEL } from './duels.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V3(0, 1, 0);
 const yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -64,7 +65,7 @@ export class Battle {
 
   // ---------- Tode ----------
   async die(V, { kind = 'hit', back = 0.8 } = {}) {
-    const C = COL[V.color], f = this.f, p0 = V.root.position.clone();
+    const C = COL[V.color], f = this.f, p0 = V.root.position.clone(); V.dead = true; V.lean = 0;
     if (V.type === 'r') { // Golem zerfällt in seine Steine
       const parts = []; V.root.traverse((o) => { if (o.isMesh) parts.push(o); }); snd.play('stone', 1, 0.55); snd.boom(0.8); this.fx.shake(0.6); this.fx.dust(p0.clone().setY(0.8), 26, 1.7); this.fx.burst(V.chest(), { n: 90, spd: 6, col: V.color === 'w' ? 0x66b4ff : 0x3dff88, size: 0.13, life: 1.1, grav: 4 });
       for (const o of parts) { this.scene.attach(o); const c = o.position.clone().sub(p0).setY(0).normalize(); this.fx.fling(o, c.multiplyScalar(rnd(1, 3.2)).add(V3(0, rnd(1.5, 5), 0)).addScaledVector(f, rnd(1, 3.5)), { r: 0.16, life: rnd(2.4, 3.6), spin: 5 }); this.fx.debris.at(-1).hit = () => snd.play('stone', 0.4, rnd(0.7, 1)); }
@@ -108,11 +109,11 @@ export class Battle {
   P(a, b, h) { return this.M.clone().addScaledVector(this.f, a).addScaledVector(this.r, b).setY(h); }
   shotClose(F, d = 1.4, low) { const s = F === this.A ? 1 : -1, H = () => F.head(); const p = () => H().addScaledVector(this.f, s * 1.35).addScaledVector(this.r, 1.75).add(V3(0, low ? -0.9 : -0.05, 0)); this.dir.shot({ p, p2: () => p().addScaledVector(this.f, -s * 0.35), l: H, d, fov: F.type === 'r' || F.riding ? 44 : 39, dof: 0.016, roll: rnd(-0.05, 0.05), e: ease.lin }); }
   shotSide(d = 2, dist = 5.2) { this.dir.shot({ p: this.P(-0.5, dist, 1.25), p2: this.P(0.5, dist - 0.6, 1.1), l: this.P(0, 0, 1.0), d, fov: 36, dof: 0.008 }); }
-  shotOver(F, G, d = 1.6) { const s = F === this.A ? -1 : 1; const p = () => F.root.position.clone().addScaledVector(this.f, s * 1.9).addScaledVector(this.r, 1.05).setY(F.root.position.y + F.h * 0.95 + 0.1); this.dir.shot({ p, p2: () => p().addScaledVector(this.r, -0.3), l: () => G.chest().add(V3(0, 0.25, 0)), d, fov: 40, dof: 0.01, focus: () => G.chest() }); }
-  shotLow(F, d = 1.8, side = 1) { const s = F === this.A ? 1 : -1; const c = F.root.position.clone(); this.dir.shot({ p: c.clone().addScaledVector(this.f, s * 2.4).addScaledVector(this.r, 1.3 * side).setY(0.25), p2: c.clone().addScaledVector(this.f, s * 2.0).addScaledVector(this.r, 1.7 * side).setY(0.4), l: () => F.head().add(V3(0, -0.2, 0)), d, fov: 48, dof: 0.01, roll: 0.06 * side }); }
+  shotOver(F, G, d = 1.6) { const s = F === this.A ? -1 : 1; const p = () => F.root.position.clone().addScaledVector(this.f, s * (F.riding ? 2.9 : F.type === 'r' ? 2.5 : 1.9)).addScaledVector(this.r, F.riding || F.type === 'r' ? 1.6 : 1.05).setY(F.root.position.y + F.h * 0.95 + 0.1); this.dir.shot({ p, p2: () => p().addScaledVector(this.r, -0.3), l: () => G.chest().add(V3(0, 0.25, 0)), d, fov: 40, dof: 0.01, focus: () => G.chest() }); }
+  shotLow(F, d = 1.8, side = 1) { const s = F.riding ? 1.45 : 1, y = F.root.rotation.y, w = V3(Math.sin(y), 0, Math.cos(y)); const c = F.root.position.clone(); this.dir.shot({ p: c.clone().addScaledVector(w, s * 2.4).addScaledVector(this.r, 1.3 * side).setY(0.25), p2: c.clone().addScaledVector(w, s * 2.0).addScaledVector(this.r, 1.7 * side).setY(0.4), l: () => F.head().add(V3(0, -0.2, 0)), d, fov: 48, dof: 0.01, roll: 0.06 * side }); }
   bullet(F, d = 1.7) { const c = F.chest().setY(1); this.dir.shot({ p: this.P(1.6, 3.4, 0.9), l: () => c, orbit: 1.5, d, fov: 36, dof: 0.01, e: ease.lin }); }
 
-  stage(A, V, reach) {
+  stage(A, V, reach, ring) {
     const pa = A.root.position, pv = V.root.position; this.A = A; this.V = V;
     const f = this.f = V3().subVectors(pv, pa).setY(0).normalize(); this.S = pv.clone().addScaledVector(f, -Math.min(reach, pa.distanceTo(pv))); this.M = this.S.clone().lerp(pv, 0.5); const r = V3(f.z, 0, -f.x);
     // Kameraseite: dorthin, wo weniger Figuren im Weg stehen
@@ -120,24 +121,24 @@ export class Battle {
     this.r = sc > 0 ? r.negate() : r; this.M.y = 0;
     this.rim.color.set(COL[A.color].magic); this.light(); tween(0.4, (t) => { this.key.intensity = KEY * t; this.rim.intensity = RIM * t; });
     // Umstehende machen Platz
-    this.moved = []; for (const F of this.figs.values()) { if (F === A || F === V) continue; const q = F.root.position.clone().sub(this.S).setY(0), d = q.length(); if (d < 1.25) { if (d < 0.1) q.copy(this.r).negate(); const h = F.root.position.clone(), to = h.clone().addScaledVector(q.normalize(), 1.35 - d); this.moved.push([F, h]); tween(0.4, (t) => F.root.position.lerpVectors(h, to, t)); } }
+    this.moved = []; if (!ring) for (const F of this.figs.values()) { if (F === A || F === V) continue; const q = F.root.position.clone().sub(this.S).setY(0), d = q.length(); if (d < 1.25) { if (d < 0.1) q.copy(this.r).negate(); const h = F.root.position.clone(), to = h.clone().addScaledVector(q.normalize(), 1.35 - d); this.moved.push([F, h]); tween(0.4, (t) => F.root.position.lerpVectors(h, to, t)); } }
   }
   light() { this.key.position.copy(this.P(-0.6, 4.6, 4.6)); this.key.target.position.copy(this.M).setY(1); this.rim.position.copy(this.P(0.4, -3, 3)); }
   // Verdeckende Zuschauer ausblenden, bleibt je Einstellung bestehen
   occlude() {
     const c = this.dir.cam.position, l = this.dir.look, d = l.clone().sub(c), L = d.length(); d.divideScalar(L); const nw = this.hn !== this.dir.n; this.hn = this.dir.n; const q = V3();
-    for (const F of this.figs.values()) { if (F === this.A || F === this.V) { F.root.visible = true; continue; } if (nw) F.root.visible = true; if (!F.root.visible) continue; q.copy(F.root.position).setY(F.h * 0.5).sub(c); const a = q.dot(d), w = Math.sqrt(Math.max(0, q.lengthSq() - a * a)); if ((a > -0.5 && a < L - 0.6 && w < 0.95 + a * 0.12) || q.length() < 1.9) F.root.visible = false; }
+    for (const F of this.figs.values()) { if (F === this.A || F === this.V) { F.root.visible = !F.gone; continue; } if (this.trk && this.figs.has('A') && [this.A, this.V].some((G) => G && Math.hypot(G.root.position.x - F.root.position.x, G.root.position.z - F.root.position.z) < 1.15)) { F.root.visible = false; this.hn = this.dir.n; continue; } if (nw) F.root.visible = true; if (!F.root.visible) continue; q.copy(F.root.position).setY(F.h * 0.5).sub(c); const a = q.dot(d), w = Math.sqrt(Math.max(0, q.lengthSq() - a * a)); if ((a > -0.5 && a < L - 0.6 && w < 0.95 + a * 0.12) || q.length() < 1.9) F.root.visible = false; }
   }
 
   // ---------- Angriffe ----------
   async fight(A, V, dest, { crit = false, short = false } = {}) {
     const ranged = A.type === 'b' || A.type === 'q', cine = !this.flat;
-    this.stage(A, V, ranged ? 5 : A.type === 'r' ? 1.95 : A.type === 'n' ? 99 : 1.7); if (cine) { snd.drums(true); this.hud.cine(true); tween(0.3, (t) => { this.post.f.cine.value = t; }); }
+    this.stage(A, V, ranged ? 5 : A.type === 'r' ? 1.95 : A.type === 'n' ? 99 : 1.7, cine && !short); if (cine) { snd.drums(true); this.hud.cine(true); tween(0.3, (t) => { this.post.f.cine.value = t; }); }
     this.dir.mute = !cine;
     this.turn(V, yawTo(V.root.position, A.root.position)); this.hall.pulse = 1;
-    await this['atk_' + A.type](A, V, crit, short || !cine); this.dir.mute = false;
+    if (cine && !short && DUEL[A.type + V.type]) await this.duel(A, V, crit); else await this['atk_' + A.type](A, V, crit, short || !cine); this.dir.mute = false;
     if (cine && !short) { this.shotLow(A, 1.5); A.play(A.color === 'b' && !A.riding && A.type !== 'r' ? 'Skeletons_Taunt' : 'Cheering', { speed: 1.1 }); await wait(1.15); }
-    for (const [F, h] of this.moved) { const a = F.root.position.clone(); tween(0.5, (t) => F.root.position.lerpVectors(a, h, t)); }
+    for (const [F, h] of this.moved) { const a = F.root.position.clone(); const y = F.root.rotation.y, q = Math.atan2(Math.sin((F.color === 'w' ? Math.PI : 0) - y), Math.cos((F.color === 'w' ? Math.PI : 0) - y)), m = a.distanceTo(h) > 0.5; if (m && F.riding) F.hplay('Walk'); else if (m && F.key !== 'bq') F.play('Walking_A', { loop: true, speed: 1.2 }); tween(0.8, (t) => { F.root.position.lerpVectors(a, h, t); F.root.rotation.y = y + q * t; }).then(() => { if (m) F.idle(); }); }
     tween(0.6, (t) => { this.key.intensity = KEY * (1 - t); this.rim.intensity = RIM * (1 - t); this.post.f.cine.value = cine ? 1 - t : 0; });
     if (cine) { snd.drums(false); this.hud.cine(false); this.back(); } this.A = this.V = null; for (const F of this.figs.values()) F.root.visible = true;
     await this.walk(A, dest); await this.turn(A, A.color === 'w' ? Math.PI : 0);
@@ -212,5 +213,6 @@ export class Battle {
     for (const F of this.figs.values()) if (F.color === win) setTimeout(() => F.play('Cheering', { loop: true, speed: rnd(0.8, 1.1) }), 0); await wait(0.6); K.play(K.color === 'b' ? 'Skeletons_Death' : 'Death_B', { speed: 0.8 }); if (K.color === 'b') this.bonesFly(K, 10, 3); snd.play('bell', 0.9, 0.6); await wait(1.4); snd.play('thud', 1, 0.6); this.fx.beam(K.chest(), COL[K.color].soul, 0.7, 2.2); this.fx.souls(K.chest(), COL[K.color].soul, 90); snd.dissolve(); await wait(1.6);
     this.hud.cine(false); this.V = null; for (const F of this.figs.values()) F.root.visible = true; tween(1, (t) => { this.key.intensity = KEY * (1 - t); this.rim.intensity = RIM * (1 - t); this.post.f.cine.value = 1 - t; }); this.back();
   }
-  reset() { this.key.intensity = this.rim.intensity = 0; this.post.f.cine.value = this.post.f.punch.value = this.post.f.flash.value.w = 0; this.dir.mute = false; this.A = this.V = null; this.cutN = this.sq = 0; if (this.thrown) this.thrown.removeFromParent(); snd.drums(false); this.hud.cine(false); }
+  reset() { this.trk = null; this.key.intensity = this.rim.intensity = 0; this.post.f.cine.value = this.post.f.punch.value = this.post.f.flash.value.w = 0; this.dir.mute = false; this.A = this.V = null; this.cutN = this.sq = 0; if (this.thrown) this.thrown.removeFromParent(); snd.drums(false); this.hud.cine(false); }
 }
+Object.assign(Battle.prototype, kit);

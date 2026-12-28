@@ -31,7 +31,7 @@ const LEVELS = [
 let engine;
 
 function resize() {
-  W = innerWidth; H = innerHeight; dpr = Math.min(dpr, Math.sqrt(2.6e6 / (W * H))); renderer.setPixelRatio(1); renderer.setSize(Math.round(W * dpr), Math.round(H * dpr), false); post?.resize(W, H, dpr); camera.aspect = W / H; camera.updateProjectionMatrix();
+  W = innerWidth; H = innerHeight; dpr = Math.min(dpr, Math.sqrt(2.1e6 / (W * H))); renderer.setPixelRatio(1); renderer.setSize(Math.round(W * dpr), Math.round(H * dpr), false); post?.resize(W, H, dpr); camera.aspect = W / H; camera.updateProjectionMatrix();
   if (fx) { fx.setHeight(H * dpr); hall.motes.uniforms.h.value = H * dpr; } if (post && !dir.on && !flying) { const v = homeView(); ctl.maxDistance = Math.max(30, v.p.length() + 4); if (started) { camera.position.copy(v.p); ctl.target.copy(v.l); } }
 }
 // Kamerastand, bei dem das ganze Brett ins Bild passt
@@ -48,7 +48,7 @@ async function fly(v, d = 1.1) {
 let saved = null; const back = () => { fly(saved || homeView()); };
 
 // ---------- Figuren ----------
-const add = (color, type, s) => { const F = new Fig(color, type); F.root.position.copy(sq(s)); F.root.rotation.y = color === 'w' ? Math.PI : 0; scene.add(F.root); figs.set(s, F); return F; };
+const add = (color, type, s) => { const F = new Fig(color, type); F.root.position.copy(sq(s)); F.root.rotation.y = color === 'w' ? Math.PI : 0; F.root.userData.fig = true; scene.add(F.root); figs.set(s, F); return F; };
 function sync() { for (const F of figs.values()) F.dispose(); figs.clear(); for (const r of game.board()) for (const p of r) if (p) add(p.color, p.type, p.square); }
 
 // ---------- Markierungen ----------
@@ -159,7 +159,7 @@ function step(dt, real) {
   const s = fx.shakeAmt * fx.shakeAmt * (dir.on ? 0.55 : 0.3); if (s > 1e-4 && (dir.on || !flying)) { shk.set(rnd(-s, s), rnd(-s, s), rnd(-s, s)); camera.position.add(shk); } else shk.set(0, 0, 0); camera.updateMatrixWorld();
 }
 const shk = new T.Vector3(), fogL = [];
-function draw() { fogL.forEach(({ l, k, r }, i) => { post.fog.L.value[i].set(l.position.x, l.position.y, l.position.z, r); post.fog.LC.value[i].copy(l.color).multiplyScalar(l.intensity * k); }); renderer.info.reset(); post.render(clock.real); camera.position.sub(shk); }
+function draw() { hall.mode(dir.on || battle.key.intensity > 0.01 || fx.lights.some((l) => l.intensity > 0.01), battle.M); fogL.forEach(({ l, k, r }, i) => { post.fog.L.value[i].set(l.position.x, l.position.y, l.position.z, r); post.fog.LC.value[i].copy(l.color).multiplyScalar(l.intensity * k); }); hall.shadows(); renderer.info.reset(); post.render(clock.real); camera.position.sub(shk); }
 const flush = async (n = 14) => { for (let i = 0; i < n; i++) await null; };
 // n Schritte ohne Bildausgabe, für Überspringen und Tests
 async function pump(sec, d = 1 / 40) { for (let x = 0; x < sec; x += d) { step(d * clock.scale, d); await flush(); } }
@@ -176,10 +176,11 @@ function frame(now) {
   applyLang(); sync_ui(); try { await document.fonts.load('700 40px "Grenze Gotisch"'); } catch {}
   await loadFigures((p) => { $('#bar i').style.width = p * 85 + '%'; }); fx = new FX(scene, camera); hall = buildHall(scene, low); post = new Post(renderer, scene, camera, hall.moon, low);
   battle = new Battle({ scene, fx, dir, figs, hall, post, hud, back }); fogL.push(...hall.fog, ...fx.lights.map((l) => ({ l, k: 0.02, r: 9 })), { l: battle.rim, k: 0.012, r: 8 });
-  resize(); hall.step(0.01, 1); scene.position.y = -2.5; const pm = new T.PMREMGenerator(renderer), env = pm.fromScene(scene, 0.02, 0.1, 80).texture; scene.position.y = 0; scene.environment = env; scene.environmentIntensity = 0.55;
+  hall.cast(battle.key, low ? 1024 : 1536, 1, true); battle.key.shadow.bias = -0.0008; if (!low) for (const l of fx.lights) hall.cast(l, 512, 0.8, true); hall.extra.push(battle.rim, ...(low ? fx.lights : [])); hall.mode(false);
+  resize(); hall.step(0.01, 1); scene.position.y = -2.5; const pm = new T.PMREMGenerator(renderer), env = pm.fromScene(scene, 0.02, 0.1, 80).texture; scene.position.y = 0; scene.environment = env; scene.environmentIntensity = 0.55; hall.shadows(true);
   sync(); menu();
   // Alle Effekt-Shader einmal übersetzen, damit der erste Kampf nicht ruckelt
-  const z = new T.Vector3(0, 1, 0); const o = fx.orb(0xffffff), b = fx.bubble(z, 0xffffff), c = fx.magicCircle(z, 0xffffff); fx.beam(z, 0xffffff, 1, 0.1); fx.ring(z, 0xffffff, 1, 0.1); fx.lightning(z, new T.Vector3(1, 1, 1), 0xffffff, 0.1); step(0.02, 0.02); draw(); o.end(); b.end(); c.end(); await pump(0.8); fx.clear();
+  const z = new T.Vector3(0, 1, 0); const o = fx.orb(0xffffff), b = fx.bubble(z, 0xffffff), c = fx.magicCircle(z, 0xffffff); fx.beam(z, 0xffffff, 1, 0.1); fx.ring(z, 0xffffff, 1, 0.1); fx.lightning(z, new T.Vector3(1, 1, 1), 0xffffff, 0.1); step(0.02, 0.02); draw(); fx.lights.forEach((l) => { l.intensity = 0; }); draw(); battle.key.intensity = 1; draw(); battle.key.intensity = 0; o.end(); b.end(); c.end(); await pump(0.8); fx.clear(); fx.keep = new Set(scene.children.filter((x) => !x.userData.fig));
   $('#bar i').style.width = '100%'; document.body.classList.add('ready'); lt = performance.now(); requestAnimationFrame(frame);
 })().catch((e) => { console.error(e); $('#load').textContent = t('err'); });
 addEventListener('resize', resize);

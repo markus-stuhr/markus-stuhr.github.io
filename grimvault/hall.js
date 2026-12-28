@@ -55,7 +55,7 @@ export function buildHall(scene, low) {
   const cand = (x, z, yy, big) => { const n = big ? 'd_candle_triple' : 'd_candle_melted'; d.add(n, x, yy, z, rnd(6), 0.75); H.flames.push([x, yy + (big ? 0.72 : 0.6), z, 0.2, z < 0 ? GREEN : WARM]); };
   for (let i = 0; i < (low ? 14 : 30); i++) { const a = rnd(Math.PI * 2), r = rnd(12.2, 13.4), x = Math.sin(a) * r, z = Math.cos(a) * r; cand(x, z, y, Math.random() < 0.5); }
   for (const [x, z] of [[-9.9, 4], [9.9, 5.5], [-9.9, -5], [9.9, -3.4]]) cand(x, z, -0.66, true);
-  d.done(false);
+  d.done();
 
   // Podest
   const st = (c, o) => stoneify(new T.MeshStandardMaterial({ color: c, roughness: 0.85 }), { scale: 0.9, dark: 0.45, sat: 1, bump: 0.05, ...o });
@@ -87,6 +87,22 @@ export function buildHall(scene, low) {
   scene.add(H.hemi = new T.HemisphereLight(0x4c6190, 0x1c1210, 0.42));
   const fill = H.fill = new T.DirectionalLight(0xffd9b0, 0.4); fill.position.set(-4, 9, 12); scene.add(fill);
   H.braziers = [];
+  // Schattenwerfer: Karten werden nicht jedes Bild neu gezeichnet, sondern nach Bedarf (H.shadows)
+  H.casters = [];
+  H.cast = (l, size, near, live) => { l.castShadow = true; const s = l.shadow; s.mapSize.setScalar(size); s.camera.near = near; s.bias = live ? -0.004 : -0.003; s.normalBias = 0.035; s.radius = low ? 1.5 : 2.2; s.autoUpdate = false; s.needsUpdate = true; H.casters.push({ l, live }); };
+  let turn = 0; H.extra = [];
+  // Zwei Lichtsätze: Brett (vier Schalen mit Schatten) und Kampf (Kampflicht, Zauber, nächste Schale)
+  H.mode = (fight, at) => {
+    if (H.fight === fight) return; H.fight = fight; const fire = H.casters.filter((c) => !c.live).map((c) => c.l);
+    for (const l of H.extra) l.visible = fight; for (const c of H.casters) if (c.live) c.l.visible = fight;
+    const near = fight && at ? [...fire].sort((a, b) => a.position.distanceToSquared(at) - b.position.distanceToSquared(at))[0] : fire[0];
+    for (const l of fire) { l.castShadow = !fight || l === near; l.shadow.needsUpdate = true; }
+  };
+  H.shadows = (all) => {
+    const fire = H.casters.filter((c) => !c.live && c.l.castShadow), n = all ? fire.length : 1;
+    for (const c of H.casters) if (c.live && (all || c.l.intensity > 0.01)) c.l.shadow.needsUpdate = true;
+    for (let i = 0; i < n; i++) { const { l } = fire[turn++ % fire.length], p = l.userData.p; if (p) { const t = H.now + p.x; l.position.set(p.x + Math.sin(t * 7.3) * 0.05, p.y + Math.sin(t * 9.7 + 1) * 0.06, p.z + Math.sin(t * 8.1 + 2) * 0.05); } l.shadow.needsUpdate = true; }
+  };
   const iron = new T.MeshStandardMaterial({ color: 0x25211f, roughness: 0.55, metalness: 0.8 });
   for (const [x, z] of [[-11.2, 9.6], [11.2, 9.6], [-11.2, -9.6], [11.2, -9.6]]) {
     const G = new T.Group(), c = z > 0 ? WARM : GREEN;
@@ -95,7 +111,7 @@ export function buildHall(scene, low) {
     for (let i = 0; i < 3; i++) { const l = new T.Mesh(new T.CylinderGeometry(0.045, 0.06, 2.3, 6), iron), a = i * Math.PI * 2 / 3; l.position.set(Math.sin(a) * 0.42, 1.02, Math.cos(a) * 0.42); l.rotation.set(-Math.cos(a) * 0.28, 0, Math.sin(a) * 0.28); G.add(l); }
     G.position.set(x, FLOOR, z); G.traverse((o) => { if (o.isMesh) o.castShadow = o !== coal; }); G.userData.c = new T.Vector3(x, 0.8, z); scene.add(G); H.occ.push(G);
     H.flames.push([x, FLOOR + 2.75, z, 1.35, c], [x + 0.2, FLOOR + 2.6, z + 0.1, 0.95, c], [x - 0.2, FLOOR + 2.6, z - 0.1, 0.9, c]);
-    const l = new T.PointLight(c, 150, 26, 1.75); l.position.set(x * 0.94, FLOOR + 3.7, z * 0.94); l.userData.i = z > 0 ? 170 : 130; scene.add(l); H.braziers.push(l); H.fog.push({ l, k: 0.032, r: 13 });
+    const l = new T.PointLight(c, 150, 26, 1.75); l.position.set(x * 0.94, FLOOR + 3.7, z * 0.94); l.userData.i = z > 0 ? 170 : 130; scene.add(l); H.braziers.push(l); H.fog.push({ l, k: 0.032, r: 13 }); H.cast(l, low ? 512 : 768, 0.5); l.userData.p = l.position.clone();
   }
   const gate = new T.PointLight(GREEN, 170, 24, 1.7); gate.position.set(0, 3, -22.5); gate.userData.i = 170; scene.add(gate); H.fog.push({ l: gate, k: 0.03, r: 14 }); H.braziers.push(gate);
 
@@ -118,7 +134,8 @@ export function buildHall(scene, low) {
 
   const v = new T.Vector3(), w = new T.Vector3();
   H.pulse = 0; H.dim = 1;
-  H.step = (dt, t) => {
+  H.now = 0;
+  H.step = (dt, t) => { H.now = t;
     fm.uniforms.time.value = H.motes.uniforms.time.value = H.portal.value = t; H.pulse = Math.max(0, H.pulse - dt * 0.7);
     H.braziers.forEach((l, i) => { l.intensity = l.userData.i * H.dim * (0.86 + 0.1 * Math.sin(t * 9.1 + i * 3) + 0.08 * Math.sin(t * 15.7 + i * 5) + 0.06 * Math.sin(t * 23 + i)); });
     H.runes.material.color.setScalar(1.1 + 0.35 * Math.sin(t * 1.3) + H.pulse * 3);

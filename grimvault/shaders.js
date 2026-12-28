@@ -1,5 +1,20 @@
 import * as T from 'three';
 
+// Schatten: wenige, je Pixel gedrehte Abtastungen statt 9 bis 16 fester. Bei mehreren
+// Lichtern spart das über die Hälfte der Bildzeit, das Korn verdeckt das Rauschen.
+{
+  const C = T.ShaderChunk, cut = (s, a, b, r) => { const i = s.indexOf(a), j = s.indexOf(b, i); if (i < 0 || j < 0) { console.warn('Schatten-Shader passt nicht'); return s; } return s.slice(0, i) + r + s.slice(j + b.length); };
+  let s = C.shadowmap_pars_fragment;
+  s = s.replace('float texture2DCompare(', `float gvIgn(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832; }
+	float texture2DCompare(`);
+  s = cut(s, 'vec2 offset = vec2( - 1, 1 )', ') * ( 1.0 / 9.0 );', `{ vec3 up=abs(bd3D.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.), tx=normalize(cross(up,bd3D)), ty=cross(bd3D,tx); float an=gvIgn(), rr=shadowRadius*texelSize.y*(1.+dp*1.5); shadow=0.;
+				for(int k=0;k<4;k++){ float r=sqrt((float(k)+.5)*.25)*rr, a=an+float(k)*2.39996; shadow+=texture2DCompare(shadowMap,cubeToUV(bd3D+(tx*cos(a)+ty*sin(a))*r,texelSize.y),dp)*.25; } }`);
+  const k = s.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )'); s = s.slice(0, k) + cut(s.slice(k), 'vec2 texelSize', ') * ( 1.0 / 9.0 );', `{ float an=gvIgn(); shadow=0.; for(int k=0;k<7;k++){ float r=sqrt((float(k)+.5)/7.)*shadowRadius, a=an+float(k)*2.39996; shadow+=texture2DCompare(shadowMap,shadowCoord.xy+vec2(cos(a),sin(a))*r/shadowMapSize,shadowCoord.z)/7.; } }`);
+  C.shadowmap_pars_fragment = s;
+  // Abgewandte und kaum beleuchtete Pixel brauchen keine Schattenabfrage
+  C.lights_fragment_begin = C.lights_fragment_begin.replaceAll('( directLight.visible && receiveShadow )', '( directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0. && dot(directLight.color,vec3(1.))>.01 )');
+}
+
 // Rausch-Textur nach dem iq-Verfahren: G ist R um (37,17) versetzt, so reicht
 // ein einziger Zugriff für 3D-Rauschen.
 const N = 256, d = new Uint8Array(N * N * 4), r = new Uint8Array(N * N);
@@ -66,7 +81,11 @@ export function figMat(src, u, { local = 1, stone = false, cloth = false } = {})
     inject(s, 'vGv', `vGv = position*${local.toFixed(2)};`);
     if (cloth) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cloth; uniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        transformed += vec3(sin(uTime*1.7+position.y*4.+position.x*3.),0.,cos(uTime*1.4+position.x*5.+position.y*3.))*cloth*.022;`);
+        transformed += vec3(sin(uTime*1.7+position.y*4.+position.x*3.),0.,cos(uTime*1.4+position.x*5.+position.y*3.))*cloth*.022;`)
+      // Saum legt sich auf das Feld: alles unter 7 cm wird weich zusammengeschoben und kommt nie unter die Oberfläche
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        { float wy=(modelMatrix*vec4(transformed,1.)).y; const float H=.07;
+          if(wy<H) transformed += inverse(mat3(modelMatrix))*vec3(0.,.006+(H-.006)*exp((wy-H)/(H-.006))-wy,0.); }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vGv; uniform float uDis,uFlash,uDead; uniform vec3 uEdge,uRim,uFlashC; float gvH;\n${NOISE}${BUMP}`)
       .replace('#include <map_fragment>', `#include <map_fragment>

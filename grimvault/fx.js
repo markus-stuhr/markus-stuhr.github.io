@@ -174,10 +174,29 @@ export class FX {
     const stop = this.stream(() => { l.position.copy(g.getWorldPosition(new T.Vector3())); l.intensity = 16 * g.scale.x * rnd(0.85, 1.15); this.burst(l.position, { n: 2, col, spd: 0.7, size: s * 0.9, life: 0.5, r: s * 0.6 }); });
     return { o: g, end: () => { stop(); g.removeFromParent(); l.intensity = 0; } };
   }
+  // Gebündelter Strahl zwischen zwei beweglichen Punkten
+  lance(a, b, col, r = 0.15) {
+    const u = { c: { value: new T.Color(col) }, time: { value: 0 }, tNoise: { value: noiseTex }, L: { value: 1 } };
+    const m = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 16, 1, true).translate(0, 0.5, 0), new T.ShaderMaterial({ ...ADD, side: T.DoubleSide, uniforms: u,
+      vertexShader: 'varying vec2 u; varying vec3 n,v; void main(){ u=uv; n=normalize(normalMatrix*normal); vec4 m=modelViewMatrix*vec4(position,1.); v=normalize(-m.xyz); gl_Position=projectionMatrix*m; }',
+      fragmentShader: `varying vec2 u; varying vec3 n,v; uniform vec3 c; uniform float time,L; ${NOISE} void main(){ float f=abs(dot(n,v)); float k=gvN(vec3(u.x*9.,u.y*L*3.-time*14.,time*3.)); gl_FragColor=vec4((c*pow(f,1.4)*(.5+k*2.2)+vec3(pow(f,7.)*2.4)),1.); }` }));
+    m.renderOrder = 6; m.frustumCulled = false; this.scene.add(m); const l = this.lights[0], A = V(), B = V(), D = V(), up = V(0, 1, 0); l.color.set(col);
+    const stop = this.stream((dt) => { A.copy(a()); B.copy(b()); D.subVectors(B, A); const n = D.length(); u.L.value = n; u.time.value += dt; m.position.copy(A); m.quaternion.setFromUnitVectors(up, D.normalize()); const w = r * rnd(0.8, 1.2); m.scale.set(w, n, w); l.position.copy(B).addScaledVector(D, -0.4); l.intensity = 30 * rnd(0.7, 1.2); this.burst(B, { n: 3, col, spd: 3, size: 0.12, life: 0.35 }); });
+    return { end: () => { stop(); m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); l.intensity = 0; } };
+  }
+  // Kristallspitzen, die aus dem Boden brechen
+  spikes(p, col, { n = 9, r = 1, h = 1.4, lean = 0.35 } = {}) {
+    const g = new T.Group(), M = new T.MeshStandardMaterial({ color: new T.Color(col).lerp(new T.Color(1, 1, 1), 0.35), emissive: new T.Color(col), emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.1, flatShading: true });
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + rnd(0.5), d = r * rnd(0.35, 1), H = h * rnd(0.55, 1.15), c = new T.Mesh(new T.ConeGeometry(H * 0.13, H, 5).translate(0, H / 2, 0), M); c.position.set(Math.sin(a) * d, -0.05, Math.cos(a) * d); c.rotation.set(Math.cos(a) * lean * rnd(0.3, 1.4), rnd(6), -Math.sin(a) * lean * rnd(0.3, 1.4)); c.castShadow = c.receiveShadow = true; c.scale.setScalar(0.001); g.add(c); const w = rnd(0.12); tween(0.22 + w, (t) => c.scale.setScalar(Math.max(0.001, t)), ease.back); }
+    g.position.copy(p).setY(0); this.scene.add(g); this.props = this.props || new Set(); this.props.add(g);
+    return { o: g, end: async (shatter) => { if (shatter) this.burst(p.clone().setY(0.6), { n: 70, col, r: r * 0.8, spd: 5, grav: 9, life: 0.9, size: 0.12, glow: 2.4 }); else await tween(0.7, (t) => { g.position.y = -h * 1.2 * t; }, ease.in); g.removeFromParent(); this.props.delete(g); M.dispose(); } };
+  }
   // Physik für Trümmer und Knochen
   fling(o, vel, { r = 0.15, life = 3, spin = 9 } = {}) { this.debris.push({ o, v: vel, w: V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(spin), r, l: life, L: life, s: o.scale.x }); }
+  // Alles, was nicht zur festen Szene (keep) oder zu einer Figur gehört, ist Effekt-Rest und fliegt beim Abbruch raus
   clear() {
-    this.debris.forEach((q) => q.o.removeFromParent()); this.debris = []; this.emit.clear(); this.trail(null); this.trailPts = []; this.bolts.forEach((b) => { b.o.visible = false; });
+    if (this.keep) for (const o of [...this.scene.children]) if (!this.keep.has(o) && !o.userData.fig) this.scene.remove(o);
+    (this.props || []).forEach((o) => o.removeFromParent()); this.debris.forEach((q) => q.o.removeFromParent()); this.debris = []; this.emit.clear(); this.trail(null); this.trailPts = []; this.bolts.forEach((b) => { b.o.visible = false; });
     this.lights.forEach((l) => { l.intensity = 0; });
   }
   step(dt) {

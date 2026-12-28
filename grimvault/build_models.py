@@ -30,13 +30,14 @@ PREFIX = {DUN: 'd_', HAL: 'h_', ADV: 'w_', WEA: 'w_', SKE: 'w_'}
 RIG = 'KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_'
 CLIPS = {
   'General': 'Death_A Death_B Hit_A Hit_B Idle_A Idle_B Interact Throw Use_Item Spawn_Air Spawn_Ground',
-  'MovementBasic': 'Running_A Running_B Walking_A Walking_B Walking_C Jump_Full_Short Jump_Full_Long',
-  'MovementAdvanced': 'Dodge_Backward Dodge_Left Dodge_Right Sneaking Walking_Backwards',
+  'MovementBasic': 'Running_A Running_B Walking_A Walking_B Walking_C Jump_Full_Short Jump_Full_Long Jump_Idle Jump_Land',
+  'MovementAdvanced': 'Dodge_Backward Dodge_Forward Dodge_Left Dodge_Right Crouching Running_Strafe_Left Running_Strafe_Right Sneaking Walking_Backwards',
   'CombatMelee': '''Melee_1H_Attack_Chop Melee_1H_Attack_Jump_Chop Melee_1H_Attack_Slice_Diagonal Melee_1H_Attack_Slice_Horizontal
     Melee_1H_Attack_Stab Melee_2H_Attack_Chop Melee_2H_Attack_Slice Melee_2H_Attack_Spin Melee_2H_Attack_Spinning Melee_2H_Attack_Stab Melee_2H_Idle
     Melee_Block Melee_Block_Attack Melee_Block_Hit Melee_Blocking Melee_Dualwield_Attack_Chop Melee_Dualwield_Attack_Slice
     Melee_Unarmed_Attack_Kick Melee_Unarmed_Attack_Punch_A Melee_Unarmed_Idle''',
   'CombatRanged': 'Ranged_Magic_Raise Ranged_Magic_Shoot Ranged_Magic_Spellcasting Ranged_Magic_Spellcasting_Long Ranged_Magic_Summon',
+  'Tools': 'Pickaxing',
   'Simulation': 'Cheering Sit_Chair_Idle Lie_StandUp',
   'Special': 'Skeletons_Awaken_Floor Skeletons_Death Skeletons_Idle Skeletons_Spawn_Ground Skeletons_Taunt Skeletons_Taunt_Longer Skeletons_Walking',
 }
