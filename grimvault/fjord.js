@@ -8,12 +8,15 @@ import { TAU, clamp, sm, hash, noise } from './scenery.js';
 const { sin, cos, PI, abs, hypot, max, min, floor, sqrt } = Math;
 const WATER = -8, HW = 512, HH = 320, MOON = [-0.12, 0.35, -0.93], D = {};
 const url = (n) => new URL(`models/${n}${new URL(import.meta.url).search}`, import.meta.url).href;
-export async function loadFjord() {
+export const K = {};
+export async function loadFjord() { await Promise.all([load(D, 'fjord'), load(K, 'kluft')]); }
+async function load(D, name) {
   const tl = new T.TextureLoader(), tx = async (n) => { const t = await tl.loadAsync(url(n)); t.flipY = false; t.colorSpace = T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  const [n, m, b] = await Promise.all([tx('fjord_n.jpg'), tx('fjord_m.jpg'), fetch(url('fjord.bin')).then((r) => { if (!r.ok) throw new Error('fjord.bin ' + r.status); return r.arrayBuffer(); })]);
+  const [n, m, b] = await Promise.all([tx(name + '_n.jpg'), tx(name + '_m.jpg'), fetch(url(name + '.bin')).then((r) => { if (!r.ok) throw new Error(name + '.bin ' + r.status); return r.arrayBuffer(); })]);
   D.n = n; D.m = m; D.h = new Uint16Array(b);
 }
-export const height = (x, z) => { const u = clamp((x + 110) / 220) * (HW - 1.01), v = clamp((-z - 25) / 135) * (HH - 1.01), i = floor(u), j = floor(v), a = u - i, b = v - j, h = (p, q) => D.h[q * HW + p]; return (h(i, j) * (1 - a) * (1 - b) + h(i + 1, j) * a * (1 - b) + h(i, j + 1) * (1 - a) * b + h(i + 1, j + 1) * a * b) / 65535 * 72 - 14; };
+export const relief = (D) => (x, z) => { const u = clamp((x + 110) / 220) * (HW - 1.01), v = clamp((-z - 25) / 135) * (HH - 1.01), i = floor(u), j = floor(v), a = u - i, b = v - j, h = (p, q) => D.h[q * HW + p]; return (h(i, j) * (1 - a) * (1 - b) + h(i + 1, j) * a * (1 - b) + h(i, j + 1) * (1 - a) * b + h(i + 1, j + 1) * a * b) / 65535 * 72 - 14; };
+export const height = relief(D);
 
 // Warme Lichter: Dorf, Festung, Schiff (x, y, z, Stärke)
 const WARM = [[12.5, -4.4, -45.2, 5], [18.4, -4.2, -49, 5], [-16, 2, -73.5, 16], [-1.5, -5.6, -47, 1.6]];
@@ -50,8 +53,8 @@ function built(U) {
       float up=k.w>1.5&&k.w<2.5?.22:.62; float s=smoothstep(up,up+.16,N.y+(nz-.5)*.7+(f-.5)*.25); c=mix(c,vec3(.80,.86,.93)*(.92+.12*f),s*(k.w>2.5?.8:1.));
       float sh=smoothstep(.2,.6,texture2D(tN,luv(p)).b); c=lit(c,N,p,max(sh,smoothstep(-5.,3.,p.y)),(.7+.3*smoothstep(-8.,-4.,p.y))); gl_FragColor=vec4(air(c,p),1.); }` });
 }
-const tag = (g, k, c = [0, 0, 0]) => { if (g.index) g = g.toNonIndexed(); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); const a = new Float32Array(g.attributes.position.count * 4); for (let i = 0; i < a.length; i += 4) { a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; a[i + 3] = k; } g.setAttribute('kind', new T.BufferAttribute(a, 4)); return g; };
-const box = (w, h, d, x, y, z, ry = 0) => new T.BoxGeometry(w, h, d).translate(0, h / 2, 0).rotateY(ry).translate(x, y, z);
+export const tag = (g, k, c = [0, 0, 0]) => { if (g.index) g = g.toNonIndexed(); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); const a = new Float32Array(g.attributes.position.count * 4); for (let i = 0; i < a.length; i += 4) { a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; a[i + 3] = k; } g.setAttribute('kind', new T.BufferAttribute(a, 4)); return g; };
+export const box = (w, h, d, x, y, z, ry = 0) => new T.BoxGeometry(w, h, d).translate(0, h / 2, 0).rotateY(ry).translate(x, y, z);
 
 // Tannenzweig als Textur: Nadeln beidseitig, oben Schnee
 let twigTex; const twig = () => { if (twigTex) return twigTex; const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); let s = 5; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;

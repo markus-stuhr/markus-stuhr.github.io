@@ -4,8 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stoneify, NOISE, noiseTex } from './shaders.js';
 import { props, Fig } from './figures.js';
 import { buildDragon, horn } from './dragon.js';
-import { TAU, clamp, sm, hash, noise, fbm, emit, many, cone, colossus, placeColossus, basalt, lavafall, crystals, clump, chain, link, cage, bats, abyss } from './scenery.js';
+import { TAU, clamp, sm, hash, noise, fbm, emit, many, cone, colossus, placeColossus, basalt, lavafall, crystals, clump, chain, link, cage, bats } from './scenery.js';
 import { vista } from './fjord.js';
+import { abyss } from './kluft.js';
 import { rnd } from './clock.js';
 
 export const FLOOR = -1.2, WARM = 0xff8a35, GREEN = 0x3dff86;
@@ -94,7 +95,7 @@ function hoard(G, H, low) {
   const h = (x, z, r) => { const o = sm(12.6, 14.5, r); return o * (noise(x * 0.35, 0, z * 0.35) * 0.32 + noise(x * 1.1, 3, z * 1.1) * 0.14 + 0.1 - 1.35 * sm(1.5, 0.75, chan(x, z))) + sm(22.5, 26, r) * 1.6 * (z < -13 && abs(x) < 17 ? 0 : 1); };
   const hot = 'totalEmissiveRadiance += vec3(1.,.24,.04)*(smoothstep(-1.15,-1.75,vGv.y)*1.5';
   ground(G, emit(rock(0x6b5850, { vc: true, cracks: 1.2, scale: 0.7 }), hot + ');'), h, (k, y) => k.setHSL(0.05, 0.16, 0.42 + clamp(y) * 0.2));
-  shell(G, emit(rock(0x5d463f, { scale: 0.45, bump: 0.09, cracks: 0 }), hot + '+smoothstep(6.,-1.5,vGv.y)*.12*(.6+gvF(vGv*.8))); if(vGv.z*gTurn<0.&&vGv.y>-1.&&abs(vGv.x)<16.5+(gvF(vec3(1.,vGv.y*.35,2.))-.5)*5.-max(0.,vGv.y-7.)*.6&&vGv.y<14.-vGv.x*vGv.x*.024+(gvF(vec3(vGv.x*.4,5.,5.))-.5)*5.) discard;', { gTurn: H.turnU }), { amp: 3 });
+  shell(G, emit(rock(0x5d463f, { scale: 0.45, bump: 0.09, cracks: 0 }), hot + '+smoothstep(6.,-1.5,vGv.y)*.12*(.6+gvF(vGv*.8))); if(vGv.z*gTurn<0.&&vGv.y>-1.){ float eg=min(16.5+(gvF(vec3(1.,vGv.y*.35,2.))-.5)*5.+(gvF(vec3(3.,vGv.y*1.6,2.))-.5)*1.2-max(0.,vGv.y-7.)*.6-abs(vGv.x),14.-vGv.x*vGv.x*.024+(gvF(vec3(vGv.x*.4,5.,5.))-.5)*5.+(gvF(vec3(vGv.x*1.7,5.,8.))-.5)*1.1-vGv.y); if(eg>0.) discard; totalEmissiveRadiance+=vec3(.42,.12,.025)*(smoothstep(-.6,0.,eg)*.7+smoothstep(-2.4,0.,eg)*.2)*(.4+gvF(vGv*1.7)); }', { gTurn: H.turnU }), { amp: 3 });
   abyss(G, H, T0, low);
   const lava = new T.Mesh(new T.PlaneGeometry(54, 54).rotateX(-PI / 2), new T.ShaderMaterial({ uniforms: { time: T0, tNoise: { value: noiseTex } }, vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
     fragmentShader: `varying vec3 w; uniform float time; ${NOISE} void main(){ vec2 p=w.xz; vec2 f=vec2(gvF(vec3(p*.35,time*.05)),gvF(vec3(p*.35+9.,time*.05))); float n=gvF(vec3(p*.75+f*3.+time*vec2(.06,.04),time*.08)); float v=abs(gvF(vec3(p*1.3+f*2.,time*.06+4.))-.5);
