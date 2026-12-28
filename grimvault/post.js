@@ -23,11 +23,11 @@ export class Post {
       invPV: { value: new T.Matrix4() }, shM: { value: moon.shadow.matrix }, cam: { value: new T.Vector3() }, time: { value: 0 },
       L: { value: arr(() => new T.Vector4(0, -99, 0, 1)) }, LC: { value: arr(() => new T.Color(0)) },
       mP: { value: new T.Vector3() }, mD: { value: new T.Vector3() }, mC: { value: new T.Color(0x8fb0ff) }, mCos: { value: Math.cos(moon.angle) },
-      dens: { value: 1 }, seed: { value: 0 }, amb: { value: new T.Color(0x070c14) },
+      dens: { value: 1 }, amb: { value: new T.Color(0x070c14) },
     };
     this.fogQ = quad(this.fog, /* glsl */`
       #include <packing>
-      varying vec2 vUv; uniform sampler2D tDepth,tShadow; uniform mat4 invPV,shM; uniform vec3 cam,mP,mD,mC,amb; uniform float time,mCos,dens,seed;
+      varying vec2 vUv; uniform sampler2D tDepth,tShadow; uniform mat4 invPV,shM; uniform vec3 cam,mP,mD,mC,amb; uniform float time,mCos,dens;
       uniform vec4 L[NL]; uniform vec3 LC[NL];
       ${NOISE}
       // 4x4-Raster: jedes 4x4-Feld enthält alle 16 Versätze genau einmal, die Glättung danach hebt es restlos auf
@@ -42,7 +42,8 @@ export class Post {
       void main(){
         float d=texture2D(tDepth,vUv).x; vec4 w=invPV*vec4(vUv*2.-1.,d*2.-1.,1.); w.xyz/=w.w;
         vec3 rd=w.xyz-cam; float tm=length(rd); rd/=tm; tm=min(tm,58.);
-        float st=tm/float(STEPS), j=fract(bay(gl_FragCoord.xy)+seed);
+        float st=tm/float(STEPS), j=bay(gl_FragCoord.xy); // steht still: jedes Bild neu gewürfelt würde der Nebel zappeln
+        
         float tr=1.; vec3 sc=vec3(0.);
         for(int i=0;i<STEPS;i++){ vec3 p=cam+rd*st*(float(i)+j); float dn=density(p); 
           vec3 li=amb;
@@ -88,8 +89,8 @@ export class Post {
         c*=expo; c=mix(c,c*vec3(.86,.98,1.16),smoothstep(.35,.0,dot(c,vec3(.33)))); c=aces(c*.92);
         c=pow(c,vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.5); { float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,.93); } 
         c*=1.-smoothstep(.12,.62,r2)*(.55+.25*cine);
-        c+=(fract(sin(dot(gl_FragCoord.xy+mod(time*61.,97.),vec2(12.9898,78.233)))*43758.5453)-.5)*.028;
-        c=mix(c,flash.rgb,flash.a); gl_FragColor=vec4(c*(1.-fade),1.); }`);
+        c+=(fract(sin(dot(gl_FragCoord.xy+mod(time*61.,97.),vec2(12.9898,78.233)))*43758.5453)-.5)*GRAIN;
+        c=mix(c,flash.rgb,flash.a); gl_FragColor=vec4(c*(1.-fade),1.); }`, { GRAIN: low ? '.006' : '.016' });
     this.moonT = new T.Vector3();
   }
   resize(w, h, dpr) {
@@ -108,7 +109,7 @@ export class Post {
     fog.cam.value.setFromMatrixPosition(camera.matrixWorld);
     fog.mP.value.setFromMatrixPosition(moon.matrixWorld);
     fog.mD.value.copy(this.moonT.setFromMatrixPosition(moon.target.matrixWorld)).sub(fog.mP.value).normalize();
-    fog.time.value = f.time.value = time; fog.seed.value = (time * 7.13) % 1;
+    fog.time.value = f.time.value = time;
     c.near.value = camera.near; c.far.value = camera.far;
     r.setRenderTarget(this.fogRT); this.fogQ.render(r);
     this.b.near.value = camera.near; this.b.far.value = camera.far; r.setRenderTarget(this.fogB); this.blurQ.render(r);

@@ -196,13 +196,14 @@ const tell = () => say('menu', { cfg: { ...cfg }, resume: !!store.get('game')?.p
 // ---------- Schleife ----------
 const lookM = new T.Vector3(0, 1.4, 0);
 function step(dt, real) {
+  fogK = 1 - Math.exp(-real * 2);
   clock.real += real; tick(dt); fx.step(dt); for (const F of figs.values()) F.step(dt); hall.dim += ((dir.on ? 0.42 : 1) - hall.dim) * Math.min(1, real * 6); post.fog.dens.value = (0.45 + hall.dim * 0.55) * hall.dens; hall.focus = dir.on ? dir.look : null; hall.step(real, clock.real);
   marks.visible = !dir.on;
   if (dir.on) { dir.step(clock.skip ? dt : Math.max(dt, real * 0.4)); post.c.focus.value = dir.focus; post.c.dof.value = dir.dof; battle.occlude(); hall.occlude(camera.position, dir.look); } else if (!started) { const a = Math.sin(clock.real * 0.07) * 0.75 + 0.55, n = camera.aspect < 0.8 ? 19 : 14.5; camera.position.set(Math.sin(a) * n, 3.1 + Math.sin(clock.real * 0.11) * 1.1, Math.cos(a) * n); camera.lookAt(lookM); hall.occlude(camera.position, lookM); } else { if (!flying) orbit(real); hall.occlude(camera.position, ctl.target); }
   const s = fx.shakeAmt * fx.shakeAmt * (dir.on ? 0.55 : 0.3); if (s > 1e-4 && (dir.on || !flying)) { shk.set(rnd(-s, s), rnd(-s, s), rnd(-s, s)); camera.position.add(shk); } else shk.set(0, 0, 0); camera.updateMatrixWorld();
 }
-const shk = new T.Vector3(), fogL = [];
-function draw() { hall.mode(dir.on || battle.key.intensity > 0.01 || fx.lights.some((l) => l.intensity > 0.01), battle.M); fogL.forEach(({ l, k, r }, i) => { post.fog.L.value[i].set(l.position.x, l.position.y, l.position.z, r); post.fog.LC.value[i].copy(l.color).multiplyScalar(l.intensity * k); }); hall.shadows(); renderer.info.reset(); post.render(clock.real); camera.position.sub(shk); }
+const shk = new T.Vector3(), fogL = [], fogI = []; let fogK = 1; // Feuerschein im Nebel folgt den Flammen nur träge
+function draw() { hall.mode(dir.on || battle.key.intensity > 0.01 || fx.lights.some((l) => l.intensity > 0.01), battle.M); fogL.forEach(({ l, k, r }, i) => { post.fog.L.value[i].set(l.position.x, l.position.y, l.position.z, r); const I = i < hall.fog.length ? (fogI[i] = (fogI[i] ?? l.intensity) + (l.intensity - (fogI[i] ?? l.intensity)) * fogK) : l.intensity; post.fog.LC.value[i].copy(l.color).multiplyScalar(I * k); }); hall.shadows(); renderer.info.reset(); post.render(clock.real); camera.position.sub(shk); }
 const flush = async (n = 14) => { for (let i = 0; i < n; i++) await null; };
 // n Schritte ohne Bildausgabe, für Überspringen und Tests
 async function pump(sec, d = 1 / 40) { for (let x = 0; x < sec; x += d) { step(d * clock.scale, d); await flush(); } }
