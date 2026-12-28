@@ -47,7 +47,9 @@ function assemble(base, parts, extra) {
   });
   const add = (g, m, tag) => { const s = new T.SkinnedMesh(g, m); s.userData.tag = tag; s.boundingSphere = new T.Sphere(new T.Vector3(0, 1.1, 0), 2.6); root.add(s); s.bind(skel, new T.Matrix4()); };
   for (const e of byMat.values()) add(mergeGeometries(e.l), e.eye ? new T.MeshBasicMaterial({ color: new T.Color(0x49ff8f).multiplyScalar(4) }) : new T.MeshStandardMaterial({ map: e.map, roughness: 0.62, metalness: 0.08 }), e.eye ? 'eye' : 'tex');
-  if (extra) { const r = royal(extra, bi); add(r.body, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12, side: T.DoubleSide }), 'cloth'); add(r.glow, new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(3, 3, 3) }), 'glow'); }
+  if (extra) {
+    const head = [...byMat.values()].flatMap((e) => e.l).map((q) => new T.Mesh(q, new T.MeshBasicMaterial({ side: T.DoubleSide }))), ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), hair = (x, z) => { ray.set(new T.Vector3(x, 4, z), down); return ray.intersectObjects(head)[0]?.point.y ?? 0; };
+    const r = royal(extra, bi, hair); if (r.crown) add(r.crown, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.72, emissive: 0x2a1600 }), 'crown'); add(r.body, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12, side: T.DoubleSide }), 'cloth'); add(r.glow, new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(3, 3, 3) }), 'glow'); }
   return root;
 }
 

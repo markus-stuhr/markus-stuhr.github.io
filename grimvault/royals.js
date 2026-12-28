@@ -61,7 +61,39 @@ function crown(bi, y, r, { gold, gem, cap, spikes = 8, tall = 0.24, arches = tru
   return o;
 }
 
-export function royal(kind, bi) {
+// Kronen der Lebenden: Der untere Rand folgt der Frisur (hair liefert deren Höhe), der obere bleibt eben. So liegt der Reif auf, statt im Haar zu stecken
+const outline = (p, w, h) => { const s = new T.Shape(); s.moveTo(-p[0][0] * w, 0); for (const [x, y, cx, cy] of p.slice(1)) cx === undefined ? s.lineTo(-x * w, y * h) : s.quadraticCurveTo(-cx * w, cy * h, -x * w, y * h); const q = p.slice(0, -1), n = p.length; for (let i = n - 1; i > 0; i--) { const [, , cx, cy] = p[i], [x, y] = p[i - 1]; cx === undefined ? s.lineTo(x * w, y * h) : s.quadraticCurveTo(cx * w, cy * h, x * w, y * h); } s.closePath(); return new T.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, -0.011); };
+const LILY = [[0.34, 0], [0.2, 0.3, 0.2, 0.12], [0.98, 0.42, 0.62, 0.2], [0.72, 0.66, 1.18, 0.66], [0.3, 0.52, 0.52, 0.52], [0, 1, 0.42, 0.78]], CROSS = [[0.34, 0], [0.16, 0.42], [0.72, 0.3], [0.72, 0.82], [0.2, 0.68], [0.34, 1.05], [0, 1.05]], LEAF = [[0.62, 0], [0.62, 0.34, 0.4, 0.14], [0, 1, 0.5, 0.62]];
+function regalia(bi, hair, { r, z, gem, points, arches }) {
+  const o = [], N = 72, gold = 0xffb52e, m4 = new T.Matrix4(), put = (g, c) => o.push(rigid(bi, 'head', g.index ? g : g, c)), H = [];
+  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; H.push(Math.max(...[-0.02, 0.02, 0.05].map((d) => hair(Math.sin(a) * (r + d), Math.cos(a) * (r + d) + z)))); }
+  // Scheitel überbrücken: erst Höchst-, dann Tiefstwert der Nachbarn, danach glätten
+  const near = (A, f, w) => A.map((_, i) => f(...Array.from({ length: 2 * w + 1 }, (_, k) => A[(i + k - w + N) % N]))), full = near(near(H, Math.max, 7), Math.min, 7);
+  const soft = full.map((_, i) => { let s = 0; for (let k = -4; k <= 4; k++) s += full[(i + k + N) % N]; return s / 9 - 0.03; }), low = [...soft].sort((a, b) => a - b)[N >> 1], top = Math.max(...soft) + 0.15;
+  // Querschnitt des Reifs: [Abstand nach außen, Höhe 0 bis 1]
+  const S = [[-0.02, 0], [0.018, -0.03], [0.05, 0.02], [0.056, 0.12], [0.03, 0.22], [0.024, 0.5], [0.03, 0.78], [0.056, 0.88], [0.05, 0.98], [0.018, 1.03], [-0.02, 1], [-0.024, 0.5]], P = [], I = [], n = S.length;
+  for (let i = 0; i < N; i++) for (const [d, t] of S) { const a = i / N * Math.PI * 2, y0 = Math.max(soft[i], low - 0.06); P.push(Math.sin(a) * (r + d), y0 + (top - y0) * t, Math.cos(a) * (r + d) + z); }
+  for (let i = 0; i < N; i++) for (let k = 0; k < n; k++) { const a = i * n + k, b = i * n + (k + 1) % n, c = (i + 1) % N * n + k, d = (i + 1) % N * n + (k + 1) % n; I.push(a, c, b, b, c, d); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); put(g, gold);
+  const at = (geo, a, d, y, lean = 0) => geo.applyMatrix4(m4.makeRotationFromEuler(new T.Euler(lean, a, 0, 'YXZ'))).translate(Math.sin(a) * (r + d), y, Math.cos(a) * (r + d) + z);
+  const K = points.length; points.forEach(([kind, w, h, jewel], i) => {
+    const a = i / K * Math.PI * 2, mid = (soft[Math.round(i / K * N) % N] + top) / 2, half = a + Math.PI / K;
+    put(at(outline({ lily: LILY, cross: CROSS, leaf: LEAF }[kind], w, h), a, 0.018, top - 0.01, 0.12), gold);
+    if (jewel) put(at(new T.SphereGeometry(0.026, 12, 9).scale(1, 1, 0.7), a, 0.034 + h * (kind === 'cross' ? 0.066 : 0.045), top + h * (kind === 'cross' ? 0.55 : 0.36), 0.12), jewel);
+    if (kind === 'leaf') put(at(new T.SphereGeometry(0.03, 12, 9), a, 0.02 + h * 0.12, top + h + 0.012), 0xfff4e2);
+    put(at(new T.CylinderGeometry(0.046, 0.05, 0.02, 14).rotateX(Math.PI / 2), a, 0.03, mid), gold); put(at(new T.OctahedronGeometry(0.036, 1).scale(1, 1, 0.75), a, 0.044, mid), gem);
+    put(at(new T.SphereGeometry(0.022, 10, 8), half, 0.032, (soft[Math.round((i + 0.5) / K * N) % N] + top) / 2), 0xfff4e2);
+  });
+  if (arches) {
+    const pk = top + 0.27; for (const q of [Math.PI / 4, Math.PI * 0.75]) { const c = new T.CatmullRomCurve3([-1, -0.98, -0.72, -0.34, 0, 0.34, 0.72, 0.98, 1].map((s) => new T.Vector3(Math.sin(q) * s * (r + 0.01), top - 0.02 + [0, 0.1, 0.235, 0.275, 0.25, 0.275, 0.235, 0.1, 0][Math.round((s < 0 ? 4 - [0, 0.34, 0.72, 0.98, 1].indexOf(-s) : 4 + [0, 0.34, 0.72, 0.98, 1].indexOf(s)))], Math.cos(q) * s * (r + 0.01) + z))); put(new T.TubeGeometry(c, 40, 0.024, 8), gold);
+      for (let i = 1; i < 12; i++) { if (i === 6) continue; const p = c.getPoint(i / 12), e = new T.Vector3(p.x, (p.y - top) * 0.8, p.z - z).normalize(); put(new T.SphereGeometry(0.019, 8, 6).translate(p.x + e.x * 0.022, p.y + e.y * 0.022, p.z + e.z * 0.022), 0xfff4e2); } }
+    put(new T.SphereGeometry(0.062, 18, 14).translate(0, pk + 0.02, z), gold); put(new T.TorusGeometry(0.062, 0.011, 8, 22).rotateX(Math.PI / 2).translate(0, pk + 0.02, z), 0xfff4e2); put(outline(CROSS, 0.075, 0.15).translate(0, pk + 0.07, z), gold); put(new T.OctahedronGeometry(0.022, 1).translate(0, pk + 0.15, z + 0.018), gem);
+  }
+  return mergeGeometries(o.map((q) => { const f = q.index ? q.toNonIndexed() : q; f.deleteAttribute('uv'); return f; }));
+}
+
+export function royal(kind, bi, hair) {
+  let crownG = null;
   const o = [], glow = [], put = (x) => o.push(cloth(bi, x));
   const gold = 0xc98f1e, trim = (base, col, w = 0.07) => (t) => (t > 1 - w || t < 0.03 ? C(col) : C(base).multiplyScalar(0.75 + 0.25 * t));
   if (kind === 'wk') {
@@ -72,12 +104,11 @@ export function royal(kind, bi) {
     // Königsmantel mit Hermelinbesatz
     put({ profile: [[0.34, 1.24], [0.5, 1.02], [0.56, 0.6], [0.72, 0.03]], rows: 30, seg: 64, arc: 3.7, mid: Math.PI, folds: 11, depth: 0.09, sz: 0.95, z0: -0.05, color: side, weight: wCape });
     put({ profile: [[0.24, 1.37], [0.47, 1.35], [0.56, 1.25], [0.6, 1.1], [0.54, 1.02]], rows: 14, seg: 44, folds: 9, depth: 0.05, sz: 0.88, z0: -0.05, color: ermine, weight: only('chest') });
-    o.push(rigid(bi, 'chest', new T.SphereGeometry(0.075, 14, 10).scale(1, 1, 0.5).translate(0, 1.07, 0.48), gold), rigid(bi, 'chest', new T.OctahedronGeometry(0.05).translate(0, 1.07, 0.52), 0xd01f2f));
     // Voller weißer Bart
     const b = new T.SphereGeometry(1, 28, 22), p = b.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = Math.max(0, -y), w = 0.33 * (1 - d * 0.55) * (1 + 0.07 * Math.sin(Math.atan2(x, z) * 13)); p.setXYZ(i, x * w, 1.36 + y * (y < 0 ? 0.42 : 0.14), 0.36 + z * 0.15 + d * 0.05); }
     b.computeVertexNormals(); o.push(rigid(bi, 'head', b, 0xcfc9bd));
-    o.push(...crown(bi, 2.12, 0.5, { gold, gem: 0xd01f2f, cap: 0x15338c, z: 0.085 }));
+    crownG = regalia(bi, hair, { r: 0.355, z: 0, gem: 0xe01028, arches: true, points: Array.from({ length: 8 }, (_, i) => (i % 2 ? ['lily', 0.085, 0.17] : ['cross', 0.085, 0.17, 0x2a62ff])) });
   }
   if (kind === 'wq') {
     const blue = 0x2450c8, white = 0xdfe4f2, dress = (t, s, a) => { const f = Math.abs(((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return t > 0.93 ? C(gold) : f < 0.4 + t * 0.12 ? (f > 0.35 + t * 0.12 ? C(gold) : C(white)) : C(blue).multiplyScalar(0.75 + 0.3 * t); };
@@ -87,7 +118,7 @@ export function royal(kind, bi) {
     put({ profile: [[0.2, 1.26], [0.29, 1.21], [0.35, 1.12]], rows: 8, seg: 44, sz: 0.8, color: (t) => (t > 0.78 || t < 0.1 ? C(gold) : C(white)), weight: only('chest') });
     put({ profile: [[0.33, 1.2], [0.46, 0.9], [0.66, 0.4], [0.95, 0.02], [1.15, 0.015]], rows: 28, seg: 52, arc: 2.5, mid: Math.PI, folds: 9, depth: 0.07, sz: 1.05, color: (t, s) => (t > 0.94 || s < 0.05 || s > 0.95 ? C(gold) : C(0x122a78)), weight: wCape });
     for (const [q, b] of [[1, 'upperarml'], [-1, 'upperarmr']]) o.push(rigid(bi, b, new T.SphereGeometry(0.17, 20, 14).scale(1, 0.95, 0.95).translate(q * 0.32, 1.1, 0), blue), rigid(bi, b, new T.TorusGeometry(0.115, 0.025, 8, 20).rotateY(Math.PI / 2).translate(q * 0.46, 1.1, 0), gold));
-    o.push(...crown(bi, 2.05, 0.47, { gold, gem: 0x49b6ff, cap: 0x1c3fa6, spikes: 10, tall: 0.3, arches: false, z: 0.085 }));
+    crownG = regalia(bi, hair, { r: 0.315, z: 0, gem: 0x2aa0ff, points: Array.from({ length: 10 }, (_, i) => { const f = [0.3, 0.2, 0.24, 0.17, 0.2, 0.17][Math.min(i, 10 - i)]; return i % 2 ? ['leaf', 0.06, f] : ['lily', 0.1, f, i ? 0 : 0xff3a6a]; }) });
     glow.push(rigid(bi, 'chest', new T.OctahedronGeometry(0.06).translate(0, 1.13, 0.31), 0x59b8ff));
   }
   if (kind === 'bk') {
@@ -115,5 +146,5 @@ export function royal(kind, bi) {
     o.push(...crown(bi, 2.02, 0.33, { gold: 0x2b2630, gem: 0x3dff8b, spikes: 11, tall: 0.62, arches: false, jag: 0.8 }));
     glow.push(rigid(bi, 'chest', new T.OctahedronGeometry(0.065).translate(0, 1.13, 0.31), 0x3dff8b));
   }
-  return { body: mergeGeometries(o.map((g) => { g.deleteAttribute('uv'); return g; })), glow: mergeGeometries(glow.length ? glow : [rigid(bi, 'chest', new T.OctahedronGeometry(0.001), 0)]) };
+  return { crown: crownG, body: mergeGeometries(o.map((g) => { g.deleteAttribute('uv'); return g; })), glow: mergeGeometries(glow.length ? glow : [rigid(bi, 'chest', new T.OctahedronGeometry(0.001), 0)]) };
 }
