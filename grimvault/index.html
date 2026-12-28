@@ -33,7 +33,7 @@ h1{font:600 clamp(68px,10vw,124px)/.82 var(--g);margin:0 0 14px;letter-spacing:-
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg.t{grid-template-columns:repeat(3,auto);justify-content:start}
 .seg button{text-align:left}.seg button b{display:block;font:600 25px/1.1 var(--g)}.seg button span{color:var(--dim);font-size:15px}
 .seg .sel{border-color:var(--gold);background:rgba(217,164,65,.17)}.seg .sel[data-v=w]{border-color:var(--live);background:rgba(80,130,230,.22)}.seg .sel[data-v=b]{border-color:var(--dead);background:rgba(50,170,100,.18)}
-select{width:100%;background:#0d1016}
+select{width:100%;appearance:none;-webkit-appearance:none;padding-right:38px;background:#0d1016 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23e9dfc6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center}
 [data-mode=two] .ai,[data-mode=demo] .ai{display:none}
 .act{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
 .main{background:var(--gold);color:#1a1206;border-color:var(--gold);font:600 26px/1 var(--g);padding:12px 24px}.main:hover{background:#eebb5a}
@@ -53,7 +53,7 @@ select{width:100%;background:#0d1016}
 /* Kampf */
 .lb{position:fixed;left:0;right:0;height:11vh;background:#000;z-index:4;transition:transform .45s cubic-bezier(.3,.9,.3,1);pointer-events:none}.lb.a{top:0;transform:translateY(-101%)}.lb.b{bottom:0;transform:translateY(101%)}.cine .lb{transform:none}
 #skipT{position:fixed;bottom:calc(5.5vh - 11px);right:22px;z-index:5;color:var(--dim);font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none}.cine #skipT{opacity:1}
-#fade{position:fixed;inset:0;background:#000;opacity:0;transition:opacity .18s;pointer-events:none;z-index:3}.skip #fade{opacity:1}
+#fade{position:fixed;inset:0;background:#000;opacity:0;transition:opacity .18s;pointer-events:none;z-index:3}.skip #fade,#fade.on{opacity:1}
 #vs{position:fixed;left:5vw;bottom:calc(11vh + 22px);z-index:5;display:flex;align-items:center;gap:18px;opacity:0;transform:translateX(-24px);transition:.4s;pointer-events:none;text-shadow:0 2px 12px #000}
 #vs.on{opacity:1;transform:none}#vsA{font:600 clamp(34px,5vw,58px)/.95 var(--g)}#vsB{font:500 clamp(22px,3vw,32px)/1.1 var(--g);color:var(--ink)}#vs[data-a=w] #vsA,#vs[data-a=b] #vsB{color:#a9c9ff}#vs[data-a=b] #vsA,#vs[data-a=w] #vsB{color:#86f0b2}
 #vsR{color:var(--gold);font-size:18px;min-height:25px}
@@ -61,7 +61,7 @@ select{width:100%;background:#0d1016}
 #d20:not(.done) svg{animation:ro .35s linear infinite}@keyframes ro{to{transform:rotate(120deg)}}#d20.crit svg{fill:#5d1210;stroke:#ff9a4a;filter:drop-shadow(0 0 14px #ff5a2a)}
 .dlg{position:fixed;inset:0;display:none;place-content:center;text-align:center;gap:16px;background:rgba(4,5,9,.6);z-index:6;padding:20px}.dlg.on{display:grid}
 .dlg h2{font:600 clamp(48px,9vw,104px)/.95 var(--g);margin:0;color:#f3e7cd}#end[data-c=w] h2{color:#b9d3ff}#end[data-c=b] h2{color:#a9f3c7}.dlg .act{justify-content:center;margin:4px 0}.dlg p{margin:0;font-size:20px}#promo h2{font-size:46px}#promo button{font:600 24px var(--g);background:var(--panel)}
-@media(max-width:700px){#start{background:rgba(4,5,9,.72)}#start p{font-size:18px;margin-bottom:20px}.seg.t{grid-template-columns:1fr}.seg.t button{text-align:center}#status{font-size:22px}.lost{font-size:18px}.lb{height:15vh}#vs{bottom:calc(15vh + 14px);gap:12px}#d20{width:64px;height:70px}#d20 b{font-size:23px}#skipT{bottom:calc(7.5vh - 11px)}#fights{padding:9px 10px;font-size:15px}}
+@media(max-width:700px){#start{background:rgba(4,5,9,.72)}#start p{font-size:18px;margin-bottom:20px}.seg.t{justify-content:stretch}.seg.t button{text-align:center;padding-left:8px;padding-right:8px}#status{font-size:22px}.lost{font-size:18px}.lb{height:15vh}#vs{bottom:calc(15vh + 14px);gap:12px}#d20{width:64px;height:70px}#d20 b{font-size:23px}#skipT{bottom:calc(7.5vh - 11px)}#fights{padding:9px 10px;font-size:15px}}
 @media(prefers-reduced-motion:reduce){#banner.on{animation-duration:2s;animation-timing-function:linear}#d20:not(.done) svg{animation:none}}
 .cred a{color:inherit}
 </style>
@@ -73,6 +73,7 @@ select{width:100%;background:#0d1016}
 <section id="start"><div id="opts">
   <h1>Grimvault</h1><p data-t="sub"></p>
   <div class="row"><span class="lab" data-t="mode"></span><div class="seg t"><button data-set="mode" data-v="ai" data-t="ai"></button><button data-set="mode" data-v="two" data-t="two"></button><button data-set="mode" data-v="demo" data-t="demo"></button></div></div>
+  <div class="row"><span class="lab" data-t="place"></span><div class="seg t p"><button data-set="place" data-v="vault" data-t="p_vault"></button><button data-set="place" data-v="hoard" data-t="p_hoard"></button><button data-set="place" data-v="ice" data-t="p_ice"></button></div></div>
   <div class="row ai"><span class="lab" data-t="side"></span><div class="seg"><button data-set="side" data-v="w"><b data-t="side_w"></b><span data-t="sideD_w"></span></button><button data-set="side" data-v="b"><b data-t="side_b"></b><span data-t="sideD_b"></span></button></div></div>
   <div class="row ai"><label class="lab" for="level" data-t="level"></label><select id="level"><option value="0" data-t="l0"></option><option value="1" data-t="l1"></option><option value="2" data-t="l2"></option><option value="3" data-t="l3"></option><option value="4" data-t="l4"></option><option value="5" data-t="l5"></option><option value="6" data-t="l6"></option><option value="7" data-t="l7"></option></select></div>
   <div class="act"><button class="main" id="go"></button><button id="resume" data-t="resume" hidden></button></div>

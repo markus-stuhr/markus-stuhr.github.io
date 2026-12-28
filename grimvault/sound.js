@@ -14,7 +14,7 @@ class Snd {
     this.load('crystal-cave').then(() => { const s = c.createBufferSource(); s.buffer = this.buf['crystal-cave']; s.loop = true; this.mus = c.createGain(); this.mus.gain.value = 0; this.mus.gain.linearRampToValueAtTime(0.26, c.currentTime + 4); s.connect(this.mus); this.mus.connect(this.out); this.mus.connect(this.wet); s.start(); });
     // Grundton und Wind der Gruft
     this.dr = c.createGain(); this.dr.gain.value = 0.05; this.dr.connect(this.out); for (const f of [36.7, 55, 55.4]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const l = c.createBiquadFilter(); l.frequency.value = 130; o.connect(l).connect(this.dr); o.start(); }
-    const w = c.createBufferSource(); w.buffer = nb; w.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 380; bp.Q.value = 2.5; const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.09; lg.gain.value = 180; lfo.connect(lg).connect(bp.frequency); lfo.start(); const wg = c.createGain(); wg.gain.value = 0.035; w.connect(bp).connect(wg).connect(this.out); w.start();
+    const w = c.createBufferSource(); w.buffer = nb; w.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 380; bp.Q.value = 2.5; const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.09; lg.gain.value = 180; lfo.connect(lg).connect(bp.frequency); lfo.start(); const wg = this.wg = c.createGain(); this.bp = bp; wg.gain.value = 0.035; w.connect(bp).connect(wg).connect(this.out); w.start(); if (this.P) this.place(this.P);
   }
   async load(n) { try { this.buf[n] = await this.c.decodeAudioData(await (await fetch(new URL(`audio/${n}.mp3`, import.meta.url))).arrayBuffer()); } catch (e) { console.warn('Ton fehlt', n); } }
   mute(m) { this.muted = m; localStorage.setItem('grimvault.muted', m ? '1' : '0'); if (this.c) this.out.gain.setTargetAtTime(m ? 0 : 0.9, this.c.currentTime, 0.05); }
@@ -30,6 +30,9 @@ class Snd {
   tone(f0, f1, dur, v, type = 'sine', at = 0.02) {
     if (!this.c) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(this.out); g.connect(this.wet); o.start(); o.stop(t + dur + 0.05);
   }
+  // Grundklang des Ortes: Wind und Brummen
+  place(P) { this.P = P; if (!this.c) return; const t = this.c.currentTime; this.wg.gain.setTargetAtTime(P.wind[0], t, 0.6); this.bp.frequency.setTargetAtTime(P.wind[1], t, 0.6); this.dr.gain.setTargetAtTime(P.drone, t, 0.6); }
+  roar() { for (const [f, k] of [[92, 1], [61, 1.3], [138, 0.6]]) this.tone(f, f * 0.42, 2.3, 0.2 * k, 'sawtooth', 0.3); this.noise(2.4, 260, 900, 0.5, { q: 0.7, at: 0.25 }); setTimeout(() => this.noise(2, 500, 2400, 0.5, { q: 0.5, at: 0.3 }), 650); }
   swoosh(h = 0) { this.noise(h ? 0.38 : 0.26, h ? 350 : 700, h ? 1100 : 2600, 0.5, { q: 1.4, at: 0.55 }); }
   boom(v = 0.8) { this.tone(110, 28, 0.9, v); this.noise(0.7, 900, 60, v * 0.6, { type: 'lowpass', at: 0.02 }); }
   charge(d = 1.2, dark) { for (const m of dark ? [1, 1.06, 1.5] : [1, 1.25, 1.5]) this.tone((dark ? 90 : 180) * m, (dark ? 260 : 720) * m, d, 0.07, dark ? 'sawtooth' : 'triangle', d * 0.8); this.noise(d, 400, 4200, 0.14, { q: 4, at: 0.9 }); }

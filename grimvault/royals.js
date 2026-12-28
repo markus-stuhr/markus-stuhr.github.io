@@ -71,13 +71,13 @@ export function royal(kind, bi) {
     put({ profile: [[0.365, 0.76], [0.385, 0.72], [0.365, 0.67]], rows: 4, color: () => C(gold), weight: only('hips') });
     // Königsmantel mit Hermelinbesatz
     put({ profile: [[0.34, 1.24], [0.5, 1.02], [0.56, 0.6], [0.72, 0.03]], rows: 30, seg: 64, arc: 3.7, mid: Math.PI, folds: 11, depth: 0.09, sz: 0.95, z0: -0.05, color: side, weight: wCape });
-    put({ profile: [[0.24, 1.32], [0.38, 1.29], [0.5, 1.16], [0.53, 1.04], [0.47, 0.99]], rows: 12, seg: 44, folds: 9, depth: 0.05, sz: 0.88, color: ermine, weight: only('chest') });
+    put({ profile: [[0.24, 1.37], [0.47, 1.35], [0.56, 1.25], [0.6, 1.1], [0.54, 1.02]], rows: 14, seg: 44, folds: 9, depth: 0.05, sz: 0.88, z0: -0.05, color: ermine, weight: only('chest') });
     o.push(rigid(bi, 'chest', new T.SphereGeometry(0.075, 14, 10).scale(1, 1, 0.5).translate(0, 1.07, 0.48), gold), rigid(bi, 'chest', new T.OctahedronGeometry(0.05).translate(0, 1.07, 0.52), 0xd01f2f));
     // Voller weißer Bart
     const b = new T.SphereGeometry(1, 28, 22), p = b.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = Math.max(0, -y), w = 0.33 * (1 - d * 0.55) * (1 + 0.07 * Math.sin(Math.atan2(x, z) * 13)); p.setXYZ(i, x * w, 1.36 + y * (y < 0 ? 0.42 : 0.14), 0.36 + z * 0.15 + d * 0.05); }
     b.computeVertexNormals(); o.push(rigid(bi, 'head', b, 0xcfc9bd));
-    o.push(...crown(bi, 1.98, 0.37, { gold, gem: 0xd01f2f, cap: 0x15338c }));
+    o.push(...crown(bi, 2.12, 0.5, { gold, gem: 0xd01f2f, cap: 0x15338c, z: 0.085 }));
   }
   if (kind === 'wq') {
     const blue = 0x2450c8, white = 0xdfe4f2, dress = (t, s, a) => { const f = Math.abs(((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return t > 0.93 ? C(gold) : f < 0.4 + t * 0.12 ? (f > 0.35 + t * 0.12 ? C(gold) : C(white)) : C(blue).multiplyScalar(0.75 + 0.3 * t); };
@@ -87,7 +87,7 @@ export function royal(kind, bi) {
     put({ profile: [[0.2, 1.26], [0.29, 1.21], [0.35, 1.12]], rows: 8, seg: 44, sz: 0.8, color: (t) => (t > 0.78 || t < 0.1 ? C(gold) : C(white)), weight: only('chest') });
     put({ profile: [[0.33, 1.2], [0.46, 0.9], [0.66, 0.4], [0.95, 0.02], [1.15, 0.015]], rows: 28, seg: 52, arc: 2.5, mid: Math.PI, folds: 9, depth: 0.07, sz: 1.05, color: (t, s) => (t > 0.94 || s < 0.05 || s > 0.95 ? C(gold) : C(0x122a78)), weight: wCape });
     for (const [q, b] of [[1, 'upperarml'], [-1, 'upperarmr']]) o.push(rigid(bi, b, new T.SphereGeometry(0.17, 20, 14).scale(1, 0.95, 0.95).translate(q * 0.32, 1.1, 0), blue), rigid(bi, b, new T.TorusGeometry(0.115, 0.025, 8, 20).rotateY(Math.PI / 2).translate(q * 0.46, 1.1, 0), gold));
-    o.push(...crown(bi, 1.99, 0.31, { gold, gem: 0x49b6ff, spikes: 10, tall: 0.3, arches: false }));
+    o.push(...crown(bi, 2.05, 0.47, { gold, gem: 0x49b6ff, cap: 0x1c3fa6, spikes: 10, tall: 0.3, arches: false, z: 0.085 }));
     glow.push(rigid(bi, 'chest', new T.OctahedronGeometry(0.06).translate(0, 1.13, 0.31), 0x59b8ff));
   }
   if (kind === 'bk') {
