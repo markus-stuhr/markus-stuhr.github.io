@@ -1,18 +1,10 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Engine } from './engine.js';
+import { think } from './levels.js';
 
 // ---------- Gegner ----------
-// Unterhalb von UCI_Elo 1320 schwächen wir über geringe Tiefe + Zufall aus den Top-Zügen.
-const LEVELS = [
-  { name: 'Einsteiger', elo: '≈ 400', depth: 1, multipv: 5, rnd: 0.6 },
-  { name: 'Gelegenheitsspieler', elo: '≈ 700', depth: 2, multipv: 4, rnd: 0.35 },
-  { name: 'Hobbyspieler', elo: '≈ 1000', depth: 5, multipv: 3, rnd: 0.15, skill: 3 },
-  { name: 'Vereinsspieler', elo: '1350', limit: 1350, movetime: 400 },
-  { name: 'Fortgeschritten', elo: '1600', limit: 1600, movetime: 500 },
-  { name: 'Experte', elo: '1900', limit: 1900, movetime: 700 },
-  { name: 'Meister', elo: '2300', limit: 2300, movetime: 900 },
-  { name: 'Stockfish', elo: '3000+', movetime: 1500 },
-];
+// Spielstärke je Stufe: levels.js (gemeinsam mit /grimvault)
+const LEVELS = ['Einsteiger', 'Gelegenheitsspieler', 'Hobbyspieler', 'Vereinsspieler', 'Fortgeschritten', 'Experte', 'Meister', 'Stockfish'].map((name, i) => ({ name, no: `Stufe ${i + 1}` }));
 
 // ---------- Zugbewertung ----------
 const CLS = {
@@ -225,18 +217,13 @@ async function playMove(uci, byPlayer) {
 }
 
 async function computerMove() {
-  const g = gen, L = LEVELS[G.level];
+  const g = gen;
   G.thinking = true; refresh();
   const t0 = performance.now();
-  const opts = {
-    multipv: L.multipv || 1, depth: L.depth, movetime: L.movetime,
-    options: { 'UCI_LimitStrength': !!L.limit, 'UCI_Elo': L.limit || 1500, 'Skill Level': L.skill ?? 20 },
-  };
   const fen = G.fens[n()];
-  const r = await opponent.go(fen, opts);
+  // Partieverlauf mitgeben, damit Zugwiederholungen erkannt werden
+  const uci = await think(opponent, G.fens[0] + (n() ? ' moves ' + G.ucis.slice(0, n()).join(' ') : ''), G.level);
   if (g !== gen || G.fens[n()] !== fen) return;
-  let uci = r.best;
-  if (L.rnd && r.lines.length > 1 && Math.random() < L.rnd) uci = r.lines[1 + Math.floor(Math.random() * (r.lines.length - 1))].pv[0];
   const wait = 450 - (performance.now() - t0);
   if (wait > 0) await new Promise((res) => setTimeout(res, wait));
   if (g !== gen || G.fens[n()] !== fen) return;
@@ -633,7 +620,7 @@ function renderPlayers() {
   const accMe = G.over ? accuracyOf(me) : null, accOp = G.over ? accuracyOf(me === 'w' ? 'b' : 'w') : null;
   const fmt = (a) => (a != null ? `<span class="acc-mini">${a.toFixed(1).replace('.', ',')} %</span>` : '');
   $('plBottom').innerHTML = `${me === 'w' ? '♔' : '♚'} ${esc(playerName || 'Du')} ${fmt(accMe)}`;
-  $('plTop').innerHTML = `${me === 'w' ? '♚' : '♔'} ${L.name} <span class="acc-mini">(${L.elo})</span> ${fmt(accOp)} ${G.thinking ? '<span class="thinking">denkt …</span>' : ''}`;
+  $('plTop').innerHTML = `${me === 'w' ? '♚' : '♔'} ${L.name} <span class="acc-mini">(${L.no})</span> ${fmt(accOp)} ${G.thinking ? '<span class="thinking">denkt …</span>' : ''}`;
 }
 
 function refresh() {
@@ -686,7 +673,7 @@ $('optLive').onchange = () => { try { localStorage.setItem('chess.live', $('optL
 try { if (localStorage.getItem('chess.live') === '0') $('optLive').checked = false; } catch {}
 
 // Neue Partie
-$('levels').innerHTML = LEVELS.map((l, i) => `<label><input type="radio" name="level" value="${i}"><b>${l.name}</b><span>Elo ${l.elo}</span></label>`).join('');
+$('levels').innerHTML = LEVELS.map((l, i) => `<label><input type="radio" name="level" value="${i}"><b>${l.name}</b><span>${l.no}</span></label>`).join('');
 let lastLevel = 2;
 try { lastLevel = +(localStorage.getItem('chess.level') ?? 2); } catch {}
 $('levels').querySelectorAll('input')[lastLevel].checked = true;

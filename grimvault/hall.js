@@ -104,14 +104,16 @@ export function buildHall(scene, low) {
     for (let i = 0; i < n; i++) { const { l } = fire[turn++ % fire.length], p = l.userData.p; if (p) { const t = H.now + p.x; l.position.set(p.x + Math.sin(t * 7.3) * 0.05, p.y + Math.sin(t * 9.7 + 1) * 0.06, p.z + Math.sin(t * 8.1 + 2) * 0.05); } l.shadow.needsUpdate = true; }
   };
   const iron = new T.MeshStandardMaterial({ color: 0x25211f, roughness: 0.55, metalness: 0.8 });
+  // Schalen auf hohen Säulen: Das Licht steht deutlich über den Figuren, sonst werden die Schatten endlos lang
+  const UPB = 3.6, pil = new T.LatheGeometry([[0.62, 0], [0.62, 0.22], [0.5, 0.3], [0.36, 0.42], [0.3, 0.7], [0.26, UPB - 0.55], [0.3, UPB - 0.42], [0.46, UPB - 0.24], [0.5, UPB - 0.12], [0.5, UPB], [0, UPB]].map((p) => new T.Vector2(...p)), 8);
   for (const [x, z] of [[-11.2, 9.6], [11.2, 9.6], [-11.2, -9.6], [11.2, -9.6]]) {
     const G = new T.Group(), c = z > 0 ? WARM : GREEN;
-    const bowl = new T.Mesh(new T.LatheGeometry([[0.05, 0], [0.42, 0.1], [0.66, 0.36], [0.72, 0.52], [0.62, 0.5], [0.4, 0.3], [0, 0.26]].map((p) => new T.Vector2(...p)), 20), iron); bowl.position.y = 1.75;
-    const coal = new T.Mesh(new T.SphereGeometry(0.55, 12, 6).scale(1, 0.35, 1), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(1.6) })); coal.position.y = 2.12; G.add(bowl, coal);
-    for (let i = 0; i < 3; i++) { const l = new T.Mesh(new T.CylinderGeometry(0.045, 0.06, 2.3, 6), iron), a = i * Math.PI * 2 / 3; l.position.set(Math.sin(a) * 0.42, 1.02, Math.cos(a) * 0.42); l.rotation.set(-Math.cos(a) * 0.28, 0, Math.sin(a) * 0.28); G.add(l); }
+    const bowl = new T.Mesh(new T.LatheGeometry([[0.05, 0], [0.42, 0.1], [0.66, 0.36], [0.72, 0.52], [0.62, 0.5], [0.4, 0.3], [0, 0.26]].map((p) => new T.Vector2(...p)), 20), iron); bowl.position.y = UPB + 0.62;
+    const coal = new T.Mesh(new T.SphereGeometry(0.55, 12, 6).scale(1, 0.35, 1), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(1.6) })); coal.position.y = UPB + 0.99; const col = new T.Mesh(pil, st(0x5d5a58)); col.receiveShadow = true; G.add(bowl, coal, col);
+    for (let i = 0; i < 3; i++) { const l = new T.Mesh(new T.CylinderGeometry(0.045, 0.06, 0.95, 6), iron), a = i * Math.PI * 2 / 3; l.position.set(Math.sin(a) * 0.36, UPB + 0.45, Math.cos(a) * 0.36); l.rotation.set(Math.cos(a) * 0.2, 0, -Math.sin(a) * 0.2); G.add(l); }
     G.position.set(x, FLOOR, z); G.traverse((o) => { if (o.isMesh) o.castShadow = o !== coal; }); G.userData.c = new T.Vector3(x, 0.8, z); scene.add(G); H.occ.push(G);
-    H.flames.push([x, FLOOR + 2.75, z, 1.35, c], [x + 0.2, FLOOR + 2.6, z + 0.1, 0.95, c], [x - 0.2, FLOOR + 2.6, z - 0.1, 0.9, c]);
-    const l = new T.PointLight(c, 150, 26, 1.75); l.position.set(x * 0.94, FLOOR + 3.7, z * 0.94); l.userData.i = z > 0 ? 170 : 130; scene.add(l); H.braziers.push(l); H.fog.push({ l, k: 0.032, r: 13 }); H.cast(l, low ? 512 : 768, 0.5); l.userData.p = l.position.clone();
+    H.flames.push([x, FLOOR + UPB + 1.62, z, 1.35, c], [x + 0.2, FLOOR + UPB + 1.47, z + 0.1, 0.95, c], [x - 0.2, FLOOR + UPB + 1.47, z - 0.1, 0.9, c]);
+    const l = new T.PointLight(c, 150, 26, 1.75); l.position.set(x * 0.94, FLOOR + UPB + 3.8, z * 0.94); l.userData.i = z > 0 ? 170 : 130; scene.add(l); H.braziers.push(l); H.fog.push({ l, k: 0.032, r: 13 }); H.cast(l, low ? 512 : 768, 0.5); l.userData.p = l.position.clone();
   }
   const gate = new T.PointLight(GREEN, 170, 24, 1.7); gate.position.set(0, 3, -22.5); gate.userData.i = 170; scene.add(gate); H.fog.push({ l: gate, k: 0.03, r: 14 }); H.braziers.push(gate);
 

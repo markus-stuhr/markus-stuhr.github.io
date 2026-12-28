@@ -81,7 +81,7 @@ export function figMat(src, u, { local = 1, stone = false, cloth = false } = {})
     inject(s, 'vGv', `vGv = position*${local.toFixed(2)};`);
     if (cloth) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cloth; uniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        transformed += vec3(sin(uTime*1.7+position.y*4.+position.x*3.),0.,cos(uTime*1.4+position.x*5.+position.y*3.))*cloth*.022;`)
+        transformed += vec3(sin(uTime*1.+position.y*4.+position.x*3.),0.,cos(uTime*.8+position.x*5.+position.y*3.))*cloth*.022;`)
       // Saum legt sich auf das Feld: alles unter 7 cm wird weich zusammengeschoben und kommt nie unter die Oberfläche
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         { float wy=(modelMatrix*vec4(transformed,1.)).y; const float H=.07;

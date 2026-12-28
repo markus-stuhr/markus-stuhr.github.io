@@ -136,7 +136,7 @@ export class Fig {
     if (type === 'n') {
       this.horse = clone(tpl['h' + color]); this.horse.scale.setScalar(HS); this.hm = new T.AnimationMixer(this.horse); this.root.add(this.horse);
       this.horse.updateMatrixWorld(true); this.body.position.set(0, 0.98, 0.02); this.root.add(this.body); this.root.updateMatrixWorld(true);
-      bones(this.horse).Torso2.attach(this.body); this.h = 2.5; this.hplay('Idle', { start: rnd(3) }); this.riding = true;
+      bones(this.horse).Torso2.attach(this.body); this.h = 2.5; this.hplay('Idle', { start: rnd(3), speed: 0.5 }); this.riding = true;
     } else this.root.add(this.body);
     this.root.traverse((o) => {
       if (!o.isMesh) return; const t = o.userData.tag; o.castShadow = t !== 'glow' && t !== 'eye'; o.receiveShadow = o.castShadow;
@@ -150,7 +150,7 @@ export class Fig {
   // Stoß in Weltrichtung d mit Stärke k
   jolt(d, k = 1) { const y = this.root.rotation.y, c = Math.cos(y), s = Math.sin(y), lx = d.x * c - d.z * s, lz = d.x * s + d.z * c, w = this.type === 'r' ? 0.5 : 1; this.vx += lz * k * 6 * w; this.vz -= lx * k * 6 * w; }
   // Kampfhaltung
-  guard(fade = 0.22) { if (this.dead) return; if (this.riding) { this.play('Idle_A', { loop: true, fade }); this.hplay('Idle'); } else this.play({ p: 'Melee_Unarmed_Idle', k: 'Melee_2H_Idle', r: 'Melee_Unarmed_Idle', b: 'Idle_A', q: 'Idle_B', n: 'Idle_A' }[this.type], { loop: true, fade }); }
+  guard(fade = 0.22) { if (this.dead) return; if (this.riding) { this.play('Idle_A', { loop: true, fade, speed: 0.6 }); this.hplay('Idle', { speed: 0.6 }); } else this.play({ p: 'Melee_Unarmed_Idle', k: 'Melee_2H_Idle', r: 'Melee_Unarmed_Idle', b: 'Idle_A', q: 'Idle_B', n: 'Idle_A' }[this.type], { loop: true, fade, speed: 0.7 }); }
   clip(n) {
     if (!this.riding) return clips[n];
     return upper[n] || (upper[n] = new T.AnimationClip(n, clips[n].duration, [...clips[n].tracks.filter((t) => /^(spine|chest|head|upperarm|lowerarm|wrist|hand)/.test(t.name)), ...clips.Sit_Chair_Idle.tracks.filter((t) => /^(root|hips|upperleg|lowerleg|foot|toes)/.test(t.name))]));
@@ -160,7 +160,7 @@ export class Fig {
     if (this.act && this.act !== a) a.crossFadeFrom(this.act, fade, false); a.play(); this.act = a; this.cur = n; return a.getClip().duration / speed;
   }
   hplay(n, { loop = true, fade = 0.2, speed = 1, start = 0 } = {}) { const a = this.hm.clipAction(tpl.hclips[n]); a.reset(); a.setLoop(loop ? T.LoopRepeat : T.LoopOnce, Infinity); a.clampWhenFinished = true; a.timeScale = speed; a.time = start; a.setEffectiveWeight(1); if (this.hact && this.hact !== a) a.crossFadeFrom(this.hact, fade, false); a.play(); this.hact = a; }
-  idle(rand) { if (this.dead) return; const n = pick(IDLE[this.key]); this.play(n, { loop: true, fade: 0.3, speed: rnd(0.8, 1.05) * (this.type === 'r' ? 0.55 : 1), start: rand ? rnd(1) : 0 }); if (this.riding) this.hplay('Idle', { start: rnd(3) }); }
+  idle(rand) { if (this.dead) return; const n = pick(IDLE[this.key]); this.play(n, { loop: true, fade: 0.3, speed: rnd(0.4, 0.52) * (this.type === 'r' ? 0.7 : 1), start: rand ? rnd(1) : 0 }); if (this.riding) this.hplay('Idle', { start: rnd(3), speed: 0.5 }); }
   step(dt) {
     this.u.uTime.value = clock.now; this.soft.forEach((b, i) => b.quaternion.copy(this.raw[i])); this.mixer.update(this.frozen ? 0 : dt); this.soft.forEach((b, i) => this.raw[i].copy(b.quaternion));
     if (this.jx || this.jz || this.vx || this.vz || this.lean) { const h = Math.min(dt, 0.04); this.vx += (-95 * this.jx - 10 * this.vx) * h; this.vz += (-95 * this.jz - 10 * this.vz) * h; this.jx = Math.max(-0.8, Math.min(0.8, this.jx + this.vx * h)); this.jz = Math.max(-0.7, Math.min(0.7, this.jz + this.vz * h)); this.soft.forEach((b, i) => b.quaternion.premultiply(_q.setFromEuler(_e.set((this.jx + this.lean) * JW[i], 0, this.jz * JW[i])))); }

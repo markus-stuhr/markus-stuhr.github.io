@@ -2,6 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Engine } from '../chess/engine.js';
+import { think } from '../chess/levels.js';
 import { clock, tick, tween, wait, ease, cancelAll, rnd } from './clock.js';
 import { loadFigures, Fig, COL } from './figures.js';
 import { buildHall, sq, toSq } from './hall.js';
@@ -26,8 +27,6 @@ const figs = new Map(), dir = new Director(camera); let hall, fx, post, battle, 
 // ---------- Spielstand ----------
 let game = new Chess(), busy = true, sel = null, legal = [], epoch = 0, started = false, over = false;
 const cfg = Object.assign({ side: 'w', mode: 'ai', level: 2, fights: 'full' }, store.get('cfg', {}));
-const LEVELS = [
-  { d: 1, r: 0.6, m: 5 }, { d: 2, r: 0.35, m: 4 }, { d: 5, r: 0.15, m: 3, o: { 'Skill Level': 3 } }, { d: 0, t: 300, elo: 1350 }, { t: 400, elo: 1600 }, { t: 600, elo: 1900 }, { t: 800, elo: 2300 }, { t: 1500 }];
 let engine;
 
 function resize() {
@@ -104,8 +103,8 @@ async function play(m) {
 }
 async function next() {
   const e = epoch; busy = !human(); status(); if (cfg.mode === 'two' && started && view !== game.turn()) { view = game.turn(); await fly(homeView(), 1.3); if (e !== epoch) return; } if (!busy) return;
-  const L = LEVELS[cfg.mode === 'demo' ? 4 : cfg.level], t0 = performance.now(), o = { ...(L.o || { 'Skill Level': 20 }), UCI_LimitStrength: !!L.elo, ...(L.elo ? { UCI_Elo: L.elo } : {}) };
-  let best; try { engine ||= new Engine(); const r = await engine.go(game.fen(), { depth: L.d, movetime: L.t, multipv: L.m || 1, options: o }); best = r.best; if (L.r && Math.random() < L.r && r.lines.length) best = r.lines[Math.floor(rnd(r.lines.length))].pv[0]; } catch (x) { console.warn('Engine', x); const m = game.moves({ verbose: true }); const k = m[Math.floor(rnd(m.length))]; best = k.from + k.to + (k.promotion || ''); }
+  const t0 = performance.now(), h = game.history({ verbose: true }), pos = h.length ? h[0].before + ' moves ' + h.map((m) => m.from + m.to + (m.promotion || '')).join(' ') : game.fen();
+  let best; try { engine ||= new Engine(); best = await think(engine, pos, cfg.mode === 'demo' ? 5 : cfg.level); } catch (x) { console.warn('Engine', x); const m = game.moves({ verbose: true }); const k = m[Math.floor(rnd(m.length))]; best = k.from + k.to + (k.promotion || ''); }
   await new Promise((r) => setTimeout(r, Math.max(0, 500 - (performance.now() - t0)))); if (e !== epoch || !best) return; play({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] });
 }
 async function finish() {

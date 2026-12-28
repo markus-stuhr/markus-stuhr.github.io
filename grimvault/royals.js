@@ -83,8 +83,8 @@ export function royal(kind, bi) {
     const blue = 0x2450c8, white = 0xdfe4f2, dress = (t, s, a) => { const f = Math.abs(((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return t > 0.93 ? C(gold) : f < 0.4 + t * 0.12 ? (f > 0.35 + t * 0.12 ? C(gold) : C(white)) : C(blue).multiplyScalar(0.75 + 0.3 * t); };
     put({ profile: [[0.27, 0.76], [0.33, 0.62], [0.47, 0.36], [0.6, 0.14], [0.72, 0.02]], rows: 32, seg: 88, folds: 15, depth: 0.075, sz: 0.94, color: dress, weight: wSkirt(0.5) });
     put({ profile: [[0.2, 1.24], [0.33, 1.13], [0.34, 0.98], [0.275, 0.78], [0.285, 0.73]], rows: 14, color: (t, s, a) => (t > 0.9 ? C(gold) : Math.abs(a) < 0.3 * (1 - t) + 0.05 ? C(white) : C(blue)), weight: wTorso });
-    // Stehkragen und Schleppe
-    put({ profile: [[0.5, 1.62], [0.4, 1.38], [0.28, 1.17]], rows: 10, seg: 36, arc: 3.3, mid: Math.PI, folds: 9, depth: 0, sz: 1, wave: 0, color: (t, s) => (t < 0.12 || s < 0.04 || s > 0.96 ? C(gold) : C(white)), weight: only('chest') });
+    // Flacher Schulterkragen (bleibt unter dem Haar, ein Stehkragen schneidet hinein) und Schleppe
+    put({ profile: [[0.2, 1.26], [0.29, 1.21], [0.35, 1.12]], rows: 8, seg: 44, sz: 0.8, color: (t) => (t > 0.78 || t < 0.1 ? C(gold) : C(white)), weight: only('chest') });
     put({ profile: [[0.33, 1.2], [0.46, 0.9], [0.66, 0.4], [0.95, 0.02], [1.15, 0.015]], rows: 28, seg: 52, arc: 2.5, mid: Math.PI, folds: 9, depth: 0.07, sz: 1.05, color: (t, s) => (t > 0.94 || s < 0.05 || s > 0.95 ? C(gold) : C(0x122a78)), weight: wCape });
     for (const [q, b] of [[1, 'upperarml'], [-1, 'upperarmr']]) o.push(rigid(bi, b, new T.SphereGeometry(0.17, 20, 14).scale(1, 0.95, 0.95).translate(q * 0.32, 1.1, 0), blue), rigid(bi, b, new T.TorusGeometry(0.115, 0.025, 8, 20).rotateY(Math.PI / 2).translate(q * 0.46, 1.1, 0), gold));
     o.push(...crown(bi, 1.99, 0.31, { gold, gem: 0x49b6ff, spikes: 10, tall: 0.3, arches: false }));
@@ -106,11 +106,11 @@ export function royal(kind, bi) {
     put({ profile: [[0.24, 0.78], [0.28, 0.62], [0.4, 0.34], [0.56, 0.12], [0.74, -0.02]], rows: 34, seg: 96, folds: 17, depth: 0.12, sz: 0.94, tatter: 0.26, color: (t, s, a) => { const f = Math.abs(((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return (f < 0.3 + t * 0.2 ? C(cr) : C(bl)).multiplyScalar(1.1 - t * 0.5); }, weight: wSkirt(0.45) });
     put({ profile: [[0.2, 1.25], [0.31, 1.12], [0.31, 0.96], [0.24, 0.8], [0.26, 0.73]], rows: 14, color: (t, s, a) => (t > 0.88 ? C(0x7c5a24) : Math.abs(a) < 0.25 ? C(cr) : C(bl)), weight: wTorso });
     // Gezackter Fledermauskragen
-    const g = cloth(bi, { profile: [[0.74, 1.86], [0.5, 1.45], [0.27, 1.17]], rows: 12, seg: 48, arc: 3.4, mid: Math.PI, sz: 1, color: (t, s, a) => (Math.cos((s - 0.5) * Math.PI * 12) > 0.86 ? C(0x7c5a24) : C(cr).multiplyScalar(0.4 + t * 0.6)), weight: only('chest') });
+    const g = cloth(bi, { profile: [[0.84, 1.86], [0.66, 1.46], [0.57, 1.2], [0.36, 1.02]], rows: 12, seg: 48, arc: 3.4, mid: Math.PI, sz: 1, color: (t, s, a) => (Math.cos((s - 0.5) * Math.PI * 12) > 0.86 ? C(0x7c5a24) : C(cr).multiplyScalar(0.4 + t * 0.6)), weight: only('chest') });
     const p = g.attributes.position; for (let i = 0; i <= 48; i++) for (let j = 0; j < 6; j++) { const k = j * 49 + i; p.setY(k, p.getY(k) - (1 - j / 6) * 0.3 * (1 - Math.abs(Math.cos((i / 48 - 0.5) * Math.PI * 6)))); } g.computeVertexNormals(); o.push(g);
     put({ profile: [[0.33, 1.2], [0.48, 0.9], [0.7, 0.4], [1.0, 0.02], [1.22, 0.015]], rows: 30, seg: 64, arc: 2.6, mid: Math.PI, folds: 11, depth: 0.12, sz: 1.05, tatter: 0.12, color: (t) => C(bl).lerp(C(cr), 0.25 * (1 - t)), weight: wCape });
     // Bleiches, strähniges Haar
-    put({ profile: [[0.3, 2.12], [0.49, 1.92], [0.52, 1.6], [0.47, 1.2], [0.42, 0.85]], rows: 22, seg: 72, arc: 3.9, mid: Math.PI, folds: 23, depth: 0.12, sz: 0.98, tatter: 0.35, color: (t, s, a) => C(0xb9c4bd).multiplyScalar(0.55 + 0.4 * Math.abs(Math.cos(a * 11.5))), weight: (x, y) => [['head', Math.max(0.15, Math.min(1, (y - 0.9) / 0.5))], ['chest', Math.max(0, 1 - (y - 0.9) / 0.5)]] });
+    put({ profile: [[0.3, 2.12], [0.49, 1.92], [0.51, 1.6], [0.45, 1.35], [0.38, 1.08]], rows: 22, seg: 72, arc: 3.9, mid: Math.PI, folds: 23, depth: 0.12, sz: 0.98, tatter: 0.35, color: (t, s, a) => C(0xb9c4bd).multiplyScalar(0.55 + 0.4 * Math.abs(Math.cos(a * 11.5))), weight: (x, y) => [['head', Math.max(0.15, Math.min(1, (y - 0.9) / 0.5))], ['chest', Math.max(0, 1 - (y - 0.9) / 0.5)]] });
     for (const [q, b] of [[1, 'lowerarml'], [-1, 'lowerarmr']]) o.push(rigid(bi, b, new T.CylinderGeometry(0.1, 0.24, 0.32, 18, 4, true).rotateZ(q * Math.PI / 2).translate(q * 0.6, 1.08, 0), bl));
     o.push(...crown(bi, 2.02, 0.33, { gold: 0x2b2630, gem: 0x3dff8b, spikes: 11, tall: 0.62, arches: false, jag: 0.8 }));
     glow.push(rigid(bi, 'chest', new T.OctahedronGeometry(0.065).translate(0, 1.13, 0.31), 0x3dff8b));
