@@ -234,7 +234,7 @@ addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Escap
 function sync_ui() { document.querySelectorAll('[data-set]').forEach((b) => b.classList.toggle('sel', String(cfg[b.dataset.set]) === b.dataset.v)); $('#level').value = cfg.level; $('#opts').dataset.mode = cfg.mode; const F = { full: 'fFull', short: 'fShort', off: 'fOff' }; $('#fights').textContent = t(F[cfg.fights]); $('#mute').classList.toggle('off', snd.muted); $('#mute').setAttribute('aria-pressed', snd.muted); $('#go').textContent = t(cfg.mode === 'demo' ? 'goDemo' : 'go_' + cfg.place); }
 document.querySelectorAll('[data-set]').forEach((b) => { b.onclick = () => { snd.wake(); snd.play('click', 0.4); if (b.dataset.set === 'place') { if (cfg.place !== b.dataset.v) goPlace(b.dataset.v); store.set('cfg', cfg); } else cfg[b.dataset.set] = b.dataset.v; sync_ui(); }; });
 $('#level').onchange = (e) => { cfg.level = +e.target.value; };
-$('#go').onclick = () => { snd.wake(); start(); }; $('#resume').onclick = () => { snd.wake(); const s = store.get('game'); Object.assign(cfg, s.cfg, { place: cfg.place }); sync_ui(); start(s.pgn); };
+$('#go').onclick = () => { snd.wake(); start(); }; $('#resume').onclick = () => { snd.wake(); const s = store.get('game'); Object.assign(cfg, s.cfg, { place: cfg.place, fights: cfg.fights }); sync_ui(); start(s.pgn); };
 $('#again').onclick = () => start(); $('#menu').onclick = $('#new').onclick = () => menu();
 $('#undo').onclick = undo; $('#home').onclick = () => { if (!dir.on && !flying) { touched = true; homing = 0.3; } };
 $('#mute').onclick = () => { snd.wake(); snd.mute(!snd.muted); sync_ui(); }; $('#fights').onclick = () => { cfg.fights = { full: 'short', short: 'off', off: 'full' }[cfg.fights]; store.set('cfg', cfg); sync_ui(); };
