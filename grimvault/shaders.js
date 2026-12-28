@@ -74,6 +74,37 @@ export function stoneify(mat, { scale = 1, bump = 0.05, dark = 0.5, sat = 0.55, 
   return mat;
 }
 
+// Drachenhaut: überlappende Schuppen auf dem Rücken, breite Platten am Bauch, feine Rillen auf Horn
+export function scaly(mat) {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.tNoise = { value: noiseTex };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 sk; varying vec4 vSk; varying vec3 vSp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSk=sk; vSp=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSk; varying vec3 vSp; float skH=0., skE=0.; ${NOISE}${BUMP}
+      vec3 scl(vec2 c){ vec3 o=vec3(0.,1.,0.); for(int k=1;k>=0;k--){ float w=floor(c.y)-float(k); float x=c.x+.5*mod(w,2.); vec2 q=vec2(fract(x)-.5,c.y-w); float e=1.-length(q/vec2(.60,1.72)); if(e>0.){ o=vec3((.30+.42*q.y/1.72+.22*(1.-abs(q.x)*2.))*smoothstep(0.,.22,e),smoothstep(0.,.20,e),fract(sin(dot(vec2(floor(x),w),vec2(12.98,78.23)))*4375.85)); break; } } return o; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float n=gvF(vSp*1.6), fw=max(fwidth(vSk.x),fwidth(vSk.y)), fd=(1.-smoothstep(.28,.75,fw))*(vSk.w>.5?clamp(vSk.w*2.-1.,0.,1.):1.); if(vSk.w>.5){ vec3 q=scl(vSk.xy); float py=vSk.y*.30, pf=fract(py), pl=smoothstep(0.,.10,pf)*smoothstep(1.,.93,pf); float bl=smoothstep(.35,.65,vSk.z);
+            skH=mix(q.x,(.35+.5*pf)*pl,bl)*fd; skE=mix(q.y,pl,bl); diffuseColor.rgb*=mix(1.,mix(.34,1.,skE),.06+.94*fd)*mix(.72+.62*q.z*fd+.18*(1.-fd),.86+.28*pf,bl)*(.85+.75*n); diffuseColor.rgb+=vec3(.16,.045,.012)*(1.-bl)*q.x*fd*(.4+n); }
+          else { float g=gvN(vSp*9.); skH=g*.25*fd; skE=1.; diffuseColor.rgb*=.72+.42*n+.14*g; } }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.85,roughnessFactor-.08*skH,skE);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=gvBump(normal,vViewPosition,skH,.075);');
+  };
+  mat.customProgramCacheKey = () => 'schuppen'; return mat;
+}
+// Flughaut: Adern, dunkler Ansatz an den Fingern, in der Mitte scheint das Licht durch
+export function membrane(mat) {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.tNoise = { value: noiseTex };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 sk; varying vec4 vSk; varying vec3 vSp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSk=sk; vSp=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSk; varying vec3 vSp; float wT=0., wH=0.; ${NOISE}${BUMP}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float u=vSk.x, v=vSk.y, n=gvF(vSp*.9), m=gvF(vSp*3.); float a=abs(gvF(vec3(u*6.+n*.8,v*1.5,vSk.z*5.))-.5), b=abs(gvF(vec3(u*15.+m*.6,v*5.,vSk.z*5.+2.))-.5); float vein=max(smoothstep(.06,.0,a)*.8,smoothstep(.05,0.,b)*.22)*smoothstep(0.,.15,v); float mid=smoothstep(0.,.22,u)*smoothstep(1.,.78,u); float fold=sin(u*26.+n*7.)*.5+.5;
+          wT=mid*(.45+.75*n)*(1.-.75*vein)*smoothstep(1.,.93,v); wH=vein*.55+fold*.22*mid+m*.25; diffuseColor.rgb*=(.45+.6*n+.2*fold)*(1.-.38*vein)*mix(.6,1.,mid); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=.35+1.9*wT;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=gvBump(normal,vViewPosition,wH,.10);');
+  };
+  mat.customProgramCacheKey = () => 'flughaut'; return mat;
+}
+
 // Figuren: Gegenlicht-Saum, Aufblitzen bei Treffern und Auflösen mit Glutkante
 export function figMat(src, u, { local = 1, stone = false, cloth = false } = {}) {
   const m = src.clone();
