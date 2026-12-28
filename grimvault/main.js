@@ -38,8 +38,10 @@ let engine;
 // Ort wechseln: Kulisse, Licht, Nebel, Spiegelungen und Klang
 let pmrem, envRT;
 function setPlace(key, first) {
-  if (!hall.has(key)) key = 'vault'; if (hall.key === key) return; hall.setPlace(key); const P = hall.P; hall.step(0.01, clock.real || 1);
-  post.fog.mC.value.set(P.fogC); post.fog.amb.value.set(P.amb); scene.environmentIntensity = P.env; mirror(); snd.place(P); face();
+  if (!hall.has(key)) key = 'vault'; if (hall.key === key) return; hall.setPlace(key); hall.step(0.01, clock.real || 1); dress();
+}
+function dress() {
+  const P = hall.P; post.fog.mC.value.set(P.fogC); post.fog.amb.value.set(P.amb); scene.environmentIntensity = P.env; mirror(); snd.place(P); face();
 }
 // Spiegelungen aus der leeren Kulisse neu aufnehmen
 function mirror() {
@@ -49,8 +51,28 @@ function mirror() {
 }
 // Drache und Polarlicht liegen immer gegenüber vom Spieler; zu zweit bleibt der Ort stehen
 function face() { if (hall.face(started && cfg.mode !== 'two' && view === 'b' ? -1 : 1)) mirror(); }
-let swap = 0;
-function goPlace(key) { cfg.place = key; const n = ++swap, f = $('#fade'); f.classList.add('on'); say('busy', { on: true }); setTimeout(() => { if (n !== swap) return; setPlace(key); requestAnimationFrame(() => requestAnimationFrame(() => { f.classList.remove('on'); say('busy', { on: false }); })); }, 200); }
+// Shader der neuen Kulisse parallel übersetzen, für Brett- und Kampflicht. Ohne das wartet das erste Bild auf dem iPhone mehrere Sekunden
+let warming = false, moving = null;
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+async function warm() {
+  const old = renderer.getRenderTarget(); renderer.setRenderTarget(post.rt); // Ausgabeformat gehört zum Shader
+  for (const fight of [true, false]) { hall.mode(fight); renderer.compile(scene, camera); }
+  renderer.setRenderTarget(old); const t0 = performance.now();
+  while (performance.now() - t0 < 20000 && renderer.info.programs.some((p) => !p.isReady())) await nap(15);
+  hold();
+}
+// Fertige Shader nie freigeben: sonst übersetzt three sie bei jedem Neuaufstellen und bei jeder Rückkehr an einen Ort noch einmal.
+// Nur eingebaute Materialien: ShaderMaterial bekommt bei jedem Neubau eine neue Nummer im Schlüssel und würde sich ansammeln
+function hold() { for (const p of renderer.info.programs) if (!p.held && !/^\d/.test(p.cacheKey)) { p.held = true; p.usedTimes++; } }
+async function travel(key) { warming = true; try { hall.setPlace(key); hall.step(0.01, clock.real || 1); await warm(); dress(); } finally { warming = false; } }
+// Ort mit Blende wechseln. Wer währenddessen noch einmal wählt, landet am zuletzt gewählten Ort
+function goPlace(key) {
+  cfg.place = hall.has(key) ? key : 'vault'; $('#fade').classList.add('on'); say('busy', { on: true });
+  return moving ??= (async () => {
+    try { await nap(200); while (hall.key !== cfg.place) await travel(cfg.place); await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), nap(300)]); }
+    finally { moving = null; $('#fade').classList.remove('on'); say('busy', { on: false }); }
+  })();
+}
 
 // Auflösung setzen, ohne die Kamera zu bewegen (auch beim automatischen Nachregeln)
 function fit() {
@@ -159,6 +181,7 @@ let bT; function banner(s) { const b = $('#banner'); b.textContent = s; b.classL
 
 function halt() { epoch++; cancelAll(); fx.clear(); battle.reset(); dir.on = false; flying = false; ctl.enabled = started; post.c.dof.value = 0; sel = null; legal = []; last = null; over = false; $('#end').classList.remove('on'); $('#promo').classList.remove('on'); $('#vs').classList.remove('on'); document.body.classList.remove('skip'); camera.fov = 34; camera.updateProjectionMatrix(); }
 function start(pgn) {
+  if (moving) return moving.then(() => start(pgn));
   halt(); game = new Chess(); if (pgn) game.loadPgn(pgn); const h = game.history({ verbose: true }).at(-1); if (h) last = { from: h.from, to: h.to }; sync(); drawMarks(); started = true; $('#start').classList.remove('on'); document.body.classList.add('play'); view = cfg.mode === 'ai' ? cfg.side : cfg.mode === 'two' ? game.turn() : 'w'; face(); say('play'); store.set('cfg', cfg); save(); snd.play('door', 0.8, 0.7); snd.horn(view === 'b'); busy = true; status(); const e = epoch; const s = view === 'w' ? 1 : -1; camera.position.set(-1.5 * s, 3.4, 9.5 * s); camera.lookAt(0, 4.6, -20 * s); fly(homeView(), 4.2).then(() => { if (e === epoch) { if (game.isGameOver()) finish(); else next(); } });
 }
 function undo() { if (cfg.mode === 'demo') return; const mid = cfg.mode === 'ai' && game.turn() !== cfg.side; halt(); game.undo(); if (cfg.mode === 'ai' && !mid) game.undo(); if (cfg.mode === 'ai' && game.turn() !== cfg.side && !game.history().length) { sync(); } sync(); const h = game.history({ verbose: true }).at(-1); if (h) last = { from: h.from, to: h.to }; drawMarks(); save(); if (cfg.mode === 'two') view = game.turn(); const v = homeView(); camera.position.copy(v.p); ctl.target.copy(v.c); camera.lookAt(v.l); next(); }
@@ -209,7 +232,7 @@ const flush = async (n = 14) => { for (let i = 0; i < n; i++) await null; };
 async function pump(sec, d = 1 / 40) { for (let x = 0; x < sec; x += d) { step(d * clock.scale, d); await flush(); } }
 let lt = 0, skipping = false, slowN = 0, avg = 16;
 function frame(now) {
-  requestAnimationFrame(frame); if (idle && now - lt < 30) return; const raw = now - lt, r = Math.min(0.05, raw / 1000); lt = now; if (skipping || window.__grim.paused) return;
+  requestAnimationFrame(frame); if (idle && now - lt < 30) return; const raw = now - lt, r = Math.min(0.05, raw / 1000); lt = now; if (skipping || warming || window.__grim.paused) return;
   if (clock.skip) { skipping = true; (async () => { const t0 = performance.now(); while (clock.skip && dir.on && performance.now() - t0 < 400) { clock.scale = 1; await pump(0.1); } skipping = false; if (!dir.on) { clock.skip = false; document.body.classList.remove('skip'); } })(); return; }
   step(r * clock.scale, r); draw();
   if (stats && raw < 1000) { fr.push(raw); if ((frT += raw) > 1000) { fr.sort((a, b) => a - b); say('stats', { fps: Math.round(1000 * fr.length / frT), p95: Math.round(fr[Math.floor(fr.length * 0.95)]), w: renderer.domElement.width, h: renderer.domElement.height, dpr: +dpr.toFixed(2) }); fr = []; frT = 0; } }
@@ -222,16 +245,18 @@ function frame(now) {
   const fj = loadFjord(); await loadFigures((p) => { $('#bar i').style.width = p * 85 + '%'; }); await fj; fx = new FX(scene, camera); hall = buildHall(scene, low); post = new Post(renderer, scene, camera, hall.moon, low);
   battle = new Battle({ scene, fx, dir, figs, hall, post, hud, back }); fogL.push(...hall.fog, ...fx.lights.map((l) => ({ l, k: 0.02, r: 9 })), { l: battle.rim, k: 0.012, r: 8 });
   hall.cast(battle.key, low ? 1024 : 1536, 1, true); battle.key.shadow.bias = -0.0008; if (!low) for (const l of fx.lights) hall.cast(l, 512, 0.8, true); hall.extra.push(battle.rim, ...(low ? fx.lights : [])); hall.mode(false);
-  resize(); setPlace(cfg.place, true); if (shell) { const s = fx.shake.bind(fx); fx.shake = (a) => { s(a); if (!clock.skip && started) say('hit', { a }); }; }
-  sync(); menu();
+  resize(); sync();
+  pmrem = new T.PMREMGenerator(renderer); envRT = pmrem.fromScene(new T.Scene()); scene.environment = envRT.texture; // schon beim ersten Übersetzen eine Spiegelung, sonst entstehen alle Shader doppelt
+  await travel(hall.has(cfg.place) ? cfg.place : 'vault'); if (shell) { const s = fx.shake.bind(fx); fx.shake = (a) => { s(a); if (!clock.skip && started) say('hit', { a }); }; }
+  menu();
   // Alle Effekt-Shader einmal übersetzen, damit der erste Kampf nicht ruckelt
   const z = new T.Vector3(0, 1, 0); const o = fx.orb(0xffffff), b = fx.bubble(z, 0xffffff), c = fx.magicCircle(z, 0xffffff); fx.beam(z, 0xffffff, 1, 0.1); fx.ring(z, 0xffffff, 1, 0.1); fx.lightning(z, new T.Vector3(1, 1, 1), 0xffffff, 0.1); step(0.02, 0.02); draw(); fx.lights.forEach((l) => { l.intensity = 0; }); draw(); battle.key.intensity = 1; draw(); battle.key.intensity = 0; o.end(); b.end(); c.end(); await pump(0.8); fx.clear(); fx.keep = new Set(scene.children.filter((x) => !x.userData.fig));
-  $('#bar i').style.width = '100%'; document.body.classList.add('ready'); lt = performance.now(); requestAnimationFrame(frame); say('ready');
+  hold(); $('#bar i').style.width = '100%'; document.body.classList.add('ready'); lt = performance.now(); requestAnimationFrame(frame); say('ready');
 })().catch((e) => { console.error(e); $('#load').textContent = t('err'); say('fail', { m: String(e) }); });
 addEventListener('resize', resize);
 addEventListener('beforeunload', () => { if (started) save(); });
 window.__app = {
-  start(c) { snd.wake(); Object.assign(cfg, c); if (hall.key !== cfg.place) setPlace(cfg.place); sync_ui(); start(); },
+  start(c) { snd.wake(); Object.assign(cfg, c); if (hall.key !== cfg.place) goPlace(cfg.place); sync_ui(); return start(); },
   resume() { $('#resume').onclick(); }, place(k) { if (cfg.place !== k) { goPlace(k); store.set('cfg', cfg); } }, menu, undo, home() { $('#home').onclick(); }, skip,
   set({ muted, fights, idle: i, stats: s, paused, dpr: q, saver }) { if (q) { dpr = q; fit(); } if (saver !== undefined) slow = saver ? 37 : 17.9; if (muted !== undefined && muted !== snd.muted) snd.mute(muted); if (fights) { cfg.fights = fights; store.set('cfg', cfg); } if (i !== undefined) idle = i; if (s !== undefined) { stats = s; fr = []; frT = 0; } if (paused !== undefined) { window.__grim.paused = paused; lt = performance.now(); if (started) save(); snd.c?.[paused ? 'suspend' : 'resume'](); } sync_ui(); },
 };
