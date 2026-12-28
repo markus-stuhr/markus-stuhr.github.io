@@ -111,9 +111,12 @@ export function buildHall(scene, low) {
   // Neue Orte lassen sich umdrehen, damit Drache und Polarlicht immer gegenüber vom Spieler liegen
   H.turn = 1; H.turnU = { value: 1 };
   H.face = (s) => { if (H.key === 'vault' || s === H.turn) return false; H.turn = H.turnU.value = s; H.decor.rotation.y = s < 0 ? Math.PI : 0; H.decor.updateMatrixWorld(true); const p = H.gate.position; p.x *= -1; p.z *= -1; for (const f of H.flames.slice(H.fire0.length)) { f[0] *= -1; f[2] *= -1; } for (const o of H.occ.slice(H.occ0.length)) { o.userData.c.x *= -1; o.userData.c.z *= -1; } kindle(); return true; };
-  H.has = (key) => key in PLACES;
+  H.has = (key) => key in PLACES; H.places = Object.keys(PLACES);
+  H.scrap = (G) => { G.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.isMesh || o.isPoints) for (const m of [].concat(o.material)) m.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); }); G.clear(); };
+  // Ort als Entwurf bauen, ohne die laufende Kulisse anzufassen (zum Vorbereiten im Menü)
+  H.draft = (key, G) => { PLACES[key].build(G, { flames: [], occ: [], sides: {}, turnU: H.turnU }, low); };
   H.setPlace = (key) => {
-    const P = PLACES[key] || PLACES.vault; H.decor.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.isMesh || o.isPoints) for (const m of [].concat(o.material)) m.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); }); H.decor.clear();
+    const P = PLACES[key] || PLACES.vault; H.scrap(H.decor);
     H.key = key; H.turn = H.turnU.value = 1; H.decor.rotation.y = 0; H.place = {}; H.boost = 0; H.sides = {}; H.ceil = H.back = null; H.occ = [...H.occ0]; H.gate.position.set(...P.gate[1]); H.gate.color.set(P.gate[0]); H.gate.userData.i = P.gate[2]; H.dens = P.dens; H.P = P;
     const fire = H.braziers.filter((l) => l !== H.gate); fire.forEach((l, i) => { const c = l.userData.p.z > 0 ? P.south : P.north; l.color.set(c); l.userData.i = P.fire[l.userData.p.z > 0 ? 0 : 1]; H.coals[i].color.set(c).multiplyScalar(1.6); });
     H.flames = H.fire0.map((f) => [...f.slice(0, 4), f[2] > 0 ? P.south : P.north]);

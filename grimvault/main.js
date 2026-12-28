@@ -64,6 +64,32 @@ async function warm() {
 // Fertige Shader nie freigeben: sonst übersetzt three sie bei jedem Neuaufstellen und bei jeder Rückkehr an einen Ort noch einmal.
 // Nur eingebaute Materialien: ShaderMaterial bekommt bei jedem Neubau eine neue Nummer im Schlüssel und würde sich ansammeln
 function hold() { for (const p of renderer.info.programs) if (!p.held && !/^\d/.test(p.cacheKey)) { p.held = true; p.usedTimes++; } }
+// Die anderen Orte schon im Menü vorbereiten: unsichtbar bauen, Shader im Hintergrund übersetzen, jedes Teil einmal auf eine winzige Fläche zeichnen.
+// Der Entwurf liegt auf Ebene 4, gezeichnet wird Ebene 3. Ohne das dauert der allererste Besuch auf dem iPhone bis zu 10 s
+const wings = new T.Group(); scene.add(wings); const prep = { on: false, done: [] };
+async function prepare() {
+  const cam = new T.PerspectiveCamera(50, 1, 0.1, 200), hf = { type: T.HalfFloatType }; cam.layers.set(3); cam.position.set(0, 12, 24); cam.lookAt(0, 0, 0);
+  const rts = [new T.WebGLRenderTarget(8, 8, { ...hf, samples: 2, depthTexture: new T.DepthTexture(8, 8, T.UnsignedIntType) }), new T.WebGLRenderTarget(8, 8, hf)]; // wie Bild und wie Spiegelung
+  const free = async () => { do await Promise.race([new Promise((r) => requestAnimationFrame(r)), nap(250)]); while (started || moving || document.hidden || window.__grim.paused); };
+  // Arbeit in kleinen Stücken zwischen zwei Bildern, danach ist alles wieder wie vorher
+  const slices = async (list, fn, budget = 5) => { for (let i = 0; i < list.length;) { await free(); const t = performance.now(), sm = renderer.shadowMap, old = renderer.getRenderTarget(); sm.autoUpdate = false; try { do fn(list[i++]); while (i < list.length && performance.now() - t < budget); } finally { sm.autoUpdate = true; renderer.setRenderTarget(old); hall.mode(false); } } };
+  prep.on = true;
+  try {
+    scene.traverse((o) => { if (o.isLight) o.layers.enable(3); });
+    for (const key of hall.places) {
+      await free(); if (hall.key === key || prep.done.includes(key)) continue;
+      hall.draft(key, wings); const all = []; wings.traverse((o) => { o.layers.set(4); o.visible = true; if (o.material) { o.frustumCulled = false; all.push(o); } });
+      const jobs = [false, true].flatMap((fight) => all.map((o) => ({ o, fight })));
+      await slices(jobs, ({ o, fight }) => { hall.mode(fight); renderer.setRenderTarget(rts[0]); const kids = o.children; o.children = []; try { renderer.compile(o, cam, scene); } finally { o.children = kids; } });
+      while (renderer.info.programs.some((p) => !p.isReady())) await nap(30);
+      hold();
+      // Je Shader und Zeichenart reicht ein Teil. Die Grafikkarte übersetzt erst beim Zeichnen, die eigene Uhr merkt davon nichts, deshalb nur eins pro Bild
+      const seen = new Set(), once = jobs.filter(({ o, fight }) => { const k = [fight, ...[].concat(o.material).map((m) => [renderer.properties.get(m).currentProgram?.id ?? m.id, m.side, m.blending, m.transparent, m.depthWrite, m.depthTest])].join() + Object.keys(o.geometry.attributes); return !seen.has(k) && seen.add(k); }); prep.jobs = (prep.jobs || 0) + once.length;
+      await slices(once, ({ o, fight }) => { hall.mode(fight); o.layers.set(3); for (const rt of fight ? [rts[0]] : rts) { renderer.setRenderTarget(rt); renderer.render(scene, cam); } o.layers.set(4); }, 0);
+      hall.scrap(wings); prep.done.push(key);
+    }
+  } catch (e) { console.warn('Vorbereitung abgebrochen', e); } finally { hall.scrap(wings); rts.forEach((r) => { r.depthTexture?.dispose(); r.dispose(); }); prep.on = false; }
+}
 async function travel(key) { warming = true; try { hall.setPlace(key); hall.step(0.01, clock.real || 1); await warm(); dress(); } finally { warming = false; } }
 // Ort mit Blende wechseln. Wer währenddessen noch einmal wählt, landet am zuletzt gewählten Ort
 function goPlace(key) {
@@ -237,7 +263,7 @@ function frame(now) {
   step(r * clock.scale, r); draw();
   if (stats && raw < 1000) { fr.push(raw); if ((frT += raw) > 1000) { fr.sort((a, b) => a - b); say('stats', { fps: Math.round(1000 * fr.length / frT), p95: Math.round(fr[Math.floor(fr.length * 0.95)]), w: renderer.domElement.width, h: renderer.domElement.height, dpr: +dpr.toFixed(2) }); fr = []; frT = 0; } }
   // Auflösung senken, wenn die Grafikkarte nicht nachkommt
-  if (!document.hidden && !idle && raw < 200) { avg += (raw - avg) * 0.04; if (avg > slow && ++slowN > 90 && dpr > (shell ? 1 : 0.7)) { dpr = Math.max(shell ? 1 : 0.7, dpr * (shell ? 0.9 : 0.85)); slowN = 0; avg = 16.7; fit(); } else if (avg < slow - (shell ? 0.3 : 1)) slowN = Math.max(0, slowN - 1); }
+  if (!document.hidden && !idle && !prep.on && raw < 200) { avg += (raw - avg) * 0.04; if (avg > slow && ++slowN > 90 && dpr > (shell ? 1 : 0.7)) { dpr = Math.max(shell ? 1 : 0.7, dpr * (shell ? 0.9 : 0.85)); slowN = 0; avg = 16.7; fit(); } else if (avg < slow - (shell ? 0.3 : 1)) slowN = Math.max(0, slowN - 1); }
 }
 
 (async () => {
@@ -251,7 +277,7 @@ function frame(now) {
   menu();
   // Alle Effekt-Shader einmal übersetzen, damit der erste Kampf nicht ruckelt
   const z = new T.Vector3(0, 1, 0); const o = fx.orb(0xffffff), b = fx.bubble(z, 0xffffff), c = fx.magicCircle(z, 0xffffff); fx.beam(z, 0xffffff, 1, 0.1); fx.ring(z, 0xffffff, 1, 0.1); fx.lightning(z, new T.Vector3(1, 1, 1), 0xffffff, 0.1); step(0.02, 0.02); draw(); fx.lights.forEach((l) => { l.intensity = 0; }); draw(); battle.key.intensity = 1; draw(); battle.key.intensity = 0; o.end(); b.end(); c.end(); await pump(0.8); fx.clear(); fx.keep = new Set(scene.children.filter((x) => !x.userData.fig));
-  hold(); $('#bar i').style.width = '100%'; document.body.classList.add('ready'); lt = performance.now(); requestAnimationFrame(frame); say('ready');
+  hold(); $('#bar i').style.width = '100%'; document.body.classList.add('ready'); lt = performance.now(); requestAnimationFrame(frame); say('ready'); setTimeout(prepare, 1200);
 })().catch((e) => { console.error(e); $('#load').textContent = t('err'); say('fail', { m: String(e) }); });
 addEventListener('resize', resize);
 addEventListener('beforeunload', () => { if (started) save(); });
@@ -260,4 +286,4 @@ window.__app = {
   resume() { $('#resume').onclick(); }, place(k) { if (cfg.place !== k) { goPlace(k); store.set('cfg', cfg); } }, menu, undo, home() { $('#home').onclick(); }, skip,
   set({ muted, fights, idle: i, stats: s, paused, dpr: q, saver }) { if (q) { dpr = q; fit(); } if (saver !== undefined) slow = saver ? 37 : 17.9; if (muted !== undefined && muted !== snd.muted) snd.mute(muted); if (fights) { cfg.fights = fights; store.set('cfg', cfg); } if (i !== undefined) idle = i; if (s !== undefined) { stats = s; fr = []; frT = 0; } if (paused !== undefined) { window.__grim.paused = paused; lt = performance.now(); if (started) save(); snd.c?.[paused ? 'suspend' : 'resume'](); } sync_ui(); },
 };
-window.__grim = { T, clock, figs, dir, camera, get game() { return game; }, get battle() { return battle; }, get post() { return post; }, get hall() { return hall; }, get fx() { return fx; }, renderer, cfg, play, start, pump, setPlace, face, setView(v) { view = v; started = true; face(); }, draw, step, add, sync, undo, homeView, get busy() { return busy; }, load(fen) { halt(); game = new Chess(fen); sync(); drawMarks(); started = true; busy = false; $('#start').classList.remove('on'); document.body.classList.add('play'); const v = homeView(); camera.position.copy(v.p); ctl.target.copy(v.c); status(); } };
+window.__grim = { T, clock, prep, figs, dir, camera, get game() { return game; }, get battle() { return battle; }, get post() { return post; }, get hall() { return hall; }, get fx() { return fx; }, renderer, cfg, play, start, pump, setPlace, face, setView(v) { view = v; started = true; face(); }, draw, step, add, sync, undo, homeView, get busy() { return busy; }, load(fen) { halt(); game = new Chess(fen); sync(); drawMarks(); started = true; busy = false; $('#start').classList.remove('on'); document.body.classList.add('play'); const v = homeView(); camera.position.copy(v.p); ctl.target.copy(v.c); status(); } };

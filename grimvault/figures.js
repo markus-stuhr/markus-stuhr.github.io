@@ -165,7 +165,7 @@ export class Fig {
   edge() { return this.weapon ? [this.weapon.o.localToWorld(this.weapon.base.clone()), this.weapon.o.localToWorld(this.weapon.tip.clone())] : [this.chest(), this.hand()]; }
   flash(col = 0xffffff, a = 1.4, d = 0.25) { this.u.uFlashC.value.set(col); tween(d, (t) => { this.u.uFlash.value = a * (1 - t); }, ease.lin); }
   dissolve(d = 1.4) { (this.glows || []).forEach((g) => { g.visible = false; }); return tween(d, (t) => { this.u.uDis.value = t * 1.05; if (t > 0.5) this.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); }, ease.lin); }
-  dispose() { this.root.removeFromParent(); this.root.traverse((o) => { if (o.isMesh) o.material.dispose(); }); }
+  dispose() { this.root.removeFromParent(); this.root.traverse((o) => { if (o.isMesh) o.material.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); }); } // Skelett hält eine eigene Textur
 }
 // Reitsitz: Oberschenkel nach außen-unten über den Pferderücken, Unterschenkel hängt herab
 const straddle = (x) => new T.Quaternion().setFromUnitVectors(new T.Vector3(0, -1, 0), new T.Vector3(x, -0.72, 0.3).normalize()).multiply(new T.Quaternion(1, 0, 0, 0));
