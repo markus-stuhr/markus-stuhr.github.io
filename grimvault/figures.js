@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { figMat } from './shaders.js';
 import { royal } from './royals.js';
+import { toonHorse, SEAT } from './horse.js';
 import { rnd, pick, clock, tween, ease } from './clock.js';
 
 const DR = 'https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/libs/draco/gltf/';
@@ -71,25 +72,8 @@ function golem(base, side) {
   }
   return root;
 }
-function horse(g, side) {
-  const root = clone(g.scene), l = [], eyes = []; let skel, parent;
-  root.traverse((o) => { if (o.isSkinnedMesh) l.push(o); }); skel = l[0].skeleton; parent = l[0].parent;
-  const dark = { Main: 0x241d22, Main_Dark: 0x0f0c10, Main_Light: 0x3a2c30, Hooves: 0x0d0a0a, Hair: 0x5a0f18, Muzzle: 0x161114 };
-  const gs = l.map((o) => { const n = o.material.name, q = o.geometry.clone(), k = new T.Color(); if (side === 'b' && dark[n]) k.set(dark[n]); else k.copy(o.material.color); q.setAttribute('color', new T.BufferAttribute(new Float32Array(q.attributes.position.count * 3).map((_, i) => [k.r, k.g, k.b][i % 3]), 3)); if (/^Eye/.test(n) && side === 'b') { eyes.push(q); return null; } return q; }).filter(Boolean);
-  l.forEach((o) => o.removeFromParent());
-  const add = (geo, m, tag) => { const s = new T.SkinnedMesh(geo, m); s.userData.tag = tag; s.frustumCulled = false; parent.add(s); s.bind(skel, l[0].bindMatrix); };
-  add(mergeGeometries(gs), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), 'tex');
-  if (eyes.length) add(mergeGeometries(eyes), new T.MeshBasicMaterial({ color: new T.Color(0x49ff8f).multiplyScalar(4) }), 'eye');
-  // Schabracke in der Farbe der Seite
-  root.updateMatrixWorld(true); const b = bones(root), c = new T.Group();
-  const cl = (r, len, c1, z, th) => { const m = new T.Mesh(new T.CylinderGeometry(r, r * 1.12, len, 24, 1, true, Math.PI / 2 - th, th * 2).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), new T.MeshStandardMaterial({ color: c1, roughness: 0.75, side: T.DoubleSide })); m.geometry.scale(0.92, 1.15, 1); m.position.set(0, 2.42, z); m.userData.tag = 'plain'; return m; };
-  c.add(cl(0.86, 1.5, side === 'w' ? 0x1b3f9e : 0x5a0f18, 0.05, 1.7), cl(0.875, 0.1, 0xb08027, 0.82, 1.7), cl(0.875, 0.1, 0xb08027, -0.72, 1.7), cl(0.9, 0.55, 0x3b2416, 0.1, 1.0));
-  root.add(c); c.updateMatrixWorld(true); [...c.children].forEach((m) => b.Torso2.attach(m)); c.removeFromParent();
-  return root;
-}
-
 export async function loadFigures(progress) {
-  const names = ['props', 'anims', 'Knight', 'Mage', 'Ranger', 'Rogue_Hooded', 'Redhead_Adventurer', 'Skeleton_Mage', 'Skeleton_Minion', 'Skeleton_Warrior', 'Horse', 'Horse_White']; let n = 0;
+  const names = ['props', 'anims', 'Knight', 'Mage', 'Ranger', 'Rogue_Hooded', 'Redhead_Adventurer', 'Skeleton_Mage', 'Skeleton_Minion', 'Skeleton_Warrior', 'Horse_Toon']; let n = 0;
   const L = Object.fromEntries(await Promise.all(names.map(async (k) => { const get = (n) => loader.loadAsync(url(k)).catch((e) => { if (!n) throw e; return new Promise((r) => setTimeout(r, 700)).then(() => get(n - 1)); }); const g = await get(2); progress(++n / names.length); return [k, g]; })));
   for (const o of L.props.scene.children) props[o.name] = o;
   for (const a of L.anims.animations) clips[a.name] = a;
@@ -103,7 +87,7 @@ export async function loadFigures(progress) {
   tpl.bp = assemble(L.Knight, [{ g: L.Skeleton_Minion }]); tpl.bn = assemble(L.Knight, [{ g: L.Skeleton_Warrior }]); tpl.bb = assemble(L.Knight, [{ g: L.Skeleton_Mage }]);
   tpl.bk = assemble(L.Knight, [{ g: L.Skeleton_Warrior, keep: /^(?!.*(Helmet|Cloak)).*$/ }], 'bk'); tpl.bq = assemble(L.Knight, [{ g: L.Skeleton_Minion, keep: /Arm|Leg|Eyes|Head|Jaw/ }], 'bq');
   tpl.wr = golem(L.Knight, 'w'); tpl.br = golem(L.Knight, 'b');
-  tpl.hw = horse(L.Horse_White, 'w'); tpl.hb = horse(L.Horse, 'b'); tpl.hclips = Object.fromEntries(L.Horse.animations.map((a) => [a.name, a]));
+  for (const c of 'wb') { const h = toonHorse(L.Horse_Toon, c, { clone, merge: mergeGeometries, recolor }); tpl['h' + c] = h.root; tpl.hclips = h.clips; }
   const wb = new Map(); for (const k in props) if (k.startsWith('w_')) props[k].traverse((o) => { if (o.isMesh) { if (!wb.has(o.material)) wb.set(o.material, recolor(o.material.map, redToBlue)); blue.set(o.material, wb.get(o.material)); } });
   // Trefferzeitpunkt jedes Schlags = Moment der höchsten Handgeschwindigkeit
   const rig = clone(tpl.wp), mx = new T.AnimationMixer(rig), hb = bones(rig), p = new T.Vector3(), q = new T.Vector3();
@@ -120,7 +104,8 @@ const GEAR = {
 const SCALE = { p: 0.82, n: 0.72, b: 0.92, r: 1.08, q: 1.02, k: 1.08 };
 const IDLE = { wp: ['Idle_A', 'Idle_B'], wb: ['Idle_B'], wk: ['Idle_B'], wq: ['Idle_B'], wr: ['Melee_Unarmed_Idle'], br: ['Melee_Unarmed_Idle'], bp: ['Skeletons_Idle'], bb: ['Skeletons_Idle'], bk: ['Idle_B'], bq: ['Idle_B'], wn: ['Idle_A'], bn: ['Idle_A'] };
 const JW = [0.5, 0.45, 0.55], _q = new T.Quaternion(), _e = new T.Euler();
-const upper = {}, HS = 0.42, _v = new T.Vector3();
+const SEATY = 0.86, SEATZ = 0.08;
+const upper = {}, _v = new T.Vector3();
 
 export class Fig {
   constructor(color, type) {
@@ -134,13 +119,13 @@ export class Fig {
       if (!i) { const bb = new T.Box3().setFromBufferAttribute(props[n].geometry.attributes.position); this.weapon = { o: w, tip: new T.Vector3(0, bb.max.y, 0), base: new T.Vector3(0, bb.max.y * 0.72, 0) }; } else this.shield = w;
     });
     if (type === 'n') {
-      this.horse = clone(tpl['h' + color]); this.horse.scale.setScalar(HS); this.hm = new T.AnimationMixer(this.horse); this.root.add(this.horse);
-      this.horse.updateMatrixWorld(true); this.body.position.set(0, 0.98, 0.02); this.root.add(this.body); this.root.updateMatrixWorld(true);
-      bones(this.horse).Torso2.attach(this.body); this.h = 2.5; this.hplay('Idle', { start: rnd(3), speed: 0.5 }); this.riding = true;
+      this.horse = clone(tpl['h' + color]); this.hm = new T.AnimationMixer(this.horse); this.root.add(this.horse);
+      this.horse.updateMatrixWorld(true); this.body.position.set(0, SEATY, SEATZ); this.root.add(this.body); this.root.updateMatrixWorld(true);
+      bones(this.horse)[SEAT].attach(this.body); this.h = 2.5; this.hplay('Idle', { start: rnd(3), speed: 0.5 }); this.riding = true;
     } else this.root.add(this.body);
     this.root.traverse((o) => {
       if (!o.isMesh) return; const t = o.userData.tag; o.castShadow = t !== 'glow' && t !== 'eye'; o.receiveShadow = o.castShadow;
-      if (o.castShadow) { o.material = figMat(o.material, this.u, { local: o.parent === this.horse || t === 'plain' ? 0.4 : 1, stone: t === 'stone', cloth: t === 'cloth' }); }
+      if (o.castShadow) { o.material = figMat(o.material, this.u, { local: o.userData.horse ? 0.8 : 1, stone: t === 'stone', cloth: t === 'cloth' }); }
       else { this.glows = this.glows || []; this.glows.push(o); }
     });
     // Federnder Oberkörper: Treffer drücken Rumpf und Kopf weg, dann schwingt er zurück
@@ -165,7 +150,7 @@ export class Fig {
     this.u.uTime.value = clock.now; this.soft.forEach((b, i) => b.quaternion.copy(this.raw[i])); this.mixer.update(this.frozen ? 0 : dt); this.soft.forEach((b, i) => this.raw[i].copy(b.quaternion));
     if (this.jx || this.jz || this.vx || this.vz || this.lean) { const h = Math.min(dt, 0.04); this.vx += (-95 * this.jx - 10 * this.vx) * h; this.vz += (-95 * this.jz - 10 * this.vz) * h; this.jx = Math.max(-0.8, Math.min(0.8, this.jx + this.vx * h)); this.jz = Math.max(-0.7, Math.min(0.7, this.jz + this.vz * h)); this.soft.forEach((b, i) => b.quaternion.premultiply(_q.setFromEuler(_e.set((this.jx + this.lean) * JW[i], 0, this.jz * JW[i])))); }
     if (this.hm) this.hm.update(dt);
-    if (this.riding) for (const [n, s] of [['upperlegl', 1], ['upperlegr', -1]]) this.b[n].rotateOnWorldAxis(_v.set(0, 0, 1), 0), this.b[n].quaternion.premultiply(SPREAD[s]);
+    if (this.riding) for (const q of 'lr') { this.b['upperleg' + q].quaternion.copy(STRADDLE[q]); this.b['lowerleg' + q].quaternion.copy(KNEE); }
   }
   head(o = new T.Vector3()) { return this.b.head.getWorldPosition(o).add(_v.set(0, 0.42 * this.s, 0)); }
   chest(o = new T.Vector3()) { return this.b.chest.getWorldPosition(o); }
@@ -176,4 +161,6 @@ export class Fig {
   dissolve(d = 1.4) { (this.glows || []).forEach((g) => { g.visible = false; }); return tween(d, (t) => { this.u.uDis.value = t * 1.05; if (t > 0.5) this.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); }, ease.lin); }
   dispose() { this.root.removeFromParent(); this.root.traverse((o) => { if (o.isMesh) o.material.dispose(); }); }
 }
-const SPREAD = { 1: new T.Quaternion().setFromEuler(new T.Euler(0, 0, 0.55)), '-1': new T.Quaternion().setFromEuler(new T.Euler(0, 0, -0.55)) };
+// Reitsitz: Oberschenkel nach außen-unten über den Pferderücken, Unterschenkel hängt herab
+const straddle = (x) => new T.Quaternion().setFromUnitVectors(new T.Vector3(0, -1, 0), new T.Vector3(x, -0.72, 0.3).normalize()).multiply(new T.Quaternion(1, 0, 0, 0));
+const STRADDLE = { l: straddle(0.85), r: straddle(-0.85) }, KNEE = new T.Quaternion().setFromEuler(new T.Euler(0.3, 0, 0));

@@ -130,8 +130,7 @@ def anims():
 
 COPY = ['KayKit_Adventurers_2.0_FREE/Characters/gltf/' + n + '.glb' for n in ('Knight', 'Mage', 'Ranger', 'Rogue_Hooded')] + \
   ['KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_' + n + '.glb' for n in ('Mage', 'Minion', 'Warrior')] + \
-  ['Custom_Characters/Characters/gltf/Redhead_Adventurer.glb'] + \
-  ['Quaternius Ultimate Animated Animal Pack/glTF/' + n + '.glb' for n in ('Horse', 'Horse_White')]
+  ['Custom_Characters/Characters/gltf/Redhead_Adventurer.glb']  # das Pferd baut build_horse.py
 os.makedirs(OUT, exist_ok=True)
 for c in COPY: shutil.copy(SRC + '/' + c, OUT)
 props(); anims()
