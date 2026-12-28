@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOISE, noiseTex } from './shaders.js';
+import { fetchSafe } from './clock.js';
 import { TAU, clamp, sm, hash, noise } from './scenery.js';
 
 const { sin, cos, PI, abs, hypot, max, min, floor, sqrt } = Math;
@@ -11,8 +12,8 @@ const url = (n) => new URL(`models/${n}${new URL(import.meta.url).search}`, impo
 export const K = {};
 export async function loadFjord() { await Promise.all([load(D, 'fjord'), load(K, 'kluft')]); }
 async function load(D, name) {
-  const tl = new T.TextureLoader(), tx = async (n) => { const t = await tl.loadAsync(url(n)); t.flipY = false; t.colorSpace = T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  const [n, m, b] = await Promise.all([tx(name + '_n.jpg'), tx(name + '_m.jpg'), fetch(url(name + '.bin')).then((r) => { if (!r.ok) throw new Error(name + '.bin ' + r.status); return r.arrayBuffer(); })]);
+  const tl = new T.TextureLoader(), tx = async (n) => { const t = await fetchSafe(() => tl.loadAsync(url(n))); t.flipY = false; t.colorSpace = T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
+  const [n, m, b] = await Promise.all([tx(name + '_n.jpg'), tx(name + '_m.jpg'), fetchSafe(() => fetch(url(name + '.bin')).then((r) => { if (!r.ok) throw new Error(name + '.bin ' + r.status); return r.arrayBuffer(); }))]);
   D.n = n; D.m = m; D.h = new Uint16Array(b);
 }
 export const relief = (D) => (x, z) => { const u = clamp((x + 110) / 220) * (HW - 1.01), v = clamp((-z - 25) / 135) * (HH - 1.01), i = floor(u), j = floor(v), a = u - i, b = v - j, h = (p, q) => D.h[q * HW + p]; return (h(i, j) * (1 - a) * (1 - b) + h(i + 1, j) * a * (1 - b) + h(i, j + 1) * (1 - a) * b + h(i + 1, j + 1) * a * b) / 65535 * 72 - 14; };

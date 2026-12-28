@@ -31,3 +31,6 @@ export function tick(dt) {
 export const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 export const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+
+// Laden mit Sicherheitsnetz: bei Fehlern bis zu drei Versuche; hängt eine Übertragung, startet nach 12 s eine zweite daneben
+export const fetchSafe = (get) => { const run = (n) => get().catch((e) => { if (!n) throw e; return new Promise((r) => setTimeout(r, 700)).then(() => run(n - 1)); }); let t; const a = run(2), b = new Promise((ok, no) => { t = setTimeout(() => run(1).then(ok, no), 12000); }); return Promise.race([a, b.catch(() => a)]).finally(() => clearTimeout(t)); };
