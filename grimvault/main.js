@@ -101,12 +101,14 @@ function markTex(kind) {
   if (kind === 'last') { x.globalAlpha = 0.5; x.fillRect(12, 12, 104, 104); }
   return new T.CanvasTexture(c);
 }
-function mark(s, kind, col, k = 1.6) { const key = kind + col; markM[key] ??= new T.MeshBasicMaterial({ map: markTex(kind), color: new T.Color(col).multiplyScalar(k), transparent: true, depthWrite: false, blending: T.AdditiveBlending }); const m = new T.Mesh(markG, markM[key]); m.position.copy(sq(s)).setY(0.025); m.renderOrder = 2; marks.add(m); }
+function mark(s, kind, col, k = 1.6) { const key = kind + col; markM[key] ??= new T.MeshBasicMaterial({ map: markTex(kind), color: new T.Color(col).multiplyScalar(k), transparent: true, depthWrite: false, blending: T.AdditiveBlending }); const m = new T.Mesh(markG, markM[key]); m.position.copy(sq(s)).setY(0.025); m.renderOrder = 2; marks.add(m);
+  // Zweite, schwächere Lage ohne Tiefentest: so bleiben Zielfelder hinter Figuren sichtbar
+  if (kind !== 'last') { const gk = key + 'g'; if (!markM[gk]) { markM[gk] = markM[key].clone(); Object.assign(markM[gk], { depthTest: false, opacity: kind === 'sel' ? 0.22 : 0.5 }); } const h = new T.Mesh(markG, markM[gk]); h.position.copy(m.position); h.renderOrder = 6; marks.add(h); } }
 const markG = new T.PlaneGeometry(1.95, 1.95).rotateX(-Math.PI / 2);
 let last = null;
 function drawMarks() {
   marks.clear(); if (last) { mark(last.from, 'last', 0xc89a3c, 0.35); mark(last.to, 'last', 0xc89a3c, 0.6); }
-  if (sel) { mark(sel, 'sel', 0xffc45a, 1.1); for (const m of legal) mark(m.to, m.captured ? 'hit' : 'dot', m.captured ? 0xff4a32 : 0xffd27a, m.captured ? 2.4 : 1.5); }
+  if (sel) { mark(sel, 'sel', 0xffc45a, 1.9); for (const m of legal) mark(m.to, m.captured ? 'hit' : 'dot', m.captured ? 0xff4a32 : 0xffd27a, m.captured ? 2.4 : 1.5); }
   if (game.inCheck()) { const k = [...figs].find(([, F]) => F.type === 'k' && F.color === game.turn()); if (k) mark(k[0], 'sel', 0xff2418, 2); }
 }
 
@@ -211,7 +213,7 @@ function frame(now) {
   step(r * clock.scale, r); draw();
   if (stats && raw < 1000) { fr.push(raw); if ((frT += raw) > 1000) { fr.sort((a, b) => a - b); say('stats', { fps: Math.round(1000 * fr.length / frT), p95: Math.round(fr[Math.floor(fr.length * 0.95)]), w: renderer.domElement.width, h: renderer.domElement.height, dpr: +dpr.toFixed(2) }); fr = []; frT = 0; } }
   // Auflösung senken, wenn die Grafikkarte nicht nachkommt
-  if (!document.hidden && !idle && raw < 200) { avg += (raw - avg) * 0.04; if (avg > slow && ++slowN > 90 && dpr > 0.7) { dpr = Math.max(0.7, dpr * (shell ? 0.9 : 0.85)); slowN = 0; avg = 16.7; fit(); } else if (avg < slow - (shell ? 0.3 : 1)) slowN = Math.max(0, slowN - 1); }
+  if (!document.hidden && !idle && raw < 200) { avg += (raw - avg) * 0.04; if (avg > slow && ++slowN > 90 && dpr > (shell ? 1 : 0.7)) { dpr = Math.max(shell ? 1 : 0.7, dpr * (shell ? 0.9 : 0.85)); slowN = 0; avg = 16.7; fit(); } else if (avg < slow - (shell ? 0.3 : 1)) slowN = Math.max(0, slowN - 1); }
 }
 
 (async () => {

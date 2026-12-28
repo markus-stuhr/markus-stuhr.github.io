@@ -15,7 +15,7 @@ export class Post {
     this.rt = new T.WebGLRenderTarget(4, 4, { ...hf, samples: 2 });
     this.rt.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
     this.fogRT = new T.WebGLRenderTarget(4, 4, { ...hf, depthBuffer: false });
-    this.comp = new T.WebGLRenderTarget(4, 4, { ...hf, depthBuffer: false });
+    this.fogB = this.fogRT.clone(); this.comp = new T.WebGLRenderTarget(4, 4, { ...hf, depthBuffer: false });
     this.bloom = new UnrealBloomPass(new T.Vector2(256, 256), 0.55, 0.65, 0.95);
     const arr = (f) => Array.from({ length: NL }, f);
     this.fog = {
@@ -30,6 +30,9 @@ export class Post {
       varying vec2 vUv; uniform sampler2D tDepth,tShadow; uniform mat4 invPV,shM; uniform vec3 cam,mP,mD,mC,amb; uniform float time,mCos,dens,seed;
       uniform vec4 L[NL]; uniform vec3 LC[NL];
       ${NOISE}
+      // 4x4-Raster: jedes 4x4-Feld enthält alle 16 Versätze genau einmal, die Glättung danach hebt es restlos auf
+      float b2(vec2 a){ a=mod(floor(a),2.); return a.x<.5?(a.y<.5?0.:.75):(a.y<.5?.5:.25); }
+      float bay(vec2 a){ return b2(a)*.25+b2(a*.5)+.03125; }
       float density(vec3 p){
         float off=smoothstep(8.,11.5,max(abs(p.x),abs(p.z)));
         vec3 q=p*vec3(.3,.45,.3)+vec3(time*.07,-time*.03,time*.045);
@@ -39,7 +42,7 @@ export class Post {
       void main(){
         float d=texture2D(tDepth,vUv).x; vec4 w=invPV*vec4(vUv*2.-1.,d*2.-1.,1.); w.xyz/=w.w;
         vec3 rd=w.xyz-cam; float tm=length(rd); rd/=tm; tm=min(tm,58.);
-        float st=tm/float(STEPS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+seed);
+        float st=tm/float(STEPS), j=fract(bay(gl_FragCoord.xy)+seed);
         float tr=1.; vec3 sc=vec3(0.);
         for(int i=0;i<STEPS;i++){ vec3 p=cam+rd*st*(float(i)+j); float dn=density(p); 
           vec3 li=amb;
@@ -49,8 +52,15 @@ export class Post {
             li+=mC*smoothstep(mCos,mix(mCos,1.,.55),c)*lit; }
           float e=exp(-dn*st); sc+=tr*(1.-e)*li; tr*=e; }
         gl_FragColor=vec4(sc,tr); }`, { NL, STEPS: low ? 11 : 17 });
+    this.b = { t: { value: this.fogRT.texture }, tDepth: { value: this.rt.depthTexture }, px: { value: new T.Vector2() }, near: { value: 0.1 }, far: { value: 100 } };
+    this.blurQ = quad(this.b, /* glsl */`
+      varying vec2 vUv; uniform sampler2D t,tDepth; uniform vec2 px; uniform float near,far;
+      float z(vec2 u){ float d=texture2D(tDepth,u).x*2.-1.; return 2.*near*far/(far+near-d*(far-near)); }
+      void main(){ float z0=z(vUv), n=0.; vec4 s=vec4(0.);
+        for(int y=-1;y<3;y++) for(int x=-1;x<3;x++){ vec2 u=vUv+vec2(float(x),float(y))*px; float w=1./(1.+max(0.,abs(z(u)-z0)/z0-.08)*40.); s+=texture2D(t,u)*w; n+=w; }
+        gl_FragColor=s/n; }`);
     this.c = {
-      tCol: { value: this.rt.texture }, tFog: { value: this.fogRT.texture }, tDepth: { value: this.rt.depthTexture }, px: { value: new T.Vector2() },
+      tCol: { value: this.rt.texture }, tFog: { value: this.fogB.texture }, tDepth: { value: this.rt.depthTexture }, px: { value: new T.Vector2() },
       near: { value: 0.1 }, far: { value: 100 }, focus: { value: 10 }, dof: { value: 0 }, aspect: { value: 1 },
     };
     this.compQ = quad(this.c, /* glsl */`
@@ -64,7 +74,7 @@ export class Post {
             vec3 s=min(texture2D(tCol,u).rgb,vec3(24.)); float sz=z(u), k=coc(sz); if(sz>cz) k=min(k,cs*2.);
             c+=mix(c/tot,s,smoothstep(r-.002,r+.002,k)); tot+=1.; }
           c/=tot; }
-        vec4 f=(texture2D(tFog,vUv+px*vec2(1.,.5))+texture2D(tFog,vUv+px*vec2(-.5,1.))+texture2D(tFog,vUv+px*vec2(-1.,-.5))+texture2D(tFog,vUv+px*vec2(.5,-1.)))*.25;
+        vec2 o=vUv-px*.5; vec4 f=(texture2D(tFog,o+px*vec2(.5,.25))+texture2D(tFog,o+px*vec2(-.25,.5))+texture2D(tFog,o+px*vec2(-.5,-.25))+texture2D(tFog,o+px*vec2(.25,-.5)))*.25;
         gl_FragColor=vec4(c*f.a+f.rgb,1.); }`, { TAPS: low ? 14 : 30 });
     this.f = {
       t: { value: this.comp.texture }, time: { value: 0 }, fade: { value: 0 }, flash: { value: new T.Vector4(1, 1, 1, 0) }, punch: { value: 0 }, cine: { value: 0 }, expo: { value: 1 },
@@ -86,6 +96,7 @@ export class Post {
     const W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr)), k = this.low ? 3 : 2;
     this.rt.setSize(W, H); this.comp.setSize(W, H);
     this.fogRT.setSize(Math.ceil(W / k), Math.ceil(H / k));
+    this.fogB.setSize(this.fogRT.width, this.fogRT.height); this.b.px.value.set(1 / this.fogRT.width, 1 / this.fogRT.height);
     this.bloom.setSize(W, H);
     this.c.px.value.set(k / W, k / H); this.c.aspect.value = W / H;
   }
@@ -100,6 +111,7 @@ export class Post {
     fog.time.value = f.time.value = time; fog.seed.value = (time * 7.13) % 1;
     c.near.value = camera.near; c.far.value = camera.far;
     r.setRenderTarget(this.fogRT); this.fogQ.render(r);
+    this.b.near.value = camera.near; this.b.far.value = camera.far; r.setRenderTarget(this.fogB); this.blurQ.render(r);
     r.setRenderTarget(this.comp); this.compQ.render(r);
     this.bloom.render(r, null, this.comp, 0, false);
     r.setRenderTarget(null); this.finQ.render(r);
