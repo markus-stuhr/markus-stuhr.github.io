@@ -75,9 +75,9 @@ function golem(base, side) {
   return root;
 }
 export async function loadFigures(progress) {
-  const names = ['props', 'anims', 'Knight', 'Mage', 'Ranger', 'Rogue_Hooded', 'Redhead_Adventurer', 'Skeleton_Mage', 'Skeleton_Minion', 'Skeleton_Warrior', 'Horse_Toon']; let n = 0;
+  const names = ['props', 'anims', 'Knight', 'Mage', 'Ranger', 'Rogue_Hooded', 'Redhead_Adventurer', 'Skeleton_Mage', 'Skeleton_Minion', 'Skeleton_Warrior', 'Horse_Toon', 'Longship']; let n = 0;
   const L = Object.fromEntries(await Promise.all(names.map(async (k) => { const get = (n) => loader.loadAsync(url(k)).catch((e) => { if (!n) throw e; return new Promise((r) => setTimeout(r, 700)).then(() => get(n - 1)); }); const g = await get(2); progress(++n / names.length); return [k, g]; })));
-  for (const o of L.props.scene.children) props[o.name] = o;
+  for (const o of L.props.scene.children) props[o.name] = o; props.longship = L.Longship.scene;
   for (const a of L.anims.animations) clips[a.name] = a;
   const mapOf = (g) => { let t; g.scene.traverse((o) => { if (o.isMesh && o.material.map && !t) t = o.material.map; }); return t; };
   const kn = recolor(mapOf(L.Knight), redToBlue), rh = mapOf(L.Redhead_Adventurer);

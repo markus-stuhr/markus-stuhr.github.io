@@ -19,7 +19,7 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('g
 const renderer = new T.WebGLRenderer({ canvas: $('#c'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.info.autoReset = false;
 const scene = new T.Scene(); scene.background = new T.Color(0x020306);
-const camera = new T.PerspectiveCamera(34, 1, 0.15, 120); scene.add(camera);
+const camera = new T.PerspectiveCamera(34, 1, 0.15, 190); scene.add(camera);
 const ctl = new OrbitControls(camera, renderer.domElement);
 Object.assign(ctl, { enableDamping: true, enablePan: false, minPolarAngle: 0.2, maxPolarAngle: 1.36, minDistance: 9, rotateSpeed: 0.6 }); ctl.touches.ONE = T.TOUCH.ROTATE;
 const figs = new Map(), dir = new Director(camera); let hall, fx, post, battle, dpr = Math.min(devicePixelRatio || 1, 1.5), W = 0, H = 0;
@@ -52,8 +52,8 @@ function resize() {
 }
 // Kamerastand, bei dem das ganze Brett ins Bild passt
 function homeView(side = view) {
-  const s = side === 'w' ? 1 : -1, el = camera.aspect < 0.8 ? 1.13 : hall?.P?.tilt ?? 0.9, vf = 17 * Math.PI / 180, hf = Math.atan(Math.tan(vf) * camera.aspect);
-  const d = Math.max(19 / (2 * Math.tan(hf)) + 4.5, (camera.aspect < 0.8 ? 19 : 16.2) / (2 * Math.tan(vf)) * 1.0); return { p: new T.Vector3(0, Math.sin(el) * d, Math.cos(el) * d * s), l: new T.Vector3(0, 0, (hall?.P?.tilt && camera.aspect >= 0.8 ? -1.1 : 0.75) * s) };
+  const s = side === 'w' ? 1 : -1, T0 = hall?.P?.tilt, el = camera.aspect < 0.8 ? (T0 ? 0.8 : 1.13) : T0 ?? 0.9, vf = 17 * Math.PI / 180, hf = Math.atan(Math.tan(vf) * camera.aspect);
+  const d = Math.max(19 / (2 * Math.tan(hf)) + 4.5, (camera.aspect < 0.8 ? 19 : 16.2) / (2 * Math.tan(vf)) * (T0 ? 1.25 : 1)); return { p: new T.Vector3(0, Math.sin(el) * d, Math.cos(el) * d * s), l: new T.Vector3(0, 0, (T0 ? (camera.aspect >= 0.8 ? -5 : -4) : 0.75) * s) };
 }
 let view = 'w', flying = false, pause = 0;
 async function fly(v, d = 1.1) {
@@ -133,7 +133,7 @@ let bT; function banner(s) { const b = $('#banner'); b.textContent = s; b.classL
 
 function halt() { epoch++; cancelAll(); fx.clear(); battle.reset(); dir.on = false; flying = false; ctl.enabled = started; post.c.dof.value = 0; sel = null; legal = []; last = null; over = false; $('#end').classList.remove('on'); $('#promo').classList.remove('on'); $('#vs').classList.remove('on'); document.body.classList.remove('skip'); camera.fov = 34; camera.updateProjectionMatrix(); }
 function start(pgn) {
-  halt(); game = new Chess(); if (pgn) game.loadPgn(pgn); const h = game.history({ verbose: true }).at(-1); if (h) last = { from: h.from, to: h.to }; sync(); drawMarks(); started = true; $('#start').classList.remove('on'); document.body.classList.add('play'); view = cfg.mode === 'ai' ? cfg.side : cfg.mode === 'two' ? game.turn() : 'w'; face(); store.set('cfg', cfg); save(); snd.play('door', 0.8, 0.7); snd.horn(view === 'b'); busy = true; status(); const e = epoch; fly(homeView(), 2.4).then(() => { if (e === epoch) { if (game.isGameOver()) finish(); else next(); } });
+  halt(); game = new Chess(); if (pgn) game.loadPgn(pgn); const h = game.history({ verbose: true }).at(-1); if (h) last = { from: h.from, to: h.to }; sync(); drawMarks(); started = true; $('#start').classList.remove('on'); document.body.classList.add('play'); view = cfg.mode === 'ai' ? cfg.side : cfg.mode === 'two' ? game.turn() : 'w'; face(); store.set('cfg', cfg); save(); snd.play('door', 0.8, 0.7); snd.horn(view === 'b'); busy = true; status(); const e = epoch; if (hall.P.tilt) { const s = view === 'w' ? 1 : -1; camera.position.set(-1.5 * s, 3.4, 9.5 * s); camera.lookAt(0, 4.6, -20 * s); } fly(homeView(), hall.P.tilt ? 4.2 : 2.4).then(() => { if (e === epoch) { if (game.isGameOver()) finish(); else next(); } });
 }
 function undo() { if (cfg.mode === 'demo') return; const mid = cfg.mode === 'ai' && game.turn() !== cfg.side; halt(); game.undo(); if (cfg.mode === 'ai' && !mid) game.undo(); if (cfg.mode === 'ai' && game.turn() !== cfg.side && !game.history().length) { sync(); } sync(); const h = game.history({ verbose: true }).at(-1); if (h) last = { from: h.from, to: h.to }; drawMarks(); save(); if (cfg.mode === 'two') view = game.turn(); const v = homeView(); camera.position.copy(v.p); ctl.target.copy(v.l); camera.lookAt(v.l); next(); }
 

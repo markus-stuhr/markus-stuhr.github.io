@@ -3,15 +3,12 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stoneify, NOISE, noiseTex } from './shaders.js';
 import { props, Fig } from './figures.js';
-import { buildDragon } from './dragon.js';
+import { buildDragon, horn } from './dragon.js';
+import { TAU, clamp, sm, hash, noise, fbm, emit, many, cone, colossus, placeColossus, basalt, lavafall, crystals, clump, chain, link, cage, bats, vista, abyss } from './scenery.js';
 import { rnd } from './clock.js';
 
 export const FLOOR = -1.2, WARM = 0xff8a35, GREEN = 0x3dff86;
-const { sin, cos, PI, abs, hypot, max, min, atan2, floor } = Math, TAU = PI * 2, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), sm = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
-const hash = (x, y, z) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - floor(s); };
-// Weiches Rauschen für Höhlenwände und Boden, -1 bis 1
-const noise = (x, y, z) => { const X = floor(x), Y = floor(y), Z = floor(z), f = (v) => v * v * (3 - 2 * v), a = f(x - X), b = f(y - Y), c = f(z - Z), l = (p, q, t) => p + (q - p) * t, h = (i, j, k) => hash(X + i, Y + j, Z + k); return l(l(l(h(0, 0, 0), h(1, 0, 0), a), l(h(0, 1, 0), h(1, 1, 0), a), b), l(l(h(0, 0, 1), h(1, 0, 1), a), l(h(0, 1, 1), h(1, 1, 1), a), b), c) * 2 - 1; };
-const fbm = (x, y, z) => noise(x, y, z) * 0.6 + noise(x * 2.1 + 5, y * 2.1, z * 2.1) * 0.28 + noise(x * 4.3, y * 4.3 + 9, z * 4.3) * 0.12;
+const { sin, cos, PI, abs, hypot, max, min, atan2, floor } = Math;
 
 // Baukasten für Dungeon-Teile
 function kit(G, tint, cut) {
@@ -26,11 +23,6 @@ function kit(G, tint, cut) {
     },
     done(shadow = true) { const g = new T.Group(); for (const [m, l] of by) { const o = new T.Mesh(mergeGeometries(l), m); o.receiveShadow = true; o.castShadow = shadow; g.add(o); } G.add(g); return g; } }; };
   return { batch };
-}
-// Zusätzliches Leuchten in ein fertiges Material einsetzen; im Code: vGv = Weltposition, normal, vViewPosition
-function emit(mat, code, uni = {}) {
-  const f = mat.onBeforeCompile, k = mat.customProgramCacheKey?.() || ''; mat.onBeforeCompile = (s, r) => { f.call(mat, s, r); Object.assign(s.uniforms, uni); s.fragmentShader = s.fragmentShader.replace('void main() {', Object.keys(uni).map((n) => `uniform float ${n};`).join('') + 'void main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + code); };
-  mat.customProgramCacheKey = () => k + code; return mat;
 }
 const rock = (c, o = {}) => stoneify(new T.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, vertexColors: !!o.vc }), { scale: 0.5, dark: 0.45, sat: 1, bump: 0.05, wet: 0.25, ...o });
 
@@ -50,10 +42,6 @@ function ground(G, mat, h, col, R = 28, n = 96) {
   for (let i = 0; i < p.count; i++) { let x = p.getX(i), z = p.getZ(i); const r = hypot(x, z); if (r > 12.5) { x += (hash(i, 1, 2) - 0.5) * 0.3; z += (hash(i, 3, 4) - 0.5) * 0.3; } const y = h(x, z, r); p.setXYZ(i, x, FLOOR + y, z); col(k, y, x, z); k.toArray(C, i * 3); }
   g.setAttribute('color', new T.BufferAttribute(C, 3)); const m = new T.Mesh(g, mat); m.receiveShadow = true; G.add(m); return m;
 }
-const dummy = new T.Object3D();
-// Viele gleiche Teile: list = [x, y, z, rx, ry, rz, sx, sy, sz]
-function many(G, geo, mat, list, tint) { const m = new T.InstancedMesh(geo, mat, list.length), k = new T.Color(); list.forEach((q, i) => { dummy.position.set(q[0], q[1], q[2]); dummy.rotation.set(q[3], q[4], q[5], 'YXZ'); dummy.scale.set(q[6], q[7] ?? q[6], q[8] ?? q[6]); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (tint) m.setColorAt(i, tint(k, i)); }); m.frustumCulled = false; G.add(m); return m; }
-const cone = (seg = 6) => { const g = new T.ConeGeometry(1, 1, seg, 3); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = atan2(p.getX(i), p.getZ(i)); if (y < 0.49 && y > -0.49) p.setXYZ(i, p.getX(i) * (0.8 + 0.25 * hash(floor(a * 3), 1, y * 9)), y, p.getZ(i) * (0.8 + 0.25 * hash(floor(a * 3), 1, y * 9))); } return g.translate(0, 0.5, 0); };
 const candles = (H, b, n, south, north) => { const y = FLOOR; for (let i = 0; i < n; i++) { const a = rnd(TAU), r = rnd(12.2, 13.4), x = sin(a) * r, z = cos(a) * r, big = Math.random() < 0.5; b.add(big ? 'd_candle_triple' : 'd_candle_melted', x, y, z, rnd(6), 0.75); H.flames.push([x, y + (big ? 0.72 : 0.6), z, 0.2, z < 0 ? north : south]); } };
 
 // ---------- Gruft ----------
@@ -101,14 +89,15 @@ function vault(G, H, low) {
 function hoard(G, H, low) {
   const { batch } = kit(G, 0xc9a68c), T0 = { value: 0 };
   // Lavastrom rund um den Kampfplatz, dazu zwei Seen
-  const chan = (x, z) => { const a = atan2(x, z), r = hypot(x, z); return min(abs(r - (17.6 + 1.1 * sin(a * 3 + 1) + 0.7 * sin(a * 7))) / 1.15, hypot((x - 20) / 1.1, z - 3) / 2.6, hypot((x + 20) / 1.1, z + 2) / 2.8); };
-  const h = (x, z, r) => { const o = sm(12.6, 14.5, r); return o * (noise(x * 0.35, 0, z * 0.35) * 0.32 + noise(x * 1.1, 3, z * 1.1) * 0.14 + 0.1 - 1.35 * sm(1.5, 0.75, chan(x, z))) + sm(22.5, 26, r) * 1.6; };
+  const chan = (x, z) => { const a = atan2(x, z), r = hypot(x, z); return min(abs(r - (17.6 + 1.1 * sin(a * 3 + 1) + 0.7 * sin(a * 7))) / 1.15, hypot((x - 20) / 1.2, z - 4) / 2.9, hypot((x + 20) / 1.2, z - 4) / 2.9); };
+  const h = (x, z, r) => { const o = sm(12.6, 14.5, r); return o * (noise(x * 0.35, 0, z * 0.35) * 0.32 + noise(x * 1.1, 3, z * 1.1) * 0.14 + 0.1 - 1.35 * sm(1.5, 0.75, chan(x, z))) + sm(22.5, 26, r) * 1.6 * (z < -13 && abs(x) < 17 ? 0 : 1); };
   const hot = 'totalEmissiveRadiance += vec3(1.,.24,.04)*(smoothstep(-1.15,-1.75,vGv.y)*1.5';
   ground(G, emit(rock(0x6b5850, { vc: true, cracks: 1.2, scale: 0.7 }), hot + ');'), h, (k, y) => k.setHSL(0.05, 0.16, 0.42 + clamp(y) * 0.2));
-  shell(G, emit(rock(0x5d463f, { scale: 0.45, bump: 0.09 }), hot + '+smoothstep(3.5,-1.5,vGv.y)*.11*(.6+gvF(vGv*.8)));'), { amp: 3 });
+  shell(G, emit(rock(0x5d463f, { scale: 0.45, bump: 0.09, cracks: 0 }), hot + '+smoothstep(6.,-1.5,vGv.y)*.12*(.6+gvF(vGv*.8))); if(vGv.z*gTurn<0.&&vGv.y>-1.&&abs(vGv.x)<16.5+(gvF(vec3(1.,vGv.y*.35,2.))-.5)*5.-max(0.,vGv.y-7.)*.6&&vGv.y<14.-vGv.x*vGv.x*.024+(gvF(vec3(vGv.x*.4,5.,5.))-.5)*5.) discard;', { gTurn: H.turnU }), { amp: 3 });
+  abyss(G, H, T0, low);
   const lava = new T.Mesh(new T.PlaneGeometry(54, 54).rotateX(-PI / 2), new T.ShaderMaterial({ uniforms: { time: T0, tNoise: { value: noiseTex } }, vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
     fragmentShader: `varying vec3 w; uniform float time; ${NOISE} void main(){ vec2 p=w.xz; vec2 f=vec2(gvF(vec3(p*.35,time*.05)),gvF(vec3(p*.35+9.,time*.05))); float n=gvF(vec3(p*.75+f*3.+time*vec2(.06,.04),time*.08)); float v=abs(gvF(vec3(p*1.3+f*2.,time*.06+4.))-.5);
-      float c=smoothstep(.47,.62,n); vec3 hot=mix(vec3(2.6,.42,.03),vec3(4.2,1.75,.25),smoothstep(.5,.3,n)); vec3 col=mix(hot,vec3(.07,.018,.012),c)+vec3(2.2,.5,.05)*c*smoothstep(.035,.0,v); gl_FragColor=vec4(col,1.); }` })); lava.position.y = FLOOR - 0.62; G.add(lava);
+      float c=smoothstep(.47,.62,n); vec3 hot=mix(vec3(1.6,.23,.018),vec3(2.7,.95,.12),smoothstep(.5,.3,n)); vec3 col=mix(hot,vec3(.07,.018,.012),c)+vec3(2.2,.5,.05)*c*smoothstep(.035,.0,v); gl_FragColor=vec4(col,1.); }` })); lava.position.y = FLOOR - 0.62; G.add(lava);
 
   // Gold: Haufen aus einer Grundform, darauf lose Münzen
   const gold = new T.MeshStandardMaterial({ color: 0xffb437, metalness: 0.92, roughness: 0.3, emissive: 0x5a2600, emissiveIntensity: 0.5 }), heap = emit(stoneify(new T.MeshStandardMaterial({ color: 0xe89a2a, metalness: 0.85, roughness: 0.42, flatShading: true, emissive: 0x401a00, emissiveIntensity: 0.6 }), { scale: 2.4, dark: 0.5, sat: 1, bump: 0.12, cracks: 0, wet: 0.3 }), 'totalEmissiveRadiance += vec3(1.,.55,.12)*pow(gvN(vGv*7.),9.)*.8;');
@@ -133,6 +122,22 @@ function hoard(G, H, low) {
   const st = rock(0x5a4640), up = [], dn = []; for (let i = 0; i < 46; i++) { const a = rnd(TAU), r = rnd(19.4, 24), x = sin(a) * r, z = cos(a) * r; if (chan(x, z) < 1.6 || (z < -12 && abs(x) < 17) || py(x, z) > 0) continue; const s = rnd(0.4, 1.1); up.push([x, FLOOR - 0.2, z, rnd(-0.08, 0.08), rnd(6), rnd(-0.08, 0.08), s, s * rnd(2.6, 5), s]); }
   for (let i = 0; i < 70; i++) { const a = rnd(TAU), r = rnd(12, 22), s = rnd(0.35, 1.2); if (cos(a) < -0.3) continue; dn.push([sin(a) * r, 14.2 - r * 0.14, cos(a) * r, PI, rnd(6), 0, s, s * rnd(2.5, 5.5), s]); }
   many(G, cone(7), emit(st, hot + '+smoothstep(2.5,-1.5,vGv.y)*.16);'), up); H.ceil = many(G, cone(7), rock(0x4d3b37), dn);
+  // Basaltsäulen steigen zur Wand hin an, dazwischen stürzt Lava in die Seen
+  const falls = [[22.4, 4, -PI / 2, 4.2, 11.5], [-22.4, 4, PI / 2, 4.2, 11.5]];
+  basalt(G, emit(rock(0xa08a80, { scale: 0.7, bump: 0.05, cracks: 0 }), hot + '+smoothstep(6.5,-1.5,vGv.y)*.2*(.5+gvF(vGv*.8)));'), 19.3, 25.6, 1.25, (x, z, r, q) => {
+    if (chan(x, z) < 1.5 && r < 22 || py(x, z) > 0 || (z < -13 && abs(x) < 12 && r < 23)) return 0; for (const f of falls) if (hypot(x - f[0], z - f[1]) < f[3] * 0.62) return 0; for (const c of [[19.8, -6.5], [-19.8, -6.5]]) if (hypot(x - c[0], z - c[1]) < 3.6) return 0;
+    if (z < -14 && abs(x) < 15.5) return 0; return max(0.3, sm(19, 25, r) * (7 + 5 * noise(x * 0.16, 2, z * 0.16)) + q * 1.5 + noise(x * 0.4, 9, z * 0.4) * 1.2 - 0.4); }, (k, i) => k.setHSL(0.04, 0.12, 0.42 + hash(i, 1, 1) * 0.3));
+  for (const [x, z, ry, w, top] of falls) lavafall(G, T0, x, z, ry, w, top, FLOOR - 0.7);
+  // Zwei Zwergenkönige aus Stein bewachen die Halle
+  { const { body, eyes } = colossus('dwarf'); placeColossus(G, H, body, eyes, [[19.8, FLOOR - 0.2, -6.5, -PI / 2 + 0.25, 1.02], [-19.8, FLOOR - 0.2, -6.5, PI / 2 - 0.25, 1.02]], emit(rock(0x9a8272, { scale: 0.6, bump: 0.05 }), hot + '+smoothstep(6.,-1.5,vGv.y)*.13);'), new T.Color(3.2, 1.1, 0.2)); }
+  // Gerippe eines älteren Drachen am Südrand
+  { const b = [], bone = 0xcdbfa4; for (let i = 0; i < 7; i++) { const x = -7.5 + i * 2.3, q = 1 - abs(i - 2.6) * 0.13; for (const k of [-1, 1]) b.push(horn([[x, FLOOR - 0.3, 20 + k * 2.6 * q], [x + 0.3, FLOOR + 2.4 * q, 20 + k * 3.3 * q], [x + 0.6, FLOOR + 4.6 * q, 20 + k * 2 * q], [x + 0.7, FLOOR + 5.1 * q, 20 + k * 0.3]], 0.46 * q, new T.Color(bone))); }
+    for (const g of b) G.add(new T.Mesh(g.isMesh ? g.geometry : g, rock(bone, { scale: 1.2, cracks: 0.6, bump: 0.03 }))); }
+  // Rubine und Amethyste wachsen aus dem Fels
+  { const cs = []; for (const [x, z, n, s] of [[-17.2, -11.6, 7, 0.85], [17, -12, 7, 0.9], [22, 11, 7, 1], [-22, 10.6, 7, 1], [-15.6, 18.6, 6, 0.8], [15.8, 19, 6, 0.8], [-14.8, 1.4, 5, 0.42], [14.9, -1.6, 5, 0.42]]) clump(cs, x, FLOOR, z, n, s); crystals(G, T0, cs, (k, i) => k.setHSL(hash(floor(i / 7), 3, 1) < 0.5 ? 0.79 : 0.93, 0.8, 0.5 + hash(i, 1, 2) * 0.15), 0.9); }
+  // Ketten und Käfige hängen von der Decke, Fledermäuse kreisen
+  { const L = [], iron = new T.MeshStandardMaterial({ color: 0x6a5a50, metalness: 0.8, roughness: 0.45 }), cg = cage(); const hang = new T.Group(); for (const [x, z, y] of [[-15.6, -4.6, 5.2], [15.4, 3.2, 6.2], [-14.6, 12.4, 6.6], [13.6, -11.6, 7]]) { chain(L, x, 15, y + 2.7, z); const c = new T.Mesh(cg, iron); c.position.set(x, y, z); c.rotation.y = x; hang.add(c); } for (const [x, z, y] of [[-11, -13.4, 7.5], [12.4, 12.6, 6], [-17.4, 6.6, 5], [17.6, 9.4, 4.4]]) chain(L, x, 15, y, z); many(hang, link(), iron, L); const dm = H.ceil; H.ceil = new T.Group(); G.remove(dm); H.ceil.add(dm, hang); G.add(H.ceil); }
+  bats(H.ceil, T0, low ? 12 : 26, 0x0a0405, 8.5);
   const D = buildDragon(G, H, low); H.dragon = D;
   return { step: (dt, t) => { T0.value = t; D.step(dt, t, H); }, noisy: true };
 }
@@ -141,39 +146,35 @@ function hoard(G, H, low) {
 function ice(G, H, low) {
   const { batch } = kit(G, 0xa9bfd6), T0 = { value: 0 };
   const glow = (c, k) => `{ float f=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.2); totalEmissiveRadiance += vec3(${c})*(f*${k}+${(k * 0.45).toFixed(3)}*smoothstep(.42,.75,gvF(vGv*.4+3.))); }`;
-  const wallM = emit(stoneify(new T.MeshStandardMaterial({ color: 0x4f86b4, roughness: 0.62, flatShading: true }), { scale: 0.35, dark: 0.55, sat: 1, bump: 0.05, cracks: 0.5, wet: 0.25 }), glow('.07,.22,.55', 0.2) + ' if(vGv.z*gTurn<0.&&vGv.y>-.7&&abs(vGv.x)<14.2+(gvF(vec3(1.,vGv.y*.35,2.))-.5)*5.-max(0.,vGv.y-6.)*.55&&vGv.y<12.5-vGv.x*vGv.x*.028+(gvF(vec3(vGv.x*.4,5.,5.))-.5)*4.) discard;', { gTurn: H.turnU });
+  const wallM = emit(stoneify(new T.MeshStandardMaterial({ color: 0x4f86b4, roughness: 0.62, flatShading: true }), { scale: 0.35, dark: 0.55, sat: 1, bump: 0.05, cracks: 0, wet: 0.25 }), glow('.07,.22,.55', 0.2) + ' if(vGv.z*gTurn<0.&&vGv.y>-.7&&abs(vGv.x)<14.2+(gvF(vec3(1.,vGv.y*.35,2.))-.5)*5.-max(0.,vGv.y-6.)*.55&&vGv.y<15.2-vGv.x*vGv.x*.036+(gvF(vec3(vGv.x*.4,5.,5.))-.5)*4.) discard;', { gTurn: H.turnU });
   // Nach Norden ist die Höhle offen: Dort stehen Polarlicht und Berge
   shell(G, wallM, { amp: 3.2 });
-  const lake = (x, z) => min(hypot((x - 17.5) / 1.35, (z - 6) / 1.9) / 3, hypot((x + 17.5) / 1.3, (z + 4) / 2.2) / 3.1, hypot(x / 2.6, (z - 19.5)) / 3), h = (x, z, r) => { const o = sm(12.6, 15, r), s = noise(x * 0.18, 1, z * 0.18) * 0.7 + noise(x * 0.6, 4, z * 0.6) * 0.18; return o * (max(0, 0.32 + s * 0.8) * sm(0.85, 1.35, lake(x, z)) - 0.22 * sm(1.1, 0.8, lake(x, z))) + sm(22, 26, r) * 1.3; };
+  const north = (x, z) => sm(-13, -18, z) * sm(18, 13.5, abs(x));
+  const lake = (x, z) => min(hypot((x - 17.5) / 1.35, (z - 6) / 1.9) / 3, hypot((x + 17.5) / 1.3, (z + 4) / 2.2) / 3.1, hypot(x / 2.6, (z - 19.5)) / 3), h = (x, z, r) => { const o = sm(12.6, 15, r), s = noise(x * 0.18, 1, z * 0.18) * 0.7 + noise(x * 0.6, 4, z * 0.6) * 0.18; return o * (max(0, 0.32 + s * 0.8) * sm(0.85, 1.35, lake(x, z)) - 0.22 * sm(1.1, 0.8, lake(x, z))) + sm(22, 26, r) * 1.3 * (1 - north(x, z)) - north(x, z) * sm(21.5, 24.5, r + noise(x * 0.35, 8, z * 0.35) * 1.6) * 10; };
   const snowM = emit(stoneify(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, vertexColors: true }), { scale: 0.8, dark: 0.8, sat: 1, bump: 0.03, cracks: 0, wet: 0.1 }), 'totalEmissiveRadiance += vec3(.5,.75,1.)*pow(gvN(vGv*13.),14.)*1.4;');
   ground(G, snowM, h, (k, y, x, z) => k.set(0x5f8fb8).lerp(new T.Color(0xcfe0f0), sm(-0.02, 0.22, y)), 30);
   // Zugefrorene Seen: glattes dunkles Eis mit Rissen
-  const lk = new T.Mesh(new T.PlaneGeometry(52, 52).rotateX(-PI / 2), emit(stoneify(new T.MeshStandardMaterial({ color: 0x1f5c86, roughness: 0.14, metalness: 0.1 }), { scale: 0.55, dark: 0.55, sat: 1, bump: 0.008, cracks: 0, wet: 0.05 }), 'float ck=smoothstep(.02,.0,abs(gvF(vGv*.9+9.)-.5))+.6*smoothstep(.02,.0,abs(gvF(vGv*1.9+2.)-.48)); totalEmissiveRadiance += vec3(.30,.62,.85)*ck*.32;')); lk.position.y = FLOOR - 0.12; lk.receiveShadow = true; G.add(lk);
+  const lk = new T.Mesh(new T.PlaneGeometry(52, 46).rotateX(-PI / 2).translate(0, 0, 3), emit(stoneify(new T.MeshStandardMaterial({ color: 0x1f5c86, roughness: 0.14, metalness: 0.1 }), { scale: 0.55, dark: 0.55, sat: 1, bump: 0.008, cracks: 0, wet: 0.05 }), 'float ck=smoothstep(.02,.0,abs(gvF(vGv*.9+9.)-.5))+.6*smoothstep(.02,.0,abs(gvF(vGv*1.9+2.)-.48)); totalEmissiveRadiance += vec3(.30,.62,.85)*ck*.32;')); lk.position.y = FLOOR - 0.12; lk.receiveShadow = true; G.add(lk);
 
-  // Himmel mit Sternen und Polarlicht
-  const sky = new T.Mesh(new T.SphereGeometry(70, 40, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { time: T0, tNoise: { value: noiseTex } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform float time; ${NOISE}
-      float band(float a,float y,float s,float b){ float w=(gvF(vec3(a*2.2+s,time*.045+s,s))-.5)*.62+b; float e=y-w; return smoothstep(-.012,.03,e)*exp(-max(e,0.)*5.2)*(.45+.75*gvN(vec3(a*26.+s*3.+(gvN(vec3(a*6.,time*.12,s))*2.),time*.32,s)))*smoothstep(.15,.6,gvF(vec3(a*1.6,time*.03,s+8.))); }
-      void main(){ vec3 r=normalize(d); float a=atan(r.x,-r.z), y=r.y; vec3 c=mix(vec3(.012,.03,.07),vec3(.002,.006,.02),smoothstep(-.05,.6,y)); vec3 q=floor(r*150.); float s=fract(sin(dot(q,vec3(12.98,78.23,37.7)))*43758.5); c+=vec3(.8,.9,1.)*step(.9965,s)*(.35+.65*sin(time*2.+s*4000.)*.5+.3)*smoothstep(.02,.2,y)*1.3;
-        float b1=band(a,y,1.,.20), b2=band(a,y,5.3,.34), b3=band(a,y,9.1,.11); vec3 hi=vec3(.55,.18,.95), lo=vec3(.08,1.,.55); c+=mix(lo,hi,smoothstep(.16,.48,y))*(b1*1.15+b3*.6)+mix(vec3(.08,.6,.95),hi,smoothstep(.28,.6,y))*b2*.55; gl_FragColor=vec4(c,1.); }` })); sky.renderOrder = -5; sky.frustumCulled = false; G.add(sky);
-  // Berge und Tannen vor der Höhle
-  const mt = []; for (let i = 0; i < 26; i++) { const a = (i / 25 - 0.5) * 2.3, r = 50 + (i % 3) * 5, s = rnd(6, 11); mt.push([sin(a) * r, -4, -cos(a) * r, 0, rnd(6), 0, s, s * rnd(0.9, 1.5), s]); }
-  many(G, cone(5), new T.MeshStandardMaterial({ color: 0x35506e, roughness: 1, flatShading: true, emissive: 0x0b2036 }), mt);
-  const snowP = new T.Mesh(new T.PlaneGeometry(120, 50).rotateX(-PI / 2).translate(0, FLOOR - 0.6, -48), new T.MeshStandardMaterial({ color: 0x7d9cbd, roughness: 1, emissive: 0x0a1c2c })); G.add(snowP);
-  const tr = [], sn = []; for (let i = 0; i < 44; i++) { const x = rnd(-26, 26), z = -rnd(29, 42), s = rnd(0.8, 1.7); if (abs(x) < 4 && z > -34) continue; for (let k = 0; k < 3; k++) { const q = [x, FLOOR - 0.4 + (0.5 + k * 1.15) * s, z, 0, i + k, 0, (1.55 - k * 0.42) * s, 1.9 * s, (1.55 - k * 0.42) * s]; tr.push(q); sn.push([x, q[1] + 0.32 * s, z, 0, i + k, 0, q[6] * 0.82, 1.62 * s, q[8] * 0.82]); } }
-  many(G, new T.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), new T.MeshStandardMaterial({ color: 0x1c3a40, roughness: 1, flatShading: true }), tr); many(G, new T.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), new T.MeshStandardMaterial({ color: 0xb9d2ea, roughness: 0.9, flatShading: true }), sn);
+  // Vor der Höhle: Fjord unter Polarlicht mit Bergen, Festung, Dorf und Langschiff
+  vista(G, H, T0, props, low);
+  // Zwei Frostkönige rahmen den Ausblick
+  { const { body, eyes } = colossus('frost'); placeColossus(G, H, body, eyes, [[17, FLOOR, -14.2, -0.72, 1.05], [-17, FLOOR, -14.2, 0.72, 1.05]], emit(stoneify(new T.MeshStandardMaterial({ color: 0x9cc8e6, roughness: 0.35, flatShading: true }), { scale: 0.6, dark: 0.6, sat: 1, bump: 0.03, cracks: 0.7, wet: 0.2 }), glow('.12,.42,.8', 0.4)), new T.Color(0.6, 2.4, 3.4)); }
+
+  // Sechseckige Eissäulen steigen an den Seitenwänden auf
+  basalt(G, emit(stoneify(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, flatShading: true }), { scale: 0.6, dark: 0.7, sat: 1, bump: 0.02, cracks: 0.6, wet: 0.1 }), glow('.10,.40,.85', 0.42)), 19, 25.6, 1.35, (x, z, r, q) => { if (north(x, z) > 0.02 || lake(x, z) < 1.25) return 0; for (const c of [[17, -14.2], [-17, -14.2], [-20.4, -8.6], [21, 9.4], [15.2, 18.6], [-14.6, 17.4]]) if (hypot(x - c[0], z - c[1]) < 3.4) return 0; return max(0, sm(19, 24.5, r) * (7.5 + 6 * noise(x * 0.17, 5, z * 0.17)) + (q - 0.4) * 2.2); }, (k, i) => k.setHSL(0.54 + hash(i, 2, 1) * 0.06, 0.5, 0.5 + hash(i, 1, 1) * 0.25));
 
   // Kristalle, von innen leuchtend
   const cr = new T.CylinderGeometry(0.72, 1, 0.8, 6, 1).translate(0, 0.4, 0), tip = new T.ConeGeometry(0.72, 0.34, 6, 1).translate(0, 0.97, 0), cg = mergeGeometries([cr, tip]);
   const cm = emit(stoneify(new T.MeshStandardMaterial({ color: 0x9fdcff, roughness: 0.1, flatShading: true }), { scale: 0.8, dark: 0.7, sat: 1, bump: 0.012, cracks: 0.5, wet: 0 }), `{ float f=pow(1.-abs(dot(normal,normalize(vViewPosition))),1.8); totalEmissiveRadiance += diffuseColor.rgb*(f*.55+.10+.35*smoothstep(3.5,-1.4,vGv.y)*(.75+.25*sin(gvT*1.1+vGv.x*.7))); }`, { gvT: T0 });
   const cs = [], hue = []; const clump = (x, z, n, s, h) => { for (let i = 0; i < n; i++) { const a = rnd(TAU), d = i ? rnd(0.5, 1.5) * s : 0, l = (i ? rnd(1.1, 2.6) : 4) * s; cs.push([x + sin(a) * d, FLOOR - 0.35 * min(1, s), z + cos(a) * d, cos(a) * (i ? rnd(0.2, 0.65) : 0.08), 0, -sin(a) * (i ? rnd(0.2, 0.65) : 0.08), (i ? rnd(0.2, 0.42) : 0.52) * s, l, (i ? rnd(0.2, 0.42) : 0.52) * s]); hue.push(h); } };
-  for (const [x, z, n, s, h] of [[-17, 13.5, 8, 1.15, 0.55], [18.6, 15.2, 9, 1.3, 0.56], [-20, 3.5, 7, 1.2, 0.58], [20.4, -4, 8, 1.35, 0.52], [-17.6, -13.6, 9, 1.4, 0.49], [17.4, -14.6, 8, 1.3, 0.75], [-9, 21.5, 7, 1, 0.56], [10.4, 21.5, 7, 1.1, 0.58], [-12.5, -19.8, 6, 0.9, 0.77], [12, -20.4, 6, 0.9, 0.48]]) clump(x, z, n, s, h);
+  for (const [x, z, n, s, h] of [[-17, 13.5, 8, 1.15, 0.55], [18.6, 15.2, 9, 1.3, 0.56], [-20, 3.5, 7, 1.2, 0.58], [20.4, -4, 8, 1.35, 0.52], [-20.6, -11.4, 7, 1.1, 0.49], [20.8, -10.4, 7, 1.1, 0.75], [-9, 21.5, 7, 1, 0.56], [10.4, 21.5, 7, 1.1, 0.58], [-12.5, -19.8, 6, 0.9, 0.77], [12, -20.4, 6, 0.9, 0.48]]) clump(x, z, n, s, h);
   for (let i = 0; i < (low ? 14 : 26); i++) { const a = rnd(TAU), r = rnd(12, 13.3); clump(sin(a) * r, cos(a) * r, 3, rnd(0.13, 0.24), rnd(0.48, 0.6)); }
   const cry = many(G, cg, cm, cs, (k, i) => k.setHSL(hue[i], 0.75, rnd(0.55, 0.72))); cry.receiveShadow = true;
   // Eiszapfen an der Decke und am Höhlenmund
   const zc = []; for (let i = 0; i < 90; i++) { const a = rnd(TAU), r = rnd(11, 22), s = rnd(0.16, 0.5); if (cos(a) < -0.75) continue; zc.push([sin(a) * r, 14.4 - r * 0.13, cos(a) * r, PI, rnd(6), 0, s, s * rnd(5, 11), s]); }
   H.ceil = new T.Group(); G.add(H.ceil); many(H.ceil, cone(6), cm, zc);
-  const zm = []; for (let i = 0; i < 34; i++) { const x = rnd(-14.5, 14.5), s = rnd(0.16, 0.42); zm.push([x, 13.2 - x * x * 0.03, -Math.sqrt(max(4, 21.4 * 21.4 - x * x)), PI, rnd(6), 0, s, s * rnd(4, 9), s]); } many(H.ceil, cone(6), cm, zm);
+  const zm = []; for (let i = 0; i < 34; i++) { const x = rnd(-14.5, 14.5), s = rnd(0.16, 0.42); zm.push([x, 15.4 - x * x * 0.038, -Math.sqrt(max(4, 21.4 * 21.4 - x * x)), PI, rnd(6), 0, s, s * rnd(4, 9), s]); } many(H.ceil, cone(6), cm, zm);
 
   // Eingefrorene Krieger: Figuren in halb durchsichtigen Eisblöcken
   const bm = emit(stoneify(new T.MeshStandardMaterial({ color: 0x7cc4ee, roughness: 0.08, transparent: true, opacity: 0.42, flatShading: true, depthWrite: false }), { scale: 0.9, dark: 0.75, sat: 1, bump: 0.02, cracks: 0.8, wet: 0 }), glow('.25,.6,.85', 0.55));
@@ -189,6 +190,6 @@ function ice(G, H, low) {
 // gate/fire/moon/fill: Farbe und Stärke; tiles: hell, dunkel, Rauheit hell und dunkel; motes: Steigen, Größe, Farbe, Helligkeit; amb/fogC: Nebel
 export const PLACES = {
   vault: { build: vault, south: WARM, north: GREEN, fire: [170, 130], gate: [GREEN, [0, 3, -22.5], 170], stone: [0x4a4b57, 0x3a3b45, 0x5d5a58], tiles: [0xa39782, 0x23242e, 0.6, 0.42], frame: 0xffffff, moon: [0xa9c3ff, 1900], hemi: [0x4c6190, 0x1c1210, 0.42], fill: [0xffd9b0, 0.4], bg: 0x020306, motes: [0, 0.045, 0x99b8ff, 1], amb: 0x070c14, fogC: 0x8fb0ff, dens: 1, wind: [0.035, 380], drone: 0.05, env: 0.55 },
-  hoard: { build: hoard, tilt: 0.66, south: 0xffa13a, north: 0xff8a3c, fire: [170, 105], gate: [0xffc08a, [4, 7.5, -11.5], 120], stone: [0x54443f, 0x40332f, 0x5b4a42], tiles: [0xb08f6c, 0x261d1f, 0.58, 0.36], frame: 0xffe0a0, moon: [0xd6dcff, 1900], hemi: [0x5a5a78, 0x5a2410, 0.5], fill: [0xffc48a, 0.42], bg: 0x050202, motes: [0.55, 0.05, 0xff7a22, 2.2], amb: 0x0d0709, fogC: 0xc8b0b8, dens: 0.62, wind: [0.03, 170], drone: 0.11, env: 0.6 },
-  ice: { build: ice, tilt: 0.66, south: 0xffa24a, north: 0x52b4ff, fire: [185, 95], gate: [0x46e8b0, [0, 7, -21], 75], stone: [0x6f93b3, 0x527592, 0x7fa2bf], tiles: [0xc4dcec, 0x1c3f60, 0.4, 0.26], frame: 0xcfe4ff, moon: [0xcfe0ff, 2100], hemi: [0x4a72ac, 0x1c3050, 0.55], fill: [0xcfe2ff, 0.35], bg: 0x02060e, motes: [-0.5, 0.06, 0xd8ecff, 1.5], amb: 0x070f1e, fogC: 0xa8c8ff, dens: 0.55, wind: [0.1, 520], drone: 0.03, env: 0.65 },
+  hoard: { build: hoard, tilt: 0.52, south: 0xffa13a, north: 0xff8a3c, fire: [170, 105], gate: [0xffc08a, [4, 7.5, -11.5], 120], stone: [0x54443f, 0x40332f, 0x5b4a42], tiles: [0xb08f6c, 0x261d1f, 0.58, 0.36], frame: 0xffe0a0, moon: [0xd6dcff, 1900], hemi: [0x5a5a78, 0x5a2410, 0.5], fill: [0xffc48a, 0.42], bg: 0x050202, motes: [0.55, 0.05, 0xff7a22, 2.2], amb: 0x0d0709, fogC: 0xc8b0b8, dens: 0.62, wind: [0.03, 170], drone: 0.11, env: 0.6 },
+  ice: { build: ice, tilt: 0.52, south: 0xffa24a, north: 0x52b4ff, fire: [185, 95], gate: [0x46e8b0, [0, 7, -21], 75], stone: [0x6f93b3, 0x527592, 0x7fa2bf], tiles: [0xc4dcec, 0x1c3f60, 0.4, 0.26], frame: 0xcfe4ff, moon: [0xcfe0ff, 2100], hemi: [0x4a72ac, 0x1c3050, 0.55], fill: [0xcfe2ff, 0.35], bg: 0x02060e, motes: [-0.5, 0.06, 0xd8ecff, 1.5], amb: 0x070f1e, fogC: 0xa8c8ff, dens: 0.55, wind: [0.1, 520], drone: 0.03, env: 0.65 },
 };

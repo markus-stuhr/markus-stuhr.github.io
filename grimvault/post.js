@@ -34,7 +34,7 @@ export class Post {
         float off=smoothstep(8.,11.5,max(abs(p.x),abs(p.z)));
         vec3 q=p*vec3(.3,.45,.3)+vec3(time*.07,-time*.03,time*.045);
         float n=gvN(q)*.62+gvN(q*2.6+vec3(time*.05,0.,0.))*.38;
-        float low=exp(-max(p.y+1.2,0.)*.62)*.42*off+exp(-max(p.y,0.)*2.1)*.13*(1.-off);
+        float low=exp(-max(p.y+1.2,0.)*.62)*.42*off*smoothstep(31.,25.,length(p.xz))+exp(-max(p.y,0.)*2.1)*.13*(1.-off);
         return dens*(low*smoothstep(.22,.8,n)+.0052*(.4+n)*exp(-max(p.y-6.,0.)*.12)); }
       void main(){
         float d=texture2D(tDepth,vUv).x; vec4 w=invPV*vec4(vUv*2.-1.,d*2.-1.,1.); w.xyz/=w.w;
