@@ -2,7 +2,7 @@
 // Kampfraum: a = entlang der Angriffsachse (Feld des Opfers = 0, Angreifer steht im Minus), b = zur Kamera.
 import * as T from 'three';
 import { tween, wait, ease, rnd } from './clock.js';
-import { hitT, COL, props } from './figures.js';
+import { hitT, COL, props, jubel } from './figures.js';
 import { snd } from './sound.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V3(0, 1, 0), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -92,7 +92,7 @@ export const kit = {
     this.f = D; this.impact(V, D, { heavy }); V.jolt(D, 1.6); this.slow(0.18, crit ? 1.2 : 0.75); wait(0.15).then(() => { this.fx.trail(null); A.guard(0.4); }); await this.end(V, { kind, back });
   },
   end(V, o) { this.trk?.clear(); this.cheer(); this.M.copy(V.root.position).setY(0); return this.after(V, false, o); },
-  cheer() { for (const [F] of this.moved) if (F.color === this.A.color && Math.random() < 0.6 && !F.riding && F.key !== 'bq') wait(rnd(0.2, 0.9)).then(() => { if (F.u.uDead.value === 0) { const d = F.play(F.color === 'b' && F.type !== 'r' ? 'Skeletons_Taunt' : 'Cheering', { speed: rnd(0.9, 1.2) }); wait(d).then(() => F.idle()); } }); },
+  cheer() { for (const [F] of this.moved) if (F.color === this.A.color && Math.random() < 0.6 && !F.riding && F.key !== 'bq') wait(rnd(0.2, 0.9)).then(() => { if (F.u.uDead.value === 0) { const d = F.play(jubel(F), { speed: rnd(0.9, 1.2) }); wait(d).then(() => F.idle()); } }); },
 
   // Zuschauer treten zurück und bilden einen Ring
   arena() {

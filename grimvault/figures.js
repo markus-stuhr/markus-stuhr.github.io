@@ -110,6 +110,9 @@ const JW = [0.5, 0.45, 0.55], _q = new T.Quaternion(), _e = new T.Euler();
 const SEATY = 0.86, SEATZ = 0.08;
 const upper = {}, _v = new T.Vector3();
 
+// Siegesgeste: Menschen und Untote reißen die Waffe hoch; Golems, Reiter und die schwebende Lich-Königin jubeln schlicht
+export const jubel = (F, long) => F.type === 'r' || F.riding || F.key === 'bq' ? 'Cheering' : long && Math.random() < 0.5 ? 'Skeletons_Taunt_Longer' : 'Skeletons_Taunt';
+
 export class Fig {
   constructor(color, type) {
     this.color = color; this.type = type; this.key = color + type; const C = COL[color];

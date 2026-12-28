@@ -2,7 +2,7 @@
 // Koordinaten im Kampfraum: a = entlang der Angriffsachse, b = zur Kameraseite, h = Höhe.
 import * as T from 'three';
 import { clock, tween, wait, ease, rnd, pick } from './clock.js';
-import { hitT, COL, props } from './figures.js';
+import { hitT, COL, props, jubel } from './figures.js';
 import { snd } from './sound.js';
 import { kit, DUEL } from './duels.js';
 
@@ -137,7 +137,7 @@ export class Battle {
     this.dir.mute = !cine;
     this.turn(V, yawTo(V.root.position, A.root.position)); this.hall.pulse = 1;
     if (cine && !short && DUEL[A.type + V.type]) await this.duel(A, V, crit); else await this['atk_' + A.type](A, V, crit, short || !cine); this.dir.mute = false;
-    if (cine && !short) { this.shotLow(A, 1.5); A.play(A.color === 'b' && !A.riding && A.type !== 'r' ? 'Skeletons_Taunt' : 'Cheering', { speed: 1.1 }); await wait(1.15); }
+    if (cine && !short) { this.shotLow(A, 1.5); A.play(jubel(A), { speed: 1.1 }); await wait(1.15); }
     for (const [F, h] of this.moved) { const a = F.root.position.clone(); const y = F.root.rotation.y, q = Math.atan2(Math.sin((F.color === 'w' ? Math.PI : 0) - y), Math.cos((F.color === 'w' ? Math.PI : 0) - y)), m = a.distanceTo(h) > 0.5; if (m && F.riding) F.hplay('Walk'); else if (m && F.key !== 'bq') F.play('Walking_A', { loop: true, speed: 1.2 }); tween(0.8, (t) => { F.root.position.lerpVectors(a, h, t); F.root.rotation.y = y + q * t; }).then(() => { if (m) F.idle(); }); }
     tween(0.6, (t) => { this.key.intensity = KEY * (1 - t); this.rim.intensity = RIM * (1 - t); this.post.f.cine.value = cine ? 1 - t : 0; });
     if (cine) { snd.drums(false); this.hud.cine(false); this.back(); } this.A = this.V = null; for (const F of this.figs.values()) F.root.visible = true;
@@ -206,11 +206,11 @@ export class Battle {
   }
 
   // ---------- Besondere Momente ----------
-  async promote(P, make) { const c = COL[P.color].magic, p = P.root.position.clone(), cir = this.fx.magicCircle(p, c, 3); snd.charge(1.1, P.color === 'b'); P.play('Cheering'); await wait(0.5); this.fx.beam(p, c, 1, 1.6); const d = P.dissolve(0.6); await wait(0.45); snd.boom(0.6); const F = make(); F.root.position.copy(p); F.root.scale.setScalar(0.01); tween(0.5, (t) => F.root.scale.setScalar(t), ease.back); this.fx.ring(p, c, 7); await d; cir.end(); await wait(0.4); return F; }
+  async promote(P, make) { const c = COL[P.color].magic, p = P.root.position.clone(), cir = this.fx.magicCircle(p, c, 3); snd.charge(1.1, P.color === 'b'); P.play(jubel(P)); await wait(0.5); this.fx.beam(p, c, 1, 1.6); const d = P.dissolve(0.6); await wait(0.45); snd.boom(0.6); const F = make(); F.root.position.copy(p); F.root.scale.setScalar(0.01); tween(0.5, (t) => F.root.scale.setScalar(t), ease.back); this.fx.ring(p, c, 7); await d; cir.end(); await wait(0.4); return F; }
   async mate(K, win) {
     this.f = V3(Math.sin(K.root.rotation.y), 0, Math.cos(K.root.rotation.y)).negate(); this.r = V3(this.f.z, 0, -this.f.x); this.M = K.root.position.clone(); this.A = null; this.V = K; this.hud.cine(true); this.post.f.cine.value = 1; snd.horn(win === 'b'); this.key.position.copy(this.P(-2.5, 2.5, 4.5)); this.key.target.position.copy(this.M).setY(1); this.rim.position.copy(this.P(1.5, -2, 2.6)); this.rim.color.set(COL[win].magic); tween(0.5, (t) => { this.key.intensity = KEY * t; this.rim.intensity = RIM * t; });
     this.shotClose(K, 2.4); K.play('Hit_B', { speed: 0.6 }); await wait(1.5); this.dir.shot({ p: this.P(-2.6, 1.8, 0.5), p2: this.P(-3.6, 2.6, 1.8), l: () => K.chest().setY(0.7), d: 4, fov: 42, dof: 0.008 });
-    for (const F of this.figs.values()) if (F.color === win) setTimeout(() => F.play('Cheering', { loop: true, speed: rnd(0.8, 1.1) }), 0); await wait(0.6); K.play(K.color === 'b' ? 'Skeletons_Death' : 'Death_B', { speed: 0.8 }); if (K.color === 'b') this.bonesFly(K, 10, 3); snd.play('bell', 0.9, 0.6); await wait(1.4); snd.play('thud', 1, 0.6); this.fx.beam(K.chest(), COL[K.color].soul, 0.7, 2.2); this.fx.souls(K.chest(), COL[K.color].soul, 90); snd.dissolve(); await wait(1.6);
+    for (const F of this.figs.values()) if (F.color === win) setTimeout(() => F.play(jubel(F, true), { loop: true, speed: rnd(0.8, 1.1) }), 0); await wait(0.6); K.play(K.color === 'b' ? 'Skeletons_Death' : 'Death_B', { speed: 0.8 }); if (K.color === 'b') this.bonesFly(K, 10, 3); snd.play('bell', 0.9, 0.6); await wait(1.4); snd.play('thud', 1, 0.6); this.fx.beam(K.chest(), COL[K.color].soul, 0.7, 2.2); this.fx.souls(K.chest(), COL[K.color].soul, 90); snd.dissolve(); await wait(1.6);
     this.hud.cine(false); this.V = null; for (const F of this.figs.values()) F.root.visible = true; tween(1, (t) => { this.key.intensity = KEY * (1 - t); this.rim.intensity = RIM * (1 - t); this.post.f.cine.value = 1 - t; }); this.back();
   }
   reset() { this.trk = null; this.key.intensity = this.rim.intensity = 0; this.post.f.cine.value = this.post.f.punch.value = this.post.f.flash.value.w = 0; this.dir.mute = false; this.A = this.V = null; this.cutN = this.sq = 0; if (this.thrown) this.thrown.removeFromParent(); snd.drums(false); this.hud.cine(false); }
