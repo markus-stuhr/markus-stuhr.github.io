@@ -471,6 +471,9 @@ export function createPipeline(renderer, scene, camera, sun, { ao = true, maxSam
   composer.addPass(new RenderPass(scene, camera));
   const gtao = new GTAOPass(scene, camera, size.x, size.y);
   const gs = gtao.setSize.bind(gtao); gtao.setSize = (w, h) => gs(Math.ceil(w / 2), Math.ceil(h / 2));   // AO in halber Auflösung
+  // Hintergrundbild aus dem Normalen-Durchlauf heraushalten (würde dort als Würfel um die Kamera gezeichnet)
+  const ro = gtao.renderOverride.bind(gtao);
+  gtao.renderOverride = (...a) => { const b = scene.background; scene.background = null; ro(...a); scene.background = b; };
   gtao.normalMaterial.side = THREE.DoubleSide;
   gtao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
@@ -484,7 +487,7 @@ export function createPipeline(renderer, scene, camera, sun, { ao = true, maxSam
   let shadowDirty = true;
   const t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
   const api = {
-    composer, gtao, bloom, sunSpread: 0.075, lastMove: 0,
+    composer, gtao, bloom, sunSpread: 0.075, lastMove: 0, aperture: 0.004, focus: null,
     invalidate(shadow = true) { acc.count = 0; if (shadow) shadowDirty = true; },
     setSize(w, h, pr) { renderer.setPixelRatio(pr); renderer.setSize(w, h); composer.setPixelRatio(pr); composer.setSize(w, h); acc.count = 0; },
     get samples() { return acc.count; },
@@ -498,18 +501,24 @@ export function createPipeline(renderer, scene, camera, sun, { ao = true, maxSam
       if (moved) { last.copy(camera.matrixWorld); lastP.copy(camera.projectionMatrix); }
       const i = acc.count, s = renderer.getSize(size);
       uniforms.uTexel.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (s.y * renderer.getPixelRatio());
+      const home = camera.position.clone();
       if (i > 0) {
         // Subpixel-Versatz (Kantenglättung) + Punkt auf der Lichtscheibe (weiche Schatten)
-        camera.setViewOffset(s.x, s.y, (halton(i, 2) - .5) / renderer.getPixelRatio(), (halton(i, 3) - .5) / renderer.getPixelRatio(), s.x, s.y);
+        // + Punkt auf der Linse: Tisch und Zimmer werden weich, das Modell am Blickpunkt bleibt scharf
+        const pr = renderer.getPixelRatio(), dist = api.focus ? api.focus() : 0, R0 = dist * api.aperture * Math.sqrt(halton(i, 7)), A = i * 2.399963 + 1;
+        const lx = R0 * Math.cos(A), ly = R0 * Math.sin(A), f = dist ? s.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist) : 0;
+        camera.position.addScaledVector(t1.setFromMatrixColumn(camera.matrixWorld, 0), lx).addScaledVector(t2.setFromMatrixColumn(camera.matrixWorld, 1), ly);
+        camera.setViewOffset(s.x, s.y, (halton(i, 2) - .5) / pr - lx * f, (halton(i, 3) - .5) / pr + ly * f, s.x, s.y);
         const r = Math.sqrt(halton(i, 5)) * base.length() * api.sunSpread, a = i * 2.399963;
         t1.set(0, 1, 0).cross(base).normalize(); t2.copy(base).cross(t1).normalize();
         sun.position.copy(base).addScaledVector(t1, r * Math.cos(a)).addScaledVector(t2, r * Math.sin(a));
       } else sun.position.copy(base);
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = i > 0 || shadowDirty || api._jittered;
+      if (shadowDirty) scene.traverse(o => { if (o.isPointLight) o.shadow.needsUpdate = true; });   // Leuchtsteine: nur bei Änderungen neu
       api._jittered = i > 0; shadowDirty = false;
       composer.render();
-      if (i > 0) { camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+      if (i > 0) { camera.position.copy(home); camera.clearViewOffset(); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }
       return true;
     },
   };

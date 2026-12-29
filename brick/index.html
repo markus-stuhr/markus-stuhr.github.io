@@ -5,7 +5,7 @@
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Brick">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Brick Builder – Markus Stuhr</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -191,7 +191,7 @@
 
   /* ── Part Browser ─────────────────────────────────────────────────────── */
   #part-browser {
-    position: fixed; top: 0; left: 0; width: 440px; max-width: 100vw; height: 100%;
+    position: fixed; top: 0; left: 0; width: 380px; max-width: 100vw; height: 100%;
     background: rgba(20,22,28,0.95); backdrop-filter: blur(16px);
     border-right: 1px solid rgba(255,255,255,0.1);
     display: flex; flex-direction: column; z-index: 200;
@@ -199,11 +199,6 @@
     transition: transform 0.25s cubic-bezier(.4,0,.2,1), visibility 0.25s;
   }
   #part-browser.open { transform: none; visibility: visible; }
-  @media (min-width: 901px) {
-    #part-browser.open ~ #toolbar, #part-browser.open ~ #info { left: calc(50% + 220px); max-width: calc(100vw - 460px); }
-    #part-browser.open ~ #info { overflow: hidden; text-overflow: ellipsis; }
-    #part-browser.open ~ #toolbar { flex-wrap: wrap; justify-content: center; width: max-content; }
-  }
   #pb-header { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 8px; flex-shrink: 0; }
   #pb-header h3 { font-size: 15px; font-weight: 600; }
   #pb-count { flex: 1; font-size: 12px; color: rgba(255,255,255,0.55); }
@@ -266,27 +261,94 @@
   }
   #cur-thumb { width: 32px; height: 27px; margin: -4px 0; }
   #cur-name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+  /* Teil und ✕ bilden einen Knopf */
+  #part-chip { position: relative; display: flex; }
+  #btn-drop { position: absolute; right: 2px; top: 0; bottom: 0; width: 42px; border: 0; background: none; color: #fff; display: grid; place-items: center; cursor: pointer; }
+  #btn-drop[hidden] { display: none; }
+  #btn-drop svg { padding: 4px; border-radius: 50%; background: rgba(255,255,255,0.2); box-sizing: content-box; width: 14px; height: 14px; }
+  #btn-drop:hover svg { background: #b3261e; }
+  #part-chip:has(#btn-drop:not([hidden])) #btn-parts { padding-right: 46px; }
+  #btn-clear { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
   #btn-parts:hover { background: rgba(255,255,255,0.15); }
   #btn-parts.active {
     background: rgba(255,200,0,0.22);
     border-color: rgba(255,200,0,0.55);
     color: #ffd700;
   }
-  @media (max-width: 900px) {
-    #info { display: none; }
-    #brick-count { top: auto; bottom: 12px; right: 12px; }
-    #toolbar { left: 8px; right: 8px; top: 8px; transform: none; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 7px 8px; }
-    #toolbar .separator { display: none; }
-    #cur-name { max-width: 110px; }
+
+  /* ── Touch & Layout (Maßstab: iPad 10", hoch und quer) ─────────────────── */
+  html, body { overscroll-behavior: none; position: fixed; inset: 0; width: 100%; height: 100%; }
+  body { --left: 0px; --bottom: 0px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  button, .dd-trigger, .dd-item, .dd-color-item { touch-action: manipulation; }
+  button:focus-visible, .dd-trigger:focus-visible { outline: 2px solid #ffd700; outline-offset: 2px; }
+  #canvas-container { left: var(--left); bottom: var(--bottom); }
+  #canvas-container canvas { touch-action: none; }
+
+  #toolbar { top: calc(12px + env(safe-area-inset-top)); left: calc(50% + var(--left) / 2); gap: 8px; padding: 8px; border-radius: 16px; width: max-content; max-width: calc(100vw - var(--left) - 16px); }
+  #toolbar .tool-btn, .dd-trigger, #btn-parts { min-height: 44px; border-radius: 10px; font-size: 14px; }
+  .icon-btn { width: 44px; padding: 0; display: grid; place-items: center; font-size: 20px; }
+  .icon-btn svg { width: 20px; height: 20px; }
+  #btn-parts { padding: 5px 14px 5px 10px; }
+  #cur-thumb { width: 42px; height: 35px; }
+  .dd-item { padding: 12px 14px; font-size: 14px; }
+  .dd-menu.grid { min-width: 216px; }
+  .dd-trigger .color-preview { width: 22px !important; height: 22px !important; border-radius: 6px !important; }
+  #dd-color-menu { min-width: 0; max-height: none; padding: 8px; }
+  #dd-color-menu.open { display: grid; grid-template-columns: repeat(8, 44px); }
+  .dd-color-item { width: 44px; height: 44px; padding: 5px; border-radius: 10px; }
+  .dd-color-swatch { width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); }
+  .dd-color-item.selected { background: none; box-shadow: inset 0 0 0 2.5px #ffd700; }
+
+  #dock {
+    position: fixed; z-index: 100; left: calc(50% + var(--left) / 2); bottom: calc(14px + var(--bottom) + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; gap: 8px; padding: 8px; border-radius: 18px; background: rgba(16,18,24,0.86); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12);
   }
-  @media (max-width: 600px) {
-    .tool-btn, .dd-trigger, #btn-parts { min-height: 36px; }
-    .dd-trigger { min-width: 0; } .dd-trigger .dd-label { display: none; }
-    #dd-color-menu { left: auto; right: 0; }
-    #part-browser { top: auto; bottom: 0; width: 100%; height: 58vh; border-right: 0; border-radius: 14px 14px 0 0; transform: translateY(100%); }
-    #part-browser.open { transform: none; }
+  #dock button, #ghost-bar button {
+    display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 52px; min-height: 52px; padding: 0 14px;
+    border: 0; border-radius: 12px; background: rgba(255,255,255,0.1); color: #fff; font: 600 15px 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; cursor: pointer;
+  }
+  #dock button:active, #ghost-bar button:active { transform: scale(0.96); }
+  #dock button:disabled { opacity: 0.35; cursor: default; }
+  .seg { display: flex; gap: 2px; background: rgba(255,255,255,0.07); border-radius: 12px; }
+  #dock .mode-btn { background: none; color: rgba(255,255,255,0.8); padding: 0 18px; }
+  #dock .mode-btn.active { background: #ffd23c; color: #1c1a10; }
+  #dock #btn-remove.active { background: #e5484d; color: #fff; }
+  .touch #btn-rotate { display: none; }
+
+  #ghost-bar { position: fixed; z-index: 110; top: 0; left: 0; display: flex; gap: 6px; padding: 6px; border-radius: 18px; background: rgba(16,18,24,0.92); box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
+  #ghost-bar[hidden], #ghost-bar button[hidden] { display: none; }
+  #ghost-bar .wide { padding: 0 20px 0 16px; }
+  #ghost-bar .ok { background: #2f9e55; }
+
+  #info { bottom: calc(92px + var(--bottom) + env(safe-area-inset-bottom)); left: calc(50% + var(--left) / 2); font-size: 13px; color: #fff; max-width: calc(100vw - var(--left) - 24px); white-space: normal; text-align: center; width: max-content; }
+  #brick-count { top: auto; right: 14px; bottom: calc(14px + var(--bottom) + env(safe-area-inset-bottom)); }
+
+  .pb-name { font-size: 12px; }
+  .pb-cat { font-size: 12px; min-height: 44px; }
+  #pb-close { width: 44px; height: 44px; margin: -12px -10px -12px 0; }
+  #pb-search input { min-height: 44px; font-size: 16px; }
+
+  @media (max-width: 900px) {
+    #part-browser { top: auto; bottom: 0; width: 100%; height: 44%; border-right: 0; border-radius: 16px 16px 0 0; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom); }
     #pb-3d-wrap { display: none; }
-    #pb-search input { font-size: 16px; }
+  }
+  @media (max-width: 700px) {
+    #toolbar { flex-wrap: wrap; justify-content: center; gap: 6px; }
+    #toolbar .separator, .dd-trigger .dd-label, #brick-count { display: none; }
+    .dd-trigger { min-width: 0; }
+    #cur-name { max-width: 82px; }
+    #cur-thumb { width: 32px; height: 27px; }
+    #btn-parts { padding: 5px 8px; }
+    #btn-clear span { display: none; }
+    #dd-color-value { display: none; }
+    #dd-color { position: static; }
+    #dd-color-menu { left: 50%; transform: translateX(-50%); }
+    #dd-color-menu.open { grid-template-columns: repeat(7, 44px); }
+    #dock { gap: 5px; padding: 6px; }
+    #dock button { padding: 0 11px; font-size: 13px; min-width: 44px; }
+    #dock .mode-btn { padding: 0 10px; }
+    #dock #btn-rotate { font-size: 0; gap: 0; }
+    #part-browser { height: 56%; }
   }
 </style>
   <script defer src="/analytics.js"></script>
@@ -315,58 +377,10 @@
 
 <div id="toolbar">
   <!-- Parts toggle -->
-  <button id="btn-parts" onclick="togglePartBrowser()"><canvas id="cur-thumb" width="1" height="1" hidden></canvas><span id="cur-name">📦 Teile</span></button>
+  <div id="part-chip"><button id="btn-parts" onclick="togglePartBrowser()"><canvas id="cur-thumb" width="1" height="1" hidden></canvas><span id="cur-name">📦 Teile</span></button>
+  <button id="btn-drop" onclick="dropHand()" aria-label="Teil weglegen" title="Teil weglegen (Esc)" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 
   <div class="separator"></div>
-
-  <!-- Day/Night toggle -->
-  <button id="btn-daynight" onclick="toggleDayNight()" title="Tag/Nacht" style="background:none;border:none;cursor:pointer;font-size:20px;padding:2px 4px;line-height:1;user-select:none;">☀️</button>
-
-  <div class="separator"></div>
-
-  <!-- Mode -->
-  <button class="tool-btn active" id="btn-place" onclick="setMode('place')">Platzieren</button>
-  <button class="tool-btn" id="btn-remove" onclick="setMode('remove')">Entfernen</button>
-  <button class="tool-btn" id="btn-clear" onclick="clearAll()" title="Alles löschen">🗑</button>
-  <button class="tool-btn" id="btn-rotate" onclick="rotatePart()" title="Teil drehen (R)">↻</button>
-
-  <div class="separator"></div>
-
-  <!-- Brick Type dropdown -->
-  <div class="dd-wrap" id="dd-type">
-    <div class="dd-trigger" id="dd-type-trigger" onclick="toggleDD('dd-type')">
-      <span class="dd-label">TYP</span>
-      <span class="dd-value" id="dd-type-value">Stein</span>
-      <span class="dd-arrow">▾</span>
-    </div>
-    <div class="dd-menu" id="dd-type-menu">
-      <div class="dd-item selected" data-type="brick" onclick="setType('brick')">Stein</div>
-      <div class="dd-item" data-type="plate" onclick="setType('plate')">Platte</div>
-    </div>
-  </div>
-
-  <!-- Brick Size dropdown -->
-  <div class="dd-wrap" id="dd-size">
-    <div class="dd-trigger" id="dd-size-trigger" onclick="toggleDD('dd-size')">
-      <span class="dd-label">GRÖSSE</span>
-      <span class="dd-value" id="dd-size-value">1×1</span>
-      <span class="dd-arrow">▾</span>
-    </div>
-    <div class="dd-menu grid" id="dd-size-menu">
-      <div class="dd-item selected" data-w="1" data-d="1" onclick="setSize(1,1)">1×1</div>
-      <div class="dd-item" data-w="1" data-d="2" onclick="setSize(1,2)">1×2</div>
-      <div class="dd-item" data-w="1" data-d="3" onclick="setSize(1,3)">1×3</div>
-      <div class="dd-item" data-w="1" data-d="4" onclick="setSize(1,4)">1×4</div>
-      <div class="dd-item" data-w="1" data-d="6" onclick="setSize(1,6)">1×6</div>
-      <div class="dd-item" data-w="1" data-d="8" onclick="setSize(1,8)">1×8</div>
-      <div class="dd-item" data-w="2" data-d="2" onclick="setSize(2,2)">2×2</div>
-      <div class="dd-item" data-w="2" data-d="3" onclick="setSize(2,3)">2×3</div>
-      <div class="dd-item" data-w="2" data-d="4" onclick="setSize(2,4)">2×4</div>
-      <div class="dd-item" data-w="2" data-d="6" onclick="setSize(2,6)">2×6</div>
-      <div class="dd-item" data-w="2" data-d="8" onclick="setSize(2,8)">2×8</div>
-      <div class="dd-item" data-w="4" data-d="4" onclick="setSize(4,4)">4×4</div>
-    </div>
-  </div>
 
   <!-- Color dropdown -->
   <div class="dd-wrap" id="dd-color">
@@ -376,12 +390,33 @@
       <span class="dd-value" id="dd-color-value">Rot</span>
       <span class="dd-arrow">▾</span>
     </div>
-    <div class="dd-menu" id="dd-color-menu"></div>
+    <div class="dd-menu" id="dd-color-menu" aria-label="Farbe wählen"></div>
   </div>
 
+  <div class="separator"></div>
+  <button class="tool-btn icon-btn" id="btn-daynight" onclick="toggleDayNight()" title="Tag/Nacht" aria-label="Tag und Nacht umschalten">☀️</button>
+  <button class="tool-btn" id="btn-clear" onclick="clearAll()" title="Alles löschen" aria-label="Alles löschen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></svg><span>Alles löschen</span></button>
 </div>
 
-<div id="info">Linksklick: Stein setzen &nbsp;|&nbsp; Rechtsklick: Stein entfernen &nbsp;|&nbsp; WASD: Kamera bewegen &nbsp;|&nbsp; Scroll: Zoom &nbsp;|&nbsp; R: Drehen &nbsp;|&nbsp; Ctrl+Z/Y: Undo/Redo</div>
+<!-- Knöpfe direkt an der Vorschau (Touch) -->
+<div id="ghost-bar" hidden>
+  <button onclick="dropHand()" aria-label="Weglegen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <button id="gb-delete" onclick="deleteMoving()" aria-label="Stein löschen" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></svg></button>
+  <button class="wide" onclick="rotatePart()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg>Drehen</button>
+  <button class="wide ok" onclick="confirmGhost()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.500 12.500 5 5 10-11"/></svg>Setzen</button>
+</div>
+
+<div id="info"></div>
+<div id="dock">
+  <div class="seg">
+    <button class="mode-btn" id="btn-place" onclick="setMode('place')" aria-pressed="false">Bauen</button>
+    <button class="mode-btn active" id="btn-move" onclick="setMode('move')" aria-pressed="true">Verschieben</button>
+    <button class="mode-btn" id="btn-remove" onclick="setMode('remove')" aria-pressed="false">Entfernen</button>
+  </div>
+  <button id="btn-rotate" onclick="rotatePart()" title="Taste R"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg>Drehen</button>
+  <button id="btn-undo" onclick="undoLast()" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 3.5 9.5 8 14"/><path d="M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/></svg></button>
+  <button id="btn-redo" onclick="redoLast()" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 5 4.500 4.500L16 14"/><path d="M20 9.500H10a5.500 5.500 0 0 0 0 11h3"/></svg></button>
+</div>
 <div id="brick-count">Steine: <span id="count">0</span></div>
 
 <script type="importmap">
@@ -396,7 +431,8 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as E from './engine.js?v=1';
+import * as E from './engine.js?v=4';
+import { roomEnvironment, woodenTable } from './room.js?v=3';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const STUD        = 1.0;   // 1 stud = 1 unit
@@ -469,7 +505,7 @@ const COLORS = [
 ];
 
 // ─── State ───────────────────────────────────────────────────────────────────
-let mode         = 'place';
+let mode         = 'move';   // 'move' = leere Hand (Stein antippen nimmt ihn auf) | 'place' | 'remove'
 let currentColor = COLORS[0].hex;
 let currentW     = 1;
 let currentD     = 1;
@@ -480,7 +516,6 @@ let bricks       = [];
 let undoStack    = [];
 let redoStack    = [];
 let ghostMesh    = null;
-let ghostValid   = false;
 let isNight      = false;
 
 
@@ -488,6 +523,7 @@ let isNight      = false;
 const container = document.getElementById('canvas-container');
 const coarse    = matchMedia('(pointer: coarse)').matches;
 const maxPR     = Math.min(window.devicePixelRatio, 2);
+let   curPR     = maxPR;
 const renderer  = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(maxPR);
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -497,28 +533,32 @@ renderer.toneMapping       = THREE.NeutralToneMapping;   // hält die LEGO-Farbe
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color();
-scene.fog = new THREE.Fog(0xffffff, 45, 130);
 
 const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.5, 400);
-camera.position.set(-19, 17, -24);
+camera.position.set(-22, 12.5, -28);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping     = true;
 controls.dampingFactor     = 0.08;
 controls.maxPolarAngle     = Math.PI / 2.05;
 controls.minDistance       = 3;
-controls.maxDistance       = 90;
-controls.target.set(0, 2, 2);
+controls.maxDistance       = 75;
+controls.target.set(0, 3, 2);
 // Hochformat: weiter weg, damit das Modell ins Bild passt
 if (camera.aspect < 1) camera.position.multiplyScalar(Math.min(1.7, 1 / camera.aspect));
 controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
 controls.mouseButtons.MIDDLE = THREE.MOUSE.DOLLY;
+controls.screenSpacePanning  = false;   // Schieben bleibt auf der Bauplatte
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 // ─── Lighting ────────────────────────────────────────────────────────────────
 const sun = new THREE.DirectionalLight(0xfff1da, 2.6);
 sun.position.set(19, 34, -29);
 sun.castShadow = true;
+// Aufhellung von der Zimmerseite, damit die Schattenseite der Modelle nicht absäuft
+const fill = new THREE.DirectionalLight(0xfff4e6, 0.9);
+fill.position.set(-14, 16, 30);
+scene.add(fill);
 sun.shadow.mapSize.setScalar(coarse ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { near: 5, far: 110, left: -25, right: 25, bottom: -25, top: 25 });
 sun.shadow.bias       = -0.0003;
@@ -526,20 +566,15 @@ sun.shadow.normalBias = 0.025;
 sun.shadow.radius     = 2.5;
 scene.add(sun);
 
-const envDay   = E.studioEnvironment(renderer);
-const envNight = E.studioEnvironment(renderer, true);
+let roomDay = null, roomNight = null;   // werden beim ersten Bedarf gerechnet
 const pipeline = E.createPipeline(renderer, scene, camera, sun);
 pipeline.setSize(window.innerWidth, window.innerHeight, maxPR);
+pipeline.focus = () => controls.getDistance();
 const sceneChanged = (shadow = true) => pipeline.invalidate(shadow);
 
 // ─── Baseplate ───────────────────────────────────────────────────────────────
-const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
 function buildBaseplate() {
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.26;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  scene.add(woodenTable(renderer, 124, 88, -0.25, coarse ? 3072 : 4096));
 
   const h = GRID / 2, r = 0.4, sh = new THREE.Shape();
   sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.absarc(h - r, -h + r, r, -Math.PI / 2, 0);
@@ -703,6 +738,8 @@ function createBrickMesh(w, d, color, isGhost = false, type = 'brick', partId = 
   group.add(mesh);
   if (light) {
     const pt = new THREE.PointLight(LIGHT_COLORS[color].pointColor, isNight ? 9 : 0.4, 30, 1.8);
+    pt.shadow.mapSize.setScalar(512); pt.shadow.camera.near = 0.1; pt.shadow.camera.far = 30;
+    pt.shadow.bias = -0.004; pt.shadow.normalBias = 0.03; pt.shadow.radius = 3; pt.shadow.autoUpdate = false;
     pt.position.set(0, (real ? cat.height : typeHeight(type)) * 0.5, 0);
     group.add(pt);
   }
@@ -751,14 +788,23 @@ function currentHeight() {
 
 // ─── Ghost Cursor ────────────────────────────────────────────────────────────
 function updateGhost(w, d, color, type) {
-  if (ghostMesh) { scene.remove(ghostMesh); ghostMesh = null; }
-  ghostMesh = createBrickMesh(w, d, color, true, type, currentPartId);
-  ghostMesh.rotation.y = THREE.MathUtils.degToRad(currentRot);
+  if (ghostMesh) scene.remove(ghostMesh);
+  const m = moving && moving.entry;
+  ghostMesh = m ? createBrickMesh(m.w, m.d, m.color, true, m.type, m.partId)
+                : createBrickMesh(w, d, color, true, type, currentPartId);
+  // heller Rahmen, damit die Vorschau auch zwischen gleichfarbigen Steinen auffällt
+  const box = ghostMesh.children[0].geometry.boundingBox, size = box.getSize(new THREE.Vector3()).addScalar(0.06);
+  const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(size.x, size.y, size.z)), frameMat);
+  box.getCenter(frame.position);
+  ghostMesh.add(frame);
+  rotAnim = null;
+  ghostMesh.rotation.y = THREE.MathUtils.degToRad(ghostRot());
   ghostMesh.visible = false;
   scene.add(ghostMesh);
   sceneChanged(false);
   updateGhostFromMouse();
 }
+const frameMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
 function hideGhost() {
   if (ghostMesh && ghostMesh.visible) { ghostMesh.visible = false; sceneChanged(false); }
 }
@@ -789,6 +835,7 @@ function rotFootprint(w, d, rot) {
 }
 // Basis-Footprint des aktuellen Teils: echte Geometrie-Maße (Katalog) oder w/d (parametrisch)
 function partFootprint() {
+  if (moving) return [moving.entry.w, moving.entry.d];
   if (currentPartId) {
     const c = catalogGeoCache.get(currentPartId);
     if (c && c.geo) return [c.fw, c.fd];
@@ -797,7 +844,7 @@ function partFootprint() {
 }
 function curFootprint() {
   const [w, d] = partFootprint();
-  return rotFootprint(w, d, currentRot);
+  return rotFootprint(w, d, ghostRot());
 }
 
 function snapToGrid(pos, w, d) {
@@ -829,222 +876,354 @@ function rectsOverlap(ax, az, aw, ad, bx, bz, bw, bd) {
            az - ad / 2 >= bz + bd / 2);
 }
 
-function isOnBaseplate(gx, gz, w, d) {
-  const half = GRID / 2;
-  return (gx - w / 2 >= -half && gx + w / 2 <= half &&
-          gz - d / 2 >= -half && gz + d / 2 <= half);
+// ─── Zeigen, Setzen, Verschieben ─────────────────────────────────────────────
+// Maus:  Vorschau folgt dem Zeiger, Klick setzt.
+// Touch: Antippen legt die Vorschau ab ("pinned"), ziehen verschiebt sie,
+//        Knöpfe direkt daneben drehen und setzen. Nochmal antippen setzt auch.
+let anchor = null;      // Zielpunkt auf der Platte bzw. einem Stein {x, z}
+let pinned = false;     // Vorschau liegt fest (Touch)
+let moving = null;      // aufgenommener Stein { entry, from, rot }
+let rotAnim = null;
+
+const stateOf  = b => ({ gx: b.gx, gz: b.gz, y: b.mesh.position.y, rot: b.rot || 0 });
+const ghostRot = () => moving ? moving.rot : currentRot;
+
+function applyState(b, s) {
+  b.gx = s.gx; b.gz = s.gz; b.rot = s.rot;
+  b.mesh.position.set(s.gx, s.y, s.gz);
+  b.mesh.rotation.y = THREE.MathUtils.degToRad(s.rot);
 }
 
-// ─── Mouse tracking for ghost ────────────────────────────────────────────────
-let lastGhostX = null, lastGhostZ = null;
-
-function updateMousePos(e) {
+function updateMousePos(e, dx = 0, dy = 0) {
   const rect = renderer.domElement.getBoundingClientRect();
-  mouse.x =  ((e.clientX - rect.left) / rect.width)  * 2 - 1;
-  mouse.y = -((e.clientY - rect.top)  / rect.height) * 2 + 1;
+  mouse.x =  ((e.clientX + dx - rect.left) / rect.width)  * 2 - 1;
+  mouse.y = -((e.clientY + dy - rect.top)  / rect.height) * 2 + 1;
+}
+
+const brickOf = o => bricks.find(b => b.mesh === o.parent);
+function pick() {
+  raycaster.setFromCamera(mouse, camera);
+  const hit = raycaster.intersectObjects([getFloorPlane(0), ...bricks.map(b => b.mesh.children[0])], false)[0];
+  if (!hit) return null;
+  if (hit.object.userData.isFloor) {
+    const m = GRID / 2 + 1;
+    return Math.abs(hit.point.x) > m || Math.abs(hit.point.z) > m ? null : { x: hit.point.x, z: hit.point.z };
+  }
+  const brick = brickOf(hit.object), top = brick.mesh.position.y + (brick.height ?? typeHeight(brick.type));
+  const p = { x: hit.point.x, z: hit.point.z, brick };
+  const n = hit.normal.clone().transformDirection(hit.object.matrixWorld);
+  // Seitenwand getroffen (nicht nur eine Noppenflanke) → direkt davor anbauen
+  if (Math.abs(n.y) < 0.5 && hit.point.y < top - 0.02) {
+    const s = n.dot(raycaster.ray.direction) > 0 ? -0.5 : 0.5;
+    p.x += n.x * s; p.z += n.z * s;
+  }
+  return p;
+}
+
+// Vorschau am Zielpunkt einrasten lassen (immer ganz auf der Platte)
+function resolveGhost() {
+  if (!ghostMesh) return;
+  if (!anchor) { hideGhost(); return; }
+  const [w, d] = curFootprint(), h = GRID / 2;
+  const s = snapToGrid(anchor, w, d);
+  s.x = Math.max(-h + w / 2, Math.min(h - w / 2, s.x));
+  s.z = Math.max(-h + d / 2, Math.min(h - d / 2, s.z));
+  let y = getTopLayerAt(s.x, s.z, w, d);
+  // Unverändert abgelegt → bleibt genau, wo er war (auch unter anderen Steinen)
+  if (moving && s.x === moving.from.gx && s.z === moving.from.gz && moving.rot === moving.from.rot) y = moving.from.y;
+  const p = ghostMesh.position;
+  if (!ghostMesh.visible || p.x !== s.x || p.y !== y || p.z !== s.z) sceneChanged(false);
+  p.set(s.x, y, s.z);
+  ghostMesh.visible = w <= GRID && d <= GRID;
 }
 
 function updateGhostFromMouse() {
-  if (mode !== 'place') {
-    hideGhost();
-    return;
+  if (!pinned) {
+    if (mode === 'remove' || (mode === 'move' && !moving)) { hideGhost(); return; }
+    anchor = pick();
   }
-  raycaster.setFromCamera(mouse, camera);
-
-  // Raycast against placed bricks + floor
-  const brickMeshes = bricks.map(b => b.mesh).flatMap(g => {
-    const arr = [];
-    g.traverse(c => { if (c.isMesh) arr.push(c); });
-    return arr;
-  });
-  const floorMesh = getFloorPlane(0);
-
-  const hits = raycaster.intersectObjects([floorMesh, ...brickMeshes], false);
-  if (!hits.length) { hideGhost(); return; }
-
-  const hit = hits[0];
-  let baseY = 0;
-  // If we hit a brick top face, figure out the layer
-  if (!hit.object.userData.isFloor) {
-    // find owning brick
-    for (const b of bricks) {
-      let found = false;
-      b.mesh.traverse(c => { if (c === hit.object) found = true; });
-      if (found) { baseY = b.mesh.position.y + (b.height ?? typeHeight(b.type)); break; }
-    }
-    // make sure we only land on top
-    // (Noppenflanken zählen als Oberseite, sonst flackert die Vorschau)
-    if (Math.abs(hit.normal.y) < 0.5 && hit.point.y < baseY - 0.02) { hideGhost(); return; }
-  }
-
-  const [ew, ed] = curFootprint();
-  const snap = snapToGrid(hit.point, ew, ed);
-  const stackY = getTopLayerAt(snap.x, snap.z, ew, ed);
-  const y = Math.max(baseY, stackY);
-
-  if (!isOnBaseplate(snap.x, snap.z, ew, ed)) {
-    hideGhost();
-    return;
-  }
-
-  lastGhostX = snap.x;
-  lastGhostZ = snap.z;
-  if (ghostMesh) {
-    if (!ghostMesh.visible || ghostMesh.position.x !== snap.x || ghostMesh.position.y !== y || ghostMesh.position.z !== snap.z) sceneChanged(false);
-    ghostMesh.position.set(snap.x, y, snap.z);
-    ghostMesh.visible = true;
-    ghostValid = true;
-  }
+  resolveGhost();
 }
 
-// ─── Place / Remove ───────────────────────────────────────────────────────────
-function placeBrick() {
-  if (!ghostMesh || !ghostMesh.visible || !ghostValid) return;
-  const gx = lastGhostX, gz = lastGhostZ;
-  const y  = ghostMesh.position.y;
-
-  const mesh = createBrickMesh(currentW, currentD, currentColor, false, currentType, currentPartId);
-  mesh.rotation.y = THREE.MathUtils.degToRad(currentRot);
-  mesh.position.set(gx, y, gz);
-  scene.add(mesh);
-
-  const [fw, fd] = partFootprint();  // echter Footprint (Geometrie bei Katalog, w/d bei parametrisch)
-  const entry = { mesh, gx, gz, w: fw, d: fd, color: currentColor,
-                  type: currentType, partId: currentPartId, rot: currentRot, height: currentHeight() };
-  bricks.push(entry);
-  undoStack.push({ action: 'place', entry });
-  redoStack.length = 0;
+function commitGhost() {
+  if (!ghostMesh || !ghostMesh.visible) return;
+  const to = { gx: ghostMesh.position.x, gz: ghostMesh.position.z, y: ghostMesh.position.y, rot: ghostRot() };
+  if (moving) {
+    const { entry, from } = moving;
+    moving = null;
+    applyState(entry, to);
+    entry.mesh.visible = true;
+    bricks.push(entry);
+    if (['gx', 'gz', 'y', 'rot'].some(k => from[k] !== to[k])) pushUndo({ action: 'move', entry, from, to });
+    pinned = false; anchor = null;
+    updateGhost(currentW, currentD, currentColor, currentType);
+  } else {
+    const mesh = createBrickMesh(currentW, currentD, currentColor, false, currentType, currentPartId);
+    const [w, d] = partFootprint();  // echter Footprint (Geometrie bei Katalog, w/d bei parametrisch)
+    const entry = { mesh, w, d, color: currentColor, type: currentType, partId: currentPartId, height: currentHeight() };
+    applyState(entry, to);
+    scene.add(mesh);
+    bricks.push(entry);
+    pushUndo({ action: 'place', entry });
+    pinned = false; anchor = null;
+  }
+  hideGhost();
   updateCount();
 }
 
-function removeBrickAt(e) {
-  raycaster.setFromCamera(mouse, camera);
-  const brickMeshes = [];
-  const meshToBrick = new Map();
-  for (const b of bricks) {
-    b.mesh.traverse(c => {
-      if (c.isMesh) {
-        brickMeshes.push(c);
-        meshToBrick.set(c, b);
-      }
-    });
-  }
-  const hits = raycaster.intersectObjects(brickMeshes, false);
-  if (!hits.length) return;
-  const brick = meshToBrick.get(hits[0].object);
-  if (!brick) return;
+function pickUp(entry) {
+  moving = { entry, from: stateOf(entry), rot: entry.rot || 0 };
+  bricks = bricks.filter(b => b !== entry);
+  entry.mesh.visible = false;
+  anchor = { x: entry.gx, z: entry.gz };
+  updateGhost(currentW, currentD, currentColor, currentType);
+  resolveGhost();
+  updateCount();
+}
+function putBack() {
+  if (!moving) return null;
+  const { entry } = moving;
+  moving = null;
+  entry.mesh.visible = true;
+  bricks.push(entry);
+  updateGhost(currentW, currentD, currentColor, currentType);
+  return entry;
+}
+window.cancelGhost = function() { pinned = false; anchor = null; putBack(); hideGhost(); updateCount(); };
+// ✕ / Esc: aufgenommener Stein zurück an seinen Platz, neues Teil aus der Hand legen
+window.dropHand = function() { const wasMoving = !!moving; cancelGhost(); if (!wasMoving && mode !== 'move') setMode('move'); };
+window.confirmGhost = function() { commitGhost(); };
+window.deleteMoving = function() {
+  const entry = putBack();
+  pinned = false; anchor = null; hideGhost();
+  if (entry) removeBrick(entry);
+};
 
+function removeBrick(brick) {
   scene.remove(brick.mesh);
   bricks = bricks.filter(b => b !== brick);
-  undoStack.push({ action: 'remove', entry: brick });
-  redoStack.length = 0;
+  pushUndo({ action: 'remove', entry: brick });
   updateCount();
 }
+function removeBrickAt() { const h = pick(); if (h && h.brick) removeBrick(h.brick); }
 
-function undoLast() {
-  if (!undoStack.length) return;
-  const cmd = undoStack.pop();
-  if (cmd.action === 'place') {
-    scene.remove(cmd.entry.mesh);
-    bricks = bricks.filter(b => b !== cmd.entry);
-  } else if (cmd.action === 'remove') {
-    scene.add(cmd.entry.mesh);
-    bricks.push(cmd.entry);
-  }
-  redoStack.push(cmd);
-  updateCount();
+// ─── Undo / Redo ─────────────────────────────────────────────────────────────
+function pushUndo(cmd) { undoStack.push(cmd); redoStack.length = 0; }
+function setPresent(b, on) {
+  if (on) { scene.add(b.mesh); bricks.push(b); }
+  else { scene.remove(b.mesh); bricks = bricks.filter(x => x !== b); }
 }
-
-function redoLast() {
-  if (!redoStack.length) return;
-  const cmd = redoStack.pop();
-  if (cmd.action === 'place') {
-    scene.add(cmd.entry.mesh);
-    bricks.push(cmd.entry);
-  } else if (cmd.action === 'remove') {
-    scene.remove(cmd.entry.mesh);
-    bricks = bricks.filter(b => b !== cmd.entry);
-  }
-  undoStack.push(cmd);
+function step(from, to, undo) {
+  if (moving || pinned) { cancelGhost(); if (undo) return; }   // erst die offene Vorschau verwerfen
+  const cmd = from.pop();
+  if (!cmd) return;
+  if (cmd.action === 'move') applyState(cmd.entry, undo ? cmd.from : cmd.to);
+  else setPresent(cmd.entry, (cmd.action === 'place') !== undo);
+  to.push(cmd);
   updateCount();
+  updateGhostFromMouse();
+}
+window.undoLast = () => step(undoStack, redoStack, true);
+window.redoLast = () => step(redoStack, undoStack, false);
+
+// Leuchtsteine: die ersten vier werfen echte Schatten (mehr Schattenwürfel schafft die Grafik eines iPads nicht),
+// weitere leuchten nur ihre direkte Umgebung an, damit kein Licht durch Wände dringt
+function assignLights() {
+  let n = 0;
+  for (const b of bricks) b.mesh.traverse(o => { if (o.isPointLight) { o.castShadow = n++ < 4; o.distance = o.castShadow ? 30 : 2.5; } });
 }
 
 function updateCount() {
-  document.getElementById('count').textContent = bricks.length;
+  assignLights();
+  document.getElementById('count').textContent = bricks.length + (moving ? 1 : 0);
   sceneChanged();
 }
 
-// ─── Events ──────────────────────────────────────────────────────────────────
-renderer.domElement.addEventListener('mouseleave', () => { mouse.set(9, 9); hideGhost(); });
-renderer.domElement.addEventListener('mousemove', e => {
-  updateMousePos(e);
-  updateGhostFromMouse();
-});
-
-let _mouseDownX = 0, _mouseDownY = 0;
-renderer.domElement.addEventListener('mousedown', e => {
-  if (e.button !== 0) return;
-  _mouseDownX = e.clientX;
-  _mouseDownY = e.clientY;
-});
-renderer.domElement.addEventListener('mouseup', e => {
-  if (e.button !== 0) return;
-  const dx = e.clientX - _mouseDownX, dy = e.clientY - _mouseDownY;
-  if (Math.sqrt(dx*dx + dy*dy) > 4) return; // war ein Drag
-  updateMousePos(e);
-  if (mode === 'place') { updateGhostFromMouse(); placeBrick(); updateGhostFromMouse(); }
-  else if (mode === 'remove') removeBrickAt(e);
-});
-
-renderer.domElement.addEventListener('contextmenu', e => {
-  e.preventDefault();
-  updateMousePos(e);
-  if (mode === 'place' || mode === 'remove') removeBrickAt(e);
-});
-
-// R = Teil um 90° drehen (Ghost dreht sofort, Footprint folgt im nächsten Frame)
-document.addEventListener('keydown', e => {
-  if (e.key !== 'r' && e.key !== 'R') return;
-  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-  e.preventDefault();
-  rotatePart();
-});
-
+// ─── Drehen ──────────────────────────────────────────────────────────────────
 window.rotatePart = function() {
-  currentRot = (currentRot + 90) % 360;
-  if (ghostMesh) ghostMesh.rotation.y = THREE.MathUtils.degToRad(currentRot);
-  sceneChanged(false);
+  if (moving) moving.rot = (moving.rot + 90) % 360; else currentRot = (currentRot + 90) % 360;
+  if (ghostMesh) {
+    const to = THREE.MathUtils.degToRad(ghostRot());
+    rotAnim = { from: to - Math.PI / 2, to, t: performance.now() };   // sichtbar drehen statt springen
+  }
   updateGhostFromMouse();
+  sceneChanged(false);
 };
+function tickRotation() {
+  if (!rotAnim || !ghostMesh) return;
+  const k = Math.min(1, (performance.now() - rotAnim.t) / 200), e = 1 - (1 - k) ** 3;
+  ghostMesh.rotation.y = rotAnim.from + (rotAnim.to - rotAnim.from) * e;
+  if (k === 1) rotAnim = null;
+  sceneChanged(false);
+}
 
+// ─── Zeiger-Ereignisse (Maus, Finger, Stift) ─────────────────────────────────
+const canvas = renderer.domElement;
+const isTouch = e => e.pointerType !== 'mouse';
+const setTouch = on => document.body.classList.toggle('touch', on);
+setTouch(coarse);
+
+const fingers = new Set();
+let down = null;   // { x, y, t, button, drag: {dx, dy} | null }
+
+function ghostRect() {
+  if (!ghostMesh || !ghostMesh.visible) return null;
+  const box = new THREE.Box3().setFromObject(ghostMesh.children[0]), v = new THREE.Vector3(), r = canvas.getBoundingClientRect();
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let i = 0; i < 8; i++) {
+    v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+    const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  return { x0, x1, y0, y1, view: r };
+}
+function onGhost() { raycaster.setFromCamera(mouse, camera); return raycaster.intersectObject(ghostMesh.children[0], false).length > 0; }
+
+// Capture-Phase am Container: läuft vor der Kamerasteuerung
+container.addEventListener('pointerdown', e => {
+  if (e.target !== canvas) return;
+  setTouch(isTouch(e));
+  document.querySelectorAll('.dd-menu').forEach(m => m.classList.remove('open'));
+  document.activeElement?.blur?.();
+  if (isTouch(e)) fingers.add(e.pointerId);
+  if (fingers.size > 1) {               // zweiter Finger = Kamera, kein Tipp
+    if (down && down.drag) { e.stopPropagation(); } else down = null;
+    return;
+  }
+  down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, drag: null };
+  if (!isTouch(e) || !pinned) return;
+  const g = ghostRect(), pad = 14;
+  if (g && e.clientX > g.x0 - pad && e.clientX < g.x1 + pad && e.clientY > g.y0 - pad && e.clientY < g.y1 + pad) {
+    // Finger auf der Vorschau: Stein ziehen statt Kamera drehen
+    const c = ghostMesh.position.clone().project(camera), r = g.view;
+    down.drag = { dx: r.left + (c.x + 1) / 2 * r.width - e.clientX, dy: r.top + (1 - c.y) / 2 * r.height - e.clientY, id: e.pointerId };
+    canvas.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+  }
+}, true);
+
+canvas.addEventListener('pointermove', e => {
+  if (!isTouch(e)) {
+    setTouch(false);
+    pinned = false;
+    updateMousePos(e);
+    if (!e.buttons) updateGhostFromMouse();
+    return;
+  }
+  if (!down || !down.drag || down.drag.id !== e.pointerId) return;
+  if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) return;
+  down.moved = true;
+  updateMousePos(e, down.drag.dx, down.drag.dy);
+  const p = pick();
+  if (p) { anchor = p; resolveGhost(); }
+});
+
+function endPointer(e) {
+  fingers.delete(e.pointerId);
+  const d = down; down = null;
+  if (e.type === 'pointercancel' || !d || d.moved) return;
+  const dist = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+  updateMousePos(e);
+  if (isTouch(e)) { if (dist < 12 && performance.now() - d.t < 600) tap(); }
+  else if (dist < 5 && d.button === 0) click();
+  else if (dist < 5 && d.button === 2) { if (moving) cancelGhost(); else removeBrickAt(); }
+  updateUI();
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerleave', e => { if (!isTouch(e) && !pinned) { mouse.set(9, 9); if (!moving) { anchor = null; hideGhost(); } } });
+
+function click() {
+  if (mode === 'remove') return removeBrickAt();
+  if (mode === 'move' && !moving) { const h = pick(); if (h && h.brick) pickUp(h.brick); return; }
+  updateGhostFromMouse(); commitGhost(); updateGhostFromMouse();
+}
+function tap() {
+  if (mode === 'remove') return removeBrickAt();
+  if (pinned && ghostMesh && ghostMesh.visible && onGhost()) return commitGhost();
+  const h = pick();
+  if (!h) return;
+  if (mode === 'move' && !moving) { if (h.brick) { pickUp(h.brick); pinned = true; } return; }
+  anchor = h; pinned = true;
+  resolveGhost();
+}
+
+// ─── Tastatur ────────────────────────────────────────────────────────────────
 const keys = {};
 document.addEventListener('keydown', e => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;   // Suche nicht stören
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undoLast(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); redoLast(); return; }
-  if (['w','a','s','d','W','A','S','D'].includes(e.key)) { keys[e.key.toLowerCase()] = true; e.preventDefault(); }
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey || e.metaKey) {
+    if (k === 'z') { e.preventDefault(); e.shiftKey ? redoLast() : undoLast(); }
+    else if (k === 'y') { e.preventDefault(); redoLast(); }
+    return;
+  }
+  if (k === 'r') { e.preventDefault(); rotatePart(); }
+  else if (k === 'escape') dropHand();
+  else if ('wasd'.includes(k)) { keys[k] = true; e.preventDefault(); }
 });
-document.addEventListener('keyup', e => {
-  keys[e.key.toLowerCase()] = false;
-});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+// ─── Fläche: das 3D-Bild füllt nur, was die Teileauswahl frei lässt ──────────
+const view = { w: 0, h: 0 };
+function layout() {
+  const open = document.getElementById('part-browser').classList.contains('open');
+  const sheet = innerWidth <= 900, p = document.getElementById('part-browser');
+  const left = open && !sheet ? p.offsetWidth : 0, bottom = open && sheet ? p.offsetHeight : 0;
+  document.body.style.setProperty('--left', left + 'px');
+  document.body.style.setProperty('--bottom', bottom + 'px');
+  view.w = innerWidth - left; view.h = innerHeight - bottom;
+  camera.aspect = view.w / view.h;
   camera.updateProjectionMatrix();
-  pipeline.setSize(window.innerWidth, window.innerHeight, maxPR);
-});
+  pipeline.setSize(view.w, view.h, curPR);
+}
+window.addEventListener('resize', layout);
+
+// ─── Bedienleiste: Hinweis, Knöpfe an der Vorschau ───────────────────────────
+const el = id => document.getElementById(id);
+let uiKey = '';
+function updateUI() {
+  const touch = document.body.classList.contains('touch'), ghost = pinned && ghostMesh && ghostMesh.visible;
+  const key = [mode, touch, ghost, !!moving, undoStack.length > 0, redoStack.length > 0].join();
+  if (key !== uiKey) {
+    uiKey = key;
+    el('btn-undo').disabled = !undoStack.length && !moving;
+    el('btn-redo').disabled = !redoStack.length;
+    el('ghost-bar').hidden = !ghost;
+    el('gb-delete').hidden = !moving;
+    el('info').textContent = touch
+      ? ghost ? 'Stein ziehen zum Verschieben, nochmal antippen zum Setzen'
+        : mode === 'place' ? 'Antippen, wo der Stein hin soll. Ein Finger dreht die Ansicht, zwei Finger schieben und zoomen'
+        : mode === 'move' ? 'Hand ist leer: Teil auswählen zum Bauen oder einen Stein antippen zum Verschieben'
+        : 'Den Stein antippen, der weg soll'
+      : mode === 'place' ? 'Klick: setzen  |  Rechtsklick: entfernen  |  R: drehen  |  Esc: Stein weglegen  |  WASD: Kamera  |  Scrollen: Zoom'
+        : mode === 'move' ? (moving ? 'Klick: ablegen  |  R: drehen  |  Esc: zurücklegen' : 'Hand ist leer: Teil auswählen zum Bauen oder einen Stein anklicken zum Verschieben')
+        : 'Klick auf einen Stein entfernt ihn';
+  }
+  if (!ghost) return;
+  // Knopfleiste unter die Vorschau, sonst darüber; immer im sichtbaren Bereich
+  const g = ghostRect(), b = el('ghost-bar'), w = b.offsetWidth, h = b.offsetHeight;
+  const top = el('toolbar').getBoundingClientRect().bottom + 8, bot = el('info').getBoundingClientRect().top - 8;
+  const x = Math.max(g.view.left + 8, Math.min(g.view.right - w - 8, (g.x0 + g.x1) / 2 - w / 2));
+  let y = g.y1 + 18;
+  if (y + h > bot) y = g.y0 - h - 18;
+  y = Math.max(top, Math.min(bot - h, y));
+  b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
 
 // ─── Day / Night ─────────────────────────────────────────────────────────────
 function applyDayNight() {
   document.getElementById('btn-daynight').textContent = isNight ? '🌙' : '☀️';
-  const bg = isNight ? 0x070a14 : 0xc9cdd1;
-  scene.background.set(bg); scene.fog.color.set(bg);
-  floorMat.color.set(isNight ? 0x1a2030 : 0xaab0b6);
-  scene.environment = isNight ? envNight : envDay;
-  scene.environmentIntensity = isNight ? 1 : 0.95;
-  scene.environmentRotation.y = Math.PI;   // Key-Licht auf die Kameraseite
-  sun.color.set(isNight ? 0x8fa8ff : 0xfff1da);
-  sun.intensity = isNight ? 0.22 : 3;
+  const room = isNight ? (roomNight ||= roomEnvironment(renderer, true)) : (roomDay ||= roomEnvironment(renderer, false));
+  scene.background = room.background;
+  scene.backgroundBlurriness = 0.2;
+  scene.environment = room.light;
+  scene.environmentIntensity = isNight ? 2.1 : 1.25;
+  sun.color.set(isNight ? 0xffb878 : 0xfff1da);
+  sun.intensity = isNight ? 0.9 : 2.6;
+  fill.color.set(isNight ? 0xffc794 : 0xfff4e6);
+  fill.intensity = isNight ? 0.55 : 1.0;
   pipeline.bloom.enabled = isNight; pipeline.bloom.strength = 0.45;
   for (const c in LIGHT_COLORS) makeMat(c, false).emissiveIntensity = isNight ? 3.2 : 0.45;
   scene.traverse(o => { if (o.isPointLight) o.intensity = isNight ? 9 : 0.4; });
@@ -1070,13 +1249,26 @@ document.addEventListener('click', e => {
 
 // ─── UI wiring ───────────────────────────────────────────────────────────────
 window.setMode = function(m) {
+  if (m === 'place' && mode === 'place') m = 'move';   // nochmal „Bauen“ → Stein weglegen
+  if (m === 'place' && !handPart) {                // noch kein Teil gewählt → Auswahl zeigen
+    if (!document.getElementById('part-browser').classList.contains('open')) togglePartBrowser();
+    return;
+  }
+  if (moving) commitGhost();        // aufgenommener Stein geht nie verloren
+  pinned = false; anchor = null;
   mode = m;
-  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('btn-' + m).classList.add('active');
-  if (m !== 'place') hideGhost();
+  showPart(m === 'place' ? handPart : null);
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.toggle('active', b.id === 'btn-' + m);
+    b.setAttribute('aria-pressed', b.id === 'btn-' + m);
+  });
+  hideGhost();
+  if (m !== 'place') { pbSelectedIdx = -1; markSelection(); }
 };
+const toBuild = () => { if (mode !== 'place') setMode('place'); };   // Teil gewählt → bauen
 
 window.clearAll = function() {
+  cancelGhost();
   if (!bricks.length) return;
   if (!confirm(`Alle ${bricks.length} Steine löschen?`)) return;
   for (const b of bricks) scene.remove(b.mesh);
@@ -1085,32 +1277,6 @@ window.clearAll = function() {
   redoStack.length = 0;
   updateCount();
 };
-
-window.setType = function(t) {
-  currentType = t;
-  currentPartId = null;  // manuelle Auswahl → parametrische Box
-  showPart(null);
-  document.querySelectorAll('#dd-type-menu .dd-item').forEach(b => b.classList.remove('selected'));
-  const match = document.querySelector(`#dd-type-menu .dd-item[data-type="${t}"]`);
-  if (match) match.classList.add('selected');
-  const label = { brick: 'Stein', plate: 'Platte' }[t] || '–';
-  document.getElementById('dd-type-value').textContent = label;
-  document.querySelectorAll('.dd-menu').forEach(m => m.classList.remove('open'));
-  updateGhost(currentW, currentD, currentColor, currentType);
-};
-
-window.setSize = function(w, d) {
-  currentW = w; currentD = d;
-  currentPartId = null;  // manuelle Auswahl → parametrische Box
-  showPart(null);
-  document.querySelectorAll('#dd-size-menu .dd-item').forEach(b => b.classList.remove('selected'));
-  const match = document.querySelector(`#dd-size-menu .dd-item[data-w="${w}"][data-d="${d}"]`);
-  if (match) match.classList.add('selected');
-  document.getElementById('dd-size-value').textContent = `${w}×${d}`;
-  document.querySelectorAll('.dd-menu').forEach(m => m.classList.remove('open'));
-  updateGhost(currentW, currentD, currentColor, currentType);
-};
-
 
 // ─── Color dropdown ───────────────────────────────────────────────────────────
 const colorMenu = document.getElementById('dd-color-menu');
@@ -1124,7 +1290,8 @@ colorValueEl.textContent = COLORS[0].name;
 COLORS.forEach((c) => {
   const item = document.createElement('div');
   item.className = 'dd-color-item' + (c.hex === currentColor ? ' selected' : '');
-  item.innerHTML = `<div class="dd-color-swatch" style="background:${swatch(c.hex)}"></div>${c.name}`;
+  item.innerHTML = `<div class="dd-color-swatch" style="background:${swatch(c.hex)}"></div>`;
+  item.title = c.name; item.setAttribute('role', 'button'); item.setAttribute('aria-label', c.name);
   item.onclick = () => {
     currentColor = c.hex;
     colorPreview.style.background = swatch(c.hex);
@@ -1164,13 +1331,15 @@ function animate() {
   }
 
   controls.update();
+  tickRotation();
   adaptResolution();
+  updateUI();
   pipeline.render();
   tickPreview();
 }
 
 // Schwächere Geräte: während der Bewegung gröber rechnen, im Stillstand wieder voll auflösen
-let lowPR = Math.min(maxPR, 1.5), curPR = maxPR, slow = 0, lastT = 0;
+let lowPR = Math.min(maxPR, 1.5), slow = 0, lastT = 0;
 function adaptResolution() {
   const now = performance.now(), dt = now - lastT, moving = now - pipeline.lastMove < 250; lastT = now;
   if (moving && !document.hidden && dt < 400) {
@@ -1178,7 +1347,7 @@ function adaptResolution() {
     if (slow > 20 && lowPR > 0.8) { lowPR = Math.max(0.8, lowPR * 0.75); slow = 0; }
   }
   const want = moving ? lowPR : maxPR;
-  if (want !== curPR) { curPR = want; pipeline.setSize(window.innerWidth, window.innerHeight, want); }
+  if (want !== curPR) { curPR = want; pipeline.setSize(view.w, view.h, want); }
 }
 applyDayNight();
 buildDemoHouse();
@@ -1188,7 +1357,7 @@ let pbData        = null; // { categories: [{ id, label, parts: [{ id, n, de?, w
 let pbActiveCat   = 0;
 let pbSearchVal   = '';
 let pbList        = [];   // aktuell angezeigte Teile
-let pbSelectedIdx = 0;
+let pbSelectedIdx = -1;
 let pbFocusCol    = 'parts'; // 'cats' | 'parts' — welche Spalte per Tastatur aktiv ist
 const partName = p => p.de || p.n;
 
@@ -1196,6 +1365,7 @@ window.togglePartBrowser = function() {
   const panel = document.getElementById('part-browser');
   const open  = panel.classList.toggle('open');
   document.getElementById('btn-parts').classList.toggle('active', open);
+  layout();
   if (open) {
     if (!pbData) loadParts();
     setTimeout(initPreview, 0);
@@ -1223,12 +1393,12 @@ const CAT_ICON = { 11: '3001', 14: '3020', 19: '3068b', 3: '3039', 37: '3659', 2
 const norm = s => s.toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1×').replace(/[ä]/g, 'a').replace(/[ö]/g, 'o').replace(/[ü]/g, 'u').replace(/ß/g, 'ss');
 
 window.selectCat = function(i) {
-  pbActiveCat = i; pbSearchVal = ''; pbSelectedIdx = 0;
+  pbActiveCat = i; pbSearchVal = '';
   document.getElementById('pb-search-input').value = '';
   document.querySelectorAll('.pb-cat')[i]?.scrollIntoView({ block: 'nearest' });
   renderParts();
 };
-window.pbFilter = function(val) { pbSearchVal = norm(val.trim()); pbSelectedIdx = 0; renderParts(); };
+window.pbFilter = function(val) { pbSearchVal = norm(val.trim()); renderParts(); };
 
 function renderParts() {
   document.querySelectorAll('.pb-cat').forEach((el, j) => el.classList.toggle('active', !pbSearchVal && j === pbActiveCat));
@@ -1243,16 +1413,22 @@ function renderParts() {
   el.innerHTML = '<div class="pb-grid">' + pbList.map((p, i) =>
     `<button class="pb-part" title="${(p.n + ' · ' + p.id).replace(/"/g, '&quot;')}" onclick="pbSelectByIdx(${i})"><canvas data-thumb="${p.id}" width="200" height="168"></canvas><div class="pb-name">${partName(p)}</div></button>`).join('') + '</div>';
   watchThumbs(el);
-  applySelection();
+  pbSelectedIdx = currentPartId ? pbList.findIndex(p => p.id === currentPartId) : -1;
+  markSelection();
+}
+
+function markSelection() {
+  document.querySelectorAll('.pb-part').forEach((el, i) => el.classList.toggle('selected', i === pbSelectedIdx));
 }
 
 function applySelection() {
   const sel = pbList[pbSelectedIdx];
-  document.querySelectorAll('.pb-part').forEach((el, i) => el.classList.toggle('selected', i === pbSelectedIdx));
+  markSelection();
   if (!sel) return;
-  setType(sel.t);
-  setSize(sel.w, sel.d);           // setzt currentPartId = null
-  currentPartId = sel.id;          // ... danach echtes Katalog-Teil aktivieren
+  handPart = sel;
+  toBuild();
+  currentType = sel.t; currentW = sel.w; currentD = sel.d;
+  currentPartId = sel.id;
   showPart(sel);
   ensureCatalogGeo(sel.id).then(() => {
     if (currentPartId === sel.id) updateGhost(currentW, currentD, currentColor, currentType);
@@ -1262,11 +1438,15 @@ function applySelection() {
 window.pbSelectByIdx = function(i) {
   pbSelectedIdx = i; pbFocusCol = 'parts';
   applySelection();
+  if (innerWidth <= 600) { togglePartBrowser(); return; }   // Handy: Platz zum Bauen freigeben
   document.querySelectorAll('.pb-part')[i]?.scrollIntoView({ block: 'nearest' });
 };
 
 // Gewähltes Teil in der Werkzeugleiste zeigen
+let handPart = null;   // zuletzt gewähltes Teil, bleibt für „Bauen“ gemerkt
 function showPart(p) {
+  if (p) handPart = p;
+  document.getElementById('btn-drop').hidden = !p;
   const c = document.getElementById('cur-thumb');
   c.hidden = !p;
   document.getElementById('cur-name').textContent = p ? partName(p) : '📦 Teile';
@@ -1309,8 +1489,8 @@ document.addEventListener('keydown', e => {
   const grid = document.querySelector('.pb-grid');
   if (!grid) return;
   const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
-  if (e.key === 'ArrowLeft' && pbSelectedIdx % cols === 0) { pbFocusCol = 'cats'; return; }
-  const n = pbSelectedIdx + step * (vertical ? cols : 1);
+  if (e.key === 'ArrowLeft' && pbSelectedIdx % cols <= 0) { pbFocusCol = 'cats'; return; }
+  const n = pbSelectedIdx < 0 ? 0 : pbSelectedIdx + step * (vertical ? cols : 1);
   if (n >= 0 && n < pbList.length) pbSelectByIdx(n);
 });
 
@@ -1354,7 +1534,7 @@ function setPreviewMesh(pid) {
 function updatePreview() {
   if (!pvRenderer) { initPreview(); return; }
   const sel = currentPartId ? pbList.find(p => p.id === currentPartId) : null, pid = currentPartId, tok = ++pvLoadToken;
-  document.getElementById('pb-3d-label').innerHTML = sel ? `${partName(sel)}<small>${sel.de ? sel.n + ' · ' : ''}Nr. ${sel.id}</small>` : '';
+  document.getElementById('pb-3d-label').innerHTML = sel ? `${partName(sel)}<small>${sel.de ? sel.n + ' · ' : ''}Nr. ${sel.id}</small>` : `${currentType === 'plate' ? 'Platte' : 'Stein'} ${currentW}×${currentD}`;
   if (!pid || catalogGeoCache.has(pid)) setPreviewMesh(pid);
   else ensureCatalogGeo(pid).then(() => { if (tok === pvLoadToken) setPreviewMesh(pid); });
 }
@@ -1367,6 +1547,7 @@ function tickPreview() {
 }
 
 updateGhost(currentW, currentD, currentColor, currentType);
+layout();
 animate();
 window.__brick = { scene, camera, controls, pipeline, renderer, E, get bricks() { return bricks; } };
 </script>
