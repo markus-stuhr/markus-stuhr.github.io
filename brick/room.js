@@ -63,6 +63,20 @@ export function roomEnvironment(renderer, night) {
 
 // ─── Holztisch ───────────────────────────────────────────────────────────────
 // Maserung wird einmal auf der Grafikkarte in Texturen gerechnet (Farbe bzw. Relief + Rauheit)
+// Feinzeichnung aus der Nähe, im Shader gerechnet und dadurch immer scharf: Fasern, Poren, Glanzunterschiede.
+// Jede Lage verschwindet, bevor sie feiner als ein Pixel wird (sonst flimmert sie).
+const NOISE = `float gh(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+  float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gh(i), gh(i+vec2(1,0)), f.x), mix(gh(i+vec2(0,1)), gh(i+vec2(1,1)), f.x), f.y); }
+  float keep(float w){ return 1. - smoothstep(.25, .8, w); }
+`;
+const DETAIL = `
+  { vec2 p = vMapUv * SIZE; float bo = floor(p.y / 10.5); p += vec2(gh(vec2(bo, 3.7)) * 311., gh(vec2(bo, 9.1)) * 97.); p.y += (gn(p * vec2(.12, .5)) - .5) * .7;
+    float fw = max(fwidth(p.y), fwidth(p.x) * .06);
+    float a = (gn(p * vec2(.8, 26.)) - .5) * keep(fw * 26.), b = (gn(p * vec2(1.6, 61.)) - .5) * keep(fw * 61.), c = (gn(p * vec2(3.5, 140.)) - .5) * keep(fw * 140.);
+    vec2 pc = p * vec2(1.3, 41.); pc.x += gh(vec2(floor(pc.y), 5.)) * 7.; vec2 pf = fract(pc); float on = step(.72, gh(floor(pc) + 2.3)) * (.3 + .7 * gh(floor(pc) + 4.4)), len = .25 + .7 * gh(floor(pc) + 8.1);
+    float pore = on * smoothstep(0., .08, pf.x) * smoothstep(len, len * .7, pf.x) * smoothstep(.5, .15, abs(pf.y - .5)) * keep(fw * 41. * 1.2);
+    diffuseColor.rgb *= 1. + a * .3 + b * .26 + c * .22 - pore * .26;
+    grainH = a * .5 + b * .4 + c * .25 - pore * .7; grainR = a * .8 + b * .6 + pore * .9 + (gn(p * .35) - .5) * .7; }`;
 const WOOD = `varying vec2 u; uniform vec2 size; uniform float relief;
   float h1(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
   float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h1(i), h1(i+vec2(1,0)), f.x), mix(h1(i+vec2(0,1)), h1(i+vec2(1,1)), f.x), f.y); }
@@ -94,7 +108,14 @@ export function woodenTable(renderer, W, D, top, texSize) {
   const map = bake(0), rel = bake(1);
   const mat = new THREE.MeshPhysicalMaterial({ map, bumpMap: rel, bumpScale: 1.2, roughnessMap: rel, roughness: 1, clearcoat: .3, clearcoatRoughness: .28 });
   // Farbtextur ist gammakodiert gespeichert → im Shader zurückrechnen
-  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= pow(texture2D(map, vMapUv).rgb, vec3(2.2));'); };
+  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= pow(texture2D(map, vMapUv).rgb, vec3(2.2));' + DETAIL)
+      .replace('#include <common>', '#include <common>\n' + NOISE + `const vec2 SIZE = vec2(${W.toFixed(1)}, ${D.toFixed(1)}); float grainH; float grainR;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + grainR * .22, .12, 1.);')
+      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+          vec3 gr = sign(det) * (dFdx(grainH) * r1 + dFdy(grainH) * r2);
+          normal = normalize(abs(det) * normal - gr * .016); clearcoatNormal = normalize(abs(det) * clearcoatNormal - gr * .007); }`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatRoughness = clamp(material.clearcoatRoughness + grainR * .16, .08, 1.);'); };
   const x = W / 2, z = D / 2, r = 7, sh = new THREE.Shape();
   sh.moveTo(-x + r, -z); sh.lineTo(x - r, -z); sh.absarc(x - r, -z + r, r, -Math.PI / 2, 0); sh.lineTo(x, z - r); sh.absarc(x - r, z - r, r, 0, Math.PI / 2);
   sh.lineTo(-x + r, z); sh.absarc(-x + r, z - r, r, Math.PI / 2, Math.PI); sh.lineTo(-x, -z + r); sh.absarc(-x + r, -z + r, r, Math.PI, Math.PI * 1.5);

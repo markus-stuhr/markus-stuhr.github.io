@@ -284,7 +284,11 @@
   .pl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
   .m-dlg .pl-row button.an { box-shadow: 0 0 0 3px #202125, 0 0 0 6px #ffcf33; }
   .m-dlg .pl-row button:disabled { opacity: .35; cursor: default; }
-  .m-dlg .sizes button { flex-direction: column; padding: 10px 12px; min-width: 70px; justify-content: flex-end; font-size: 14px; } .sizes i { display: block; background: #8b8e96; border-radius: 3px; }
+  .m-dlg.m-platte { width: min(660px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); overflow: auto; }
+  .pl-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 12px; margin: 16px 0 14px; }
+  .m-dlg .pl-kinds button { flex-direction: column; padding: 8px; gap: 6px; font-size: 13px; line-height: 1.2; min-height: 0; justify-content: flex-start; }
+  .pl-kinds img { width: 100%; height: 72px; object-fit: contain; border-radius: 6px; }
+  .m-dlg .pl-kinds button.an { box-shadow: 0 0 0 3px #202125, 0 0 0 6px #ffcf33; } .m-dlg .pl-kinds button:disabled { opacity: .3; cursor: default; }
   .m-dlg .colors { gap: 12px; } .m-dlg .colors button { width: 46px; padding: 0; border-radius: 50%; }
   #btn-parts:hover { background: rgba(255,255,255,0.15); }
   #btn-parts.active {
@@ -454,7 +458,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as E from './engine.js?v=6';
-import { roomEnvironment, woodenTable } from './room.js?v=3';
+import { roomEnvironment, woodenTable } from './room.js?v=5';
+import * as P from './plates.js?v=1';
 import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=2';
 import { initModelle, dialog } from './modelle.js?v=3';
 
@@ -597,52 +602,14 @@ pipeline.focus = () => controls.getDistance();
 const sceneChanged = (shadow = true) => pipeline.invalidate(shadow);
 
 // ─── Baseplate ───────────────────────────────────────────────────────────────
-const PLATES = [[16, 16], [16, 32], [32, 32], [48, 48]];
-const PLATE_COLORS = [['Wiese', '#1f7a3d'], ['Hellgrün', '#58a52c'], ['Sand', '#d9bb7b'], ['Wasser', '#0b63b0'], ['Hellgrau', '#9a9fa8'], ['Dunkelgrau', '#54585f'], ['Schnee', '#f2f3f2'], ['Schwarz', '#17191c'], ['Rosa', '#e78fb8']];
-const PLATE_START = { w: 32, d: 32, color: '#1f7a3d', road: false };
-let plate = { ...PLATE_START }, plateGroup = null;
-const ROAD = 7;                              // halbe Fahrbahnbreite in Noppen, Straße läuft entlang z
-const studsAt = (x, z) => plate.road && Math.abs(x) < ROAD ? 0 : 0.2;   // auf der Fahrbahn gibt es keine Noppen
-
-scene.add(woodenTable(renderer, 124, 88, -0.25, coarse ? 3072 : 4096));
-
-function roadTexture(d) {
-  const px = 32, c = document.createElement('canvas'); c.width = ROAD * 2 * px; c.height = d * px;
-  const x = c.getContext('2d'); x.fillStyle = '#4b4e54'; x.fillRect(0, 0, c.width, c.height);
-  x.fillStyle = '#e9e9e4'; for (const u of [0.35, ROAD * 2 - 0.6]) x.fillRect(u * px, 0, 0.25 * px, c.height);
-  for (let z = 1; z < d; z += 4) x.fillRect((ROAD - 0.15) * px, z * px, 0.3 * px, 2 * px);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
+let plate = P.normalize(), plateGroup = null;
+const table = woodenTable(renderer, 124, 88, 0, coarse ? 3072 : 4096);
+scene.add(table);
 function buildBaseplate() {
   if (plateGroup) { scene.remove(plateGroup); plateGroup.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); }
-  plateGroup = new THREE.Group();
-  const { w, d, road } = plate, X = w / 2, Z = d / 2, r = 0.4, sh = new THREE.Shape();
-  sh.moveTo(-X + r, -Z); sh.lineTo(X - r, -Z); sh.absarc(X - r, -Z + r, r, -Math.PI / 2, 0);
-  sh.lineTo(X, Z - r); sh.absarc(X - r, Z - r, r, 0, Math.PI / 2);
-  sh.lineTo(-X + r, Z); sh.absarc(-X + r, Z - r, r, Math.PI / 2, Math.PI);
-  sh.lineTo(-X, -Z + r); sh.absarc(-X + r, -Z + r, r, Math.PI, Math.PI * 1.5);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: false, curveSegments: 8 });
-  g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0);
-  const mat = E.plasticMaterial(plate.color, { roughness: 0.28 });
-  const base = new THREE.Mesh(E.fromBuffer(g), mat);
-  base.castShadow = base.receiveShadow = true;
-  plateGroup.add(base);
-
-  const pos = [];
-  for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) if (studsAt(i - X + 0.5, 0)) pos.push([i - X + 0.5, k - Z + 0.5]);
-  const studs = new THREE.InstancedMesh(E.prepareGeometry(new Float32Array(0), { studs: [[0, 0, 0]], studSegs: 24 }), mat, pos.length);
-  const m = new THREE.Matrix4();
-  pos.forEach(([x, z], i) => studs.setMatrixAt(i, m.makeTranslation(x, 0, z)));
-  studs.castShadow = studs.receiveShadow = true;
-  studs.computeBoundingSphere();
-  plateGroup.add(studs);
-  if (road) {
-    const lane = new THREE.Mesh(new THREE.PlaneGeometry(ROAD * 2, d), new THREE.MeshStandardMaterial({ map: roadTexture(d), roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    lane.rotation.x = -Math.PI / 2; lane.position.y = 0.004; lane.receiveShadow = true;
-    plateGroup.add(lane);
-  }
-  scene.add(plateGroup);
-  const R = Math.max(25, Math.hypot(X, Z) + 1), c = sun.shadow.camera;      // Schatten über die ganze Platte
+  scene.add(plateGroup = P.buildPlate(plate));
+  table.position.y = plate.kind === 'none' ? 0 : -0.25;
+  const R = Math.max(25, Math.hypot(plate.w, plate.d) / 2 + 1), c = sun.shadow.camera;      // Schatten über die ganze Platte
   Object.assign(c, { left: -R, right: R, bottom: -R, top: R }); c.updateProjectionMatrix();
 }
 buildBaseplate();
@@ -955,7 +922,7 @@ function snapToGrid(pos, w, d) {
 }
 
 function getTopLayerAt(gx, gz, w, d) {
-  let maxY = 0;
+  let maxY = P.groundAt(plate, gx, gz, w, d);
   for (const b of bricks) {
     if (b.host) continue;
     const [bw, bd] = rotFootprint(b.w, b.d, b.rot || 0);
@@ -1051,7 +1018,7 @@ function restLift(list) {
     const h = at.get(s.host) || stateOf(s.host), a = AXLES[s.host.partId], [px, pz, dx, dz] = a.pins[s.pin], t = THREE.MathUtils.degToRad(h.rot);
     const x = px + dx * 0.4, z = pz + dz * 0.4;
     const wx = h.gx + x * Math.cos(t) + z * Math.sin(t), wz = h.gz - x * Math.sin(t) + z * Math.cos(t), top = getTopLayerAt(wx, wz, 0.8, 0.8);
-    lift = Math.max(lift, top + (top ? ON_STUDS : studsAt(wx, wz)) + wheelR(b) - pinHeight(a) - h.y);
+    lift = Math.max(lift, top + (top > P.groundAt(plate, wx, wz, 0.8, 0.8) ? ON_STUDS : P.studsAt(plate, wx, wz)) + wheelR(b) - pinHeight(a) - h.y);
   }
   bricks = others;
   return lift;
@@ -1077,6 +1044,8 @@ const brickOf = o => bricks.find(b => b.mesh === o.parent);
 function pick() {
   raycaster.setFromCamera(mouse, camera);
   const hit = raycaster.intersectObjects([getFloorPlane(0), ...bricks.flatMap(b => b.host ? b.mesh.children : [b.mesh.children[0]])], false)[0];
+  const hill = P.isRelief(plate.kind) && P.hitRelief(plate, raycaster.ray);
+  if (hill && (!hit || hill.t < hit.distance)) return { x: hill.point.x, z: hill.point.z };
   if (!hit) return null;
   if (hit.object.userData.isFloor) {
     return Math.abs(hit.point.x) > plate.w / 2 + 1 || Math.abs(hit.point.z) > plate.d / 2 + 1 ? null : { x: hit.point.x, z: hit.point.z };
@@ -1233,6 +1202,7 @@ function step(from, to, undo) {
   if (moving || pinned) { cancelGhost(); if (undo) return; }   // erst die offene Vorschau verwerfen
   const cmd = from.pop();
   if (!cmd) return;
+  if (cmd.plate) { plate = cmd.plate[undo ? 0 : 1]; buildBaseplate(); }
   for (const b of cmd.add || []) setPresent(b, !undo);
   for (const b of cmd.del || []) setPresent(b, undo);
   for (const [b, from, to] of undo ? [...cmd.moves || []].reverse() : cmd.moves || []) applyState(b, undo ? from : to);
@@ -1497,22 +1467,45 @@ document.addEventListener('click', e => {
 });
 
 // ─── Bodenplatte wählen ──────────────────────────────────────────────────────
-window.choosePlate = function() {
+// Nach einem Wechsel: jedes zusammenhängende Bauwerk auf den neuen Boden stellen
+function resettle() {
+  const groups = [], seen = new Set();
+  for (const b of bricks) if (!seen.has(b)) { const c = component(b); c.forEach(x => seen.add(x)); groups.push(c); }
+  const low = g => Math.min(...g.filter(b => !b.host).map(b => b.mesh.position.y)), moves = [];
+  groups.sort((a, b) => low(a) - low(b)); bricks = [];
+  for (const g of groups) {
+    const lift = restLift(g.map(b => [b, stateOf(b)]));
+    if (Math.abs(lift) > 0.001) for (const b of g) if (!b.host) { const from = stateOf(b), to = { ...from, y: from.y + lift }; applyState(b, to); moves.push([b, from, to]); }
+    bricks.push(...g);
+  }
+  return moves;
+}
+window.choosePlate = async function() {
   cancelGhost();
+  try { await P.reliefData(); } catch { return alert('Die Platten konnten nicht geladen werden. Bist du offline?'); }
   const need = [0, 0];                       // so weit reichen die Steine von der Mitte
   for (const b of bricks) if (!b.host) { const [w, d] = rotFootprint(b.w, b.d, b.rot || 0); need[0] = Math.max(need[0], Math.abs(b.gx) + w / 2); need[1] = Math.max(need[1], Math.abs(b.gz) + d / 2); }
-  const fits = ([w, d]) => w / 2 >= need[0] && d / 2 >= need[1];
-  const d = dialog(`<h2>Bodenplatte</h2><label>Größe</label><div class="pl-row sizes">${PLATES.map((p, i) => `<button data-i="${i}" ${fits(p) ? '' : 'disabled'}><i style="width:${p[0] * 0.9}px;height:${p[1] * 0.9}px"></i>${p[0]}×${p[1]}</button>`).join('')}</div>
-    ${PLATES.every(fits) ? '' : '<p>Für die grauen Größen stehen Steine zu weit außen.</p>'}
-    <label>Farbe</label><div class="pl-row colors">${PLATE_COLORS.map(([n, c]) => `<button data-c="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}</div>
-    <label>Oberfläche</label><div class="pl-row road"><button data-r="0">Noppen</button><button data-r="1">Mit Straße</button></div>
-    <div class="m-reihe"><button class="ja">Fertig</button></div>`);
-  const mark = () => d.querySelectorAll('.pl-row button').forEach(b => b.classList.toggle('an', b.dataset.i ? PLATES[b.dataset.i][0] === plate.w && PLATES[b.dataset.i][1] === plate.d : b.dataset.c ? b.dataset.c === plate.color : +b.dataset.r === +plate.road));
-  d.addEventListener('click', e => {
+  const fits = (w, d) => w / 2 >= need[0] && d / 2 >= need[1], kinds = Object.keys(P.KINDS).sort((a, b) => P.isRelief(a) - P.isRelief(b)).filter(k => k !== 'none').concat('none');
+  const okKind = k => { const p = P.normalize({ ...plate, kind: k }); return fits(p.w, p.d); };
+  const d = dialog(`<h2>Bodenplatte</h2><div class="pl-kinds">${kinds.map(k => `<button data-k="${k}" ${okKind(k) ? '' : 'disabled'}><img alt="" src="${P.platePicture(k, P.KINDS[k].color)}"><span>${P.KINDS[k].name}</span></button>`).join('')}</div>
+    <div class="pl-size"><label>Größe</label><div class="pl-row sizes">${P.SIZES.map((p, i) => `<button data-i="${i}" ${fits(...p) ? '' : 'disabled'}>${p[0]}×${p[1]}</button>`).join('')}</div></div>
+    ${kinds.every(okKind) && P.SIZES.every(p => fits(...p)) ? '' : '<p>Auf die blassen Platten passt dein Modell nicht.</p>'}
+    <div class="pl-color"><label>Farbe</label><div class="pl-row colors">${P.COLORS.map(([n, c]) => `<button data-c="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}</div></div>
+    <div class="m-reihe"><button class="ja">Fertig</button></div>`, 'm-klein m-platte');
+  const mark = () => {
+    d.querySelectorAll('button[data-k], button[data-i], button[data-c]').forEach(b => b.classList.toggle('an', b.dataset.k ? b.dataset.k === plate.kind : b.dataset.i ? P.SIZES[b.dataset.i][0] === plate.w && P.SIZES[b.dataset.i][1] === plate.d : b.dataset.c === plate.color));
+    d.querySelector('.pl-size').hidden = plate.kind === 'none' || P.isRelief(plate.kind); d.querySelector('.pl-color').hidden = plate.kind === 'none';
+  };
+  let busy = false;
+  d.addEventListener('click', async e => {
     if (e.target === d || e.target.closest('.ja')) return d.close();
-    const b = e.target.closest('.pl-row button'); if (!b) return;
-    if (b.dataset.i) [plate.w, plate.d] = PLATES[b.dataset.i]; else if (b.dataset.c) plate.color = b.dataset.c; else plate.road = b.dataset.r === '1';
-    buildBaseplate(); mark(); updateCount();
+    const b = e.target.closest('button'), { k, i, c } = b?.dataset || {}; if (!b || busy) return;
+    const next = P.normalize({ ...plate, ...(k ? { kind: k, color: P.KINDS[k].color } : i ? { w: P.SIZES[i][0], d: P.SIZES[i][1] } : { color: c }) });
+    if (!fits(next.w, next.d)) { next.w = 32; next.d = 32; if (!fits(32, 32)) { next.w = next.d = 48; } }
+    if (JSON.stringify(next) === JSON.stringify(plate)) return;
+    busy = true;
+    try { await P.preparePlate(next); } catch { busy = false; return alert('Die Platte konnte nicht geladen werden. Bist du offline?'); }
+    const from = plate; plate = next; buildBaseplate(); pushUndo({ plate: [from, next], moves: resettle() }); mark(); updateCount(); busy = false;
   });
   mark();
 };
@@ -1831,7 +1824,7 @@ function clearModel() {
 async function loadModel(data) {
   await Promise.all([...new Set(data.s.map(r => r[0]).filter(Boolean))].map(ensureCatalogGeo));
   clearModel();
-  plate = { ...PLATE_START, ...data.g }; buildBaseplate();
+  plate = P.normalize(data.g); await P.preparePlate(plate); buildBaseplate();
   const steine = [];
   for (const r of data.s) {
     if (r[1] === 'rad') {
