@@ -11,7 +11,7 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    background: #1a1a2e;
+    background: #c9cdd1;
     color: #fff;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     width: 100vw;
@@ -33,7 +33,7 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    background: rgba(0,0,0,0.65);
+    background: rgba(16,18,24,0.82);
     backdrop-filter: blur(10px);
     border: 1px solid rgba(255,255,255,0.1);
     border-radius: 12px;
@@ -161,13 +161,13 @@
     bottom: 16px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(0,0,0,0.5);
+    background: rgba(16,18,24,0.72);
     backdrop-filter: blur(8px);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 8px;
     padding: 6px 14px;
     font-size: 12px;
-    color: rgba(255,255,255,0.5);
+    color: rgba(255,255,255,0.8);
     z-index: 100;
     pointer-events: none;
     white-space: nowrap;
@@ -178,7 +178,7 @@
     position: fixed;
     top: 16px;
     right: 16px;
-    background: rgba(0,0,0,0.5);
+    background: rgba(16,18,24,0.72);
     backdrop-filter: blur(8px);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 8px;
@@ -191,141 +191,64 @@
 
   /* ── Part Browser ─────────────────────────────────────────────────────── */
   #part-browser {
-    position: fixed;
-    top: 0; left: 0;
-    width: 320px; height: 100vh;
-    background: rgba(10,10,18,0.96);
-    backdrop-filter: blur(16px);
+    position: fixed; top: 0; left: 0; width: 440px; max-width: 100vw; height: 100%;
+    background: rgba(20,22,28,0.95); backdrop-filter: blur(16px);
     border-right: 1px solid rgba(255,255,255,0.1);
-    display: flex;
-    flex-direction: column;
-    z-index: 200;
-    transform: translateX(-100%);
-    transition: transform 0.25s cubic-bezier(.4,0,.2,1);
+    display: flex; flex-direction: column; z-index: 200;
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.25s cubic-bezier(.4,0,.2,1), visibility 0.25s;
   }
-  #part-browser.open { transform: translateX(0); }
-
-  #pb-header {
-    display: flex; align-items: center; gap: 8px;
-    padding: 14px 14px 10px;
-    border-bottom: 1px solid rgba(255,255,255,0.08);
-    flex-shrink: 0;
+  #part-browser.open { transform: none; visibility: visible; }
+  @media (min-width: 901px) {
+    #part-browser.open ~ #toolbar, #part-browser.open ~ #info { left: calc(50% + 220px); max-width: calc(100vw - 460px); }
+    #part-browser.open ~ #info { overflow: hidden; text-overflow: ellipsis; }
+    #part-browser.open ~ #toolbar { flex-wrap: wrap; justify-content: center; width: max-content; }
   }
-  #pb-header h3 { font-size: 13px; font-weight: 600; flex: 1; }
-  #pb-close {
-    background: none; border: none; color: rgba(255,255,255,0.4);
-    cursor: pointer; font-size: 18px; line-height: 1; padding: 2px;
-  }
+  #pb-header { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 8px; flex-shrink: 0; }
+  #pb-header h3 { font-size: 15px; font-weight: 600; }
+  #pb-count { flex: 1; font-size: 12px; color: rgba(255,255,255,0.55); }
+  #pb-close { background: none; border: none; color: rgba(255,255,255,0.6); cursor: pointer; font-size: 18px; line-height: 1; padding: 6px; margin: -6px; }
   #pb-close:hover { color: #fff; }
-
-  #pb-search {
-    margin: 10px 14px 8px;
-    flex-shrink: 0;
-  }
+  #pb-search { margin: 0 16px 10px; flex-shrink: 0; }
   #pb-search input {
-    width: 100%;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 8px;
-    padding: 7px 12px;
-    font-size: 12px;
-    color: #fff;
-    outline: none;
+    width: 100%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 8px; padding: 8px 12px; font-size: 13px; color: #fff; outline: none;
   }
-  #pb-search input::placeholder { color: rgba(255,255,255,0.3); }
-  #pb-search input:focus { border-color: rgba(255,200,0,0.45); }
+  #pb-search input::placeholder { color: rgba(255,255,255,0.45); }
+  #pb-search input:focus { border-color: rgba(255,200,0,0.6); }
+  #pb-body { display: flex; flex: 1; min-height: 0; border-top: 1px solid rgba(255,255,255,0.08); }
 
-  #pb-body {
-    display: flex;
-    flex: 1;
-    overflow: hidden;
-  }
-
-  /* Category list */
-  #pb-cats {
-    width: 110px;
-    flex-shrink: 0;
-    overflow-y: auto;
-    border-right: 1px solid rgba(255,255,255,0.07);
-    padding: 4px 0;
-  }
-  #pb-cats::-webkit-scrollbar { width: 3px; }
-  #pb-cats::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 2px; }
+  #pb-cats { width: 104px; flex-shrink: 0; overflow-y: auto; border-right: 1px solid rgba(255,255,255,0.08); padding: 6px; }
   .pb-cat {
-    padding: 7px 10px;
-    font-size: 11px;
-    color: rgba(255,255,255,0.5);
-    cursor: pointer;
-    line-height: 1.3;
-    transition: background 0.1s, color 0.1s;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%;
+    padding: 6px 4px 7px; border: 0; border-radius: 8px; background: none;
+    font: inherit; font-size: 11px; line-height: 1.25; text-align: center; color: rgba(255,255,255,0.7); cursor: pointer;
   }
-  .pb-cat:hover { background: rgba(255,255,255,0.06); color: #fff; }
-  .pb-cat.active { background: rgba(255,200,0,0.15); color: #ffd700; }
-  #pb-cats.kb-focus { border-right-color: rgba(255,200,0,0.4); }
-  #pb-parts-list.kb-focus { outline: none; border-left: 1px solid rgba(255,200,0,0.4); margin-left: -1px; }
+  .pb-cat canvas { width: 50px; height: 42px; }
+  .pb-cat:hover { background: rgba(255,255,255,0.07); color: #fff; }
+  .pb-cat.active { background: rgba(255,200,0,0.16); color: #ffd700; }
 
-  /* Parts grid */
-  #pb-parts {
-    flex: 1;
-    overflow-y: auto;
-    padding: 8px;
-  }
-  #pb-parts::-webkit-scrollbar { width: 3px; }
-  #pb-parts::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 2px; }
-
+  #pb-parts { flex: 1; overflow-y: auto; padding: 8px; }
+  .pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 6px; }
   .pb-part {
-    display: flex; align-items: center; gap: 8px;
-    padding: 6px 8px;
-    border-radius: 7px;
-    cursor: pointer;
-    transition: background 0.1s;
-    margin-bottom: 2px;
+    display: block; padding: 6px 6px 8px; border: 1px solid transparent; border-radius: 9px;
+    background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.85); font: inherit; text-align: center; cursor: pointer;
   }
-  .pb-part:hover { background: rgba(255,255,255,0.08); }
-  .pb-part.selected { background: rgba(255,200,0,0.15); }
-
-  /* Stud preview (SVG) */
-  .pb-preview {
-    flex-shrink: 0;
-    width: 36px; height: 36px;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(255,255,255,0.04);
-    border-radius: 5px;
-    border: 1px solid rgba(255,255,255,0.08);
-  }
-  .pb-preview svg { display: block; }
-
-  .pb-info { flex: 1; min-width: 0; }
-  .pb-dim { font-size: 12px; font-weight: 600; color: #fff; }
+  .pb-part canvas { display: block; width: 100%; aspect-ratio: 200 / 168; }
+  .pb-part:hover { background: rgba(255,255,255,0.12); }
+  .pb-part.selected { background: rgba(255,200,0,0.15); border-color: rgba(255,200,0,0.7); }
   .pb-name {
-    font-size: 10px; color: rgba(255,255,255,0.4);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    margin-top: 4px; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; hyphens: auto;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
-
-  #pb-loading {
-    padding: 24px; text-align: center;
-    color: rgba(255,255,255,0.3); font-size: 12px;
-  }
+  #pb-cats, #pb-parts { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; }
+  #pb-loading { padding: 24px; text-align: center; color: rgba(255,255,255,0.6); font-size: 13px; }
 
   /* 3D preview at bottom */
-  #pb-3d-wrap {
-    flex-shrink: 0;
-    height: 150px;
-    border-top: 1px solid rgba(255,255,255,0.08);
-    background: rgba(0,0,0,0.35);
-    position: relative;
-    overflow: hidden;
-  }
-  #pb-3d-label {
-    position: absolute;
-    bottom: 6px; left: 0; right: 0;
-    text-align: center;
-    font-size: 10px;
-    color: rgba(255,255,255,0.3);
-    pointer-events: none;
-    z-index: 1;
-  }
+  #pb-3d-wrap { flex-shrink: 0; height: 210px; border-top: 1px solid rgba(255,255,255,0.1); position: relative; overflow: hidden; background: #c9cdd1; }
   #pb-3d-canvas { display: block; }
+  #pb-3d-label { position: absolute; bottom: 8px; left: 12px; right: 12px; text-align: center; font-size: 12px; color: #22262e; pointer-events: none; }
+  #pb-3d-label small { display: block; font-size: 11px; color: #4b515c; }
 
   /* Toggle button */
   #btn-parts {
@@ -339,12 +262,31 @@
     transition: background 0.15s;
     user-select: none;
     white-space: nowrap;
+    display: flex; align-items: center; gap: 6px;
   }
+  #cur-thumb { width: 32px; height: 27px; margin: -4px 0; }
+  #cur-name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
   #btn-parts:hover { background: rgba(255,255,255,0.15); }
   #btn-parts.active {
     background: rgba(255,200,0,0.22);
     border-color: rgba(255,200,0,0.55);
     color: #ffd700;
+  }
+  @media (max-width: 900px) {
+    #info { display: none; }
+    #brick-count { top: auto; bottom: 12px; right: 12px; }
+    #toolbar { left: 8px; right: 8px; top: 8px; transform: none; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 7px 8px; }
+    #toolbar .separator { display: none; }
+    #cur-name { max-width: 110px; }
+  }
+  @media (max-width: 600px) {
+    .tool-btn, .dd-trigger, #btn-parts { min-height: 36px; }
+    .dd-trigger { min-width: 0; } .dd-trigger .dd-label { display: none; }
+    #dd-color-menu { left: auto; right: 0; }
+    #part-browser { top: auto; bottom: 0; width: 100%; height: 58vh; border-right: 0; border-radius: 14px 14px 0 0; transform: translateY(100%); }
+    #part-browser.open { transform: none; }
+    #pb-3d-wrap { display: none; }
+    #pb-search input { font-size: 16px; }
   }
 </style>
   <script defer src="/analytics.js"></script>
@@ -356,23 +298,24 @@
 <!-- Part Browser Sidebar -->
 <div id="part-browser">
   <div id="pb-header">
-    <h3>📦 Teile-Browser</h3>
-    <button id="pb-close" onclick="togglePartBrowser()">✕</button>
+    <h3>Teile</h3>
+    <span id="pb-count"></span>
+    <button id="pb-close" onclick="togglePartBrowser()" aria-label="Schließen">✕</button>
   </div>
-  <div id="pb-search"><input type="text" id="pb-search-input" placeholder="Suchen…" oninput="pbFilter(this.value)"></div>
+  <div id="pb-search"><input type="search" id="pb-search-input" placeholder="Alle Teile durchsuchen, z. B. „Bogen 1×4“" oninput="pbFilter(this.value)"></div>
   <div id="pb-body">
     <div id="pb-cats"></div>
     <div id="pb-parts"><div id="pb-loading">Lade Teile…</div></div>
   </div>
   <div id="pb-3d-wrap">
     <canvas id="pb-3d-canvas"></canvas>
-    <div id="pb-3d-label">—</div>
+    <div id="pb-3d-label"></div>
   </div>
 </div>
 
 <div id="toolbar">
   <!-- Parts toggle -->
-  <button id="btn-parts" onclick="togglePartBrowser()">📦 Teile</button>
+  <button id="btn-parts" onclick="togglePartBrowser()"><canvas id="cur-thumb" width="1" height="1" hidden></canvas><span id="cur-name">📦 Teile</span></button>
 
   <div class="separator"></div>
 
@@ -385,6 +328,7 @@
   <button class="tool-btn active" id="btn-place" onclick="setMode('place')">Platzieren</button>
   <button class="tool-btn" id="btn-remove" onclick="setMode('remove')">Entfernen</button>
   <button class="tool-btn" id="btn-clear" onclick="clearAll()" title="Alles löschen">🗑</button>
+  <button class="tool-btn" id="btn-rotate" onclick="rotatePart()" title="Teil drehen (R)">↻</button>
 
   <div class="separator"></div>
 
@@ -392,12 +336,12 @@
   <div class="dd-wrap" id="dd-type">
     <div class="dd-trigger" id="dd-type-trigger" onclick="toggleDD('dd-type')">
       <span class="dd-label">TYP</span>
-      <span class="dd-value" id="dd-type-value">Brick</span>
+      <span class="dd-value" id="dd-type-value">Stein</span>
       <span class="dd-arrow">▾</span>
     </div>
     <div class="dd-menu" id="dd-type-menu">
-      <div class="dd-item selected" data-type="brick" onclick="setType('brick')">Brick</div>
-      <div class="dd-item" data-type="plate" onclick="setType('plate')">Plate</div>
+      <div class="dd-item selected" data-type="brick" onclick="setType('brick')">Stein</div>
+      <div class="dd-item" data-type="plate" onclick="setType('plate')">Platte</div>
     </div>
   </div>
 
@@ -429,7 +373,7 @@
     <div class="dd-trigger" id="dd-color-trigger" onclick="toggleDD('dd-color')">
       <span class="dd-label">FARBE</span>
       <div class="color-preview" id="dd-color-preview"></div>
-      <span class="dd-value" id="dd-color-value">Red</span>
+      <span class="dd-value" id="dd-color-value">Rot</span>
       <span class="dd-arrow">▾</span>
     </div>
     <div class="dd-menu" id="dd-color-menu"></div>
@@ -437,7 +381,7 @@
 
 </div>
 
-<div id="info">Linksklick: Brick setzen &nbsp;|&nbsp; Rechtsklick: Brick entfernen &nbsp;|&nbsp; WASD: Kamera bewegen &nbsp;|&nbsp; Scroll: Zoom &nbsp;|&nbsp; R: Drehen &nbsp;|&nbsp; Ctrl+Z/Y: Undo/Redo</div>
+<div id="info">Linksklick: Stein setzen &nbsp;|&nbsp; Rechtsklick: Stein entfernen &nbsp;|&nbsp; WASD: Kamera bewegen &nbsp;|&nbsp; Scroll: Zoom &nbsp;|&nbsp; R: Drehen &nbsp;|&nbsp; Ctrl+Z/Y: Undo/Redo</div>
 <div id="brick-count">Steine: <span id="count">0</span></div>
 
 <script type="importmap">
@@ -452,8 +396,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-let LDrawLoader = null;
+import * as E from './engine.js?v=1';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const STUD        = 1.0;   // 1 stud = 1 unit
@@ -466,63 +409,63 @@ const GRID        = 32;    // baseplate size in studs
 // ─── Colors (Rebrickable palette) ────────────────────────────────────────────
 const COLORS = [
   // Reds
-  { name: 'Red',              hex: '#B40000' },
-  { name: 'Dark Red',         hex: '#720E0F' },
-  { name: 'Coral',            hex: '#FF698F' },
-  { name: 'Salmon',           hex: '#FF9494' },
+  { name: 'Rot',              hex: '#B40000' },
+  { name: 'Dunkelrot',         hex: '#720E0F' },
+  { name: 'Koralle',            hex: '#FF698F' },
+  { name: 'Lachs',           hex: '#FF9494' },
   // Oranges & Yellows
   { name: 'Orange',           hex: '#FE8A18' },
-  { name: 'Dark Orange',      hex: '#A95500' },
-  { name: 'Yellow',           hex: '#F2CD37' },
-  { name: 'Bright Light Yellow', hex: '#FFE001' },
-  { name: 'Tan',              hex: '#DFC176' },
-  { name: 'Dark Tan',         hex: '#958A73' },
+  { name: 'Dunkelorange',      hex: '#A95500' },
+  { name: 'Gelb',           hex: '#F2CD37' },
+  { name: 'Hellgelb', hex: '#FFE001' },
+  { name: 'Beige',              hex: '#DFC176' },
+  { name: 'Dunkelbeige',         hex: '#958A73' },
   // Greens
-  { name: 'Green',            hex: '#257A3E' },
-  { name: 'Dark Green',       hex: '#184632' },
-  { name: 'Bright Green',     hex: '#4B9F4A' },
-  { name: 'Lime',             hex: '#BBE90B' },
-  { name: 'Olive Green',      hex: '#9B9A5A' },
-  { name: 'Sand Green',       hex: '#A0BCAC' },
+  { name: 'Grün',            hex: '#257A3E' },
+  { name: 'Dunkelgrün',       hex: '#184632' },
+  { name: 'Leuchtgrün',     hex: '#4B9F4A' },
+  { name: 'Limette',             hex: '#BBE90B' },
+  { name: 'Olivgrün',      hex: '#9B9A5A' },
+  { name: 'Sandgrün',       hex: '#A0BCAC' },
   // Blues
-  { name: 'Blue',             hex: '#0055BF' },
-  { name: 'Dark Blue',        hex: '#003380' },
-  { name: 'Medium Blue',      hex: '#5A93DB' },
-  { name: 'Bright Light Blue',hex: '#9FC3E9' },
-  { name: 'Sky Blue',         hex: '#7DBFDD' },
-  { name: 'Dark Azure',       hex: '#078BC9' },
+  { name: 'Blau',             hex: '#0055BF' },
+  { name: 'Dunkelblau',        hex: '#003380' },
+  { name: 'Mittelblau',      hex: '#5A93DB' },
+  { name: 'Hellblau',hex: '#9FC3E9' },
+  { name: 'Himmelblau',         hex: '#7DBFDD' },
+  { name: 'Dunkles Azur',       hex: '#078BC9' },
   { name: 'Cyan',             hex: '#00B0F0' },
   // Purples & Pinks
-  { name: 'Purple',           hex: '#8320B7' },
-  { name: 'Dark Purple',      hex: '#2E1A47' },
-  { name: 'Medium Lavender',  hex: '#AC78BA' },
-  { name: 'Lavender',         hex: '#E1D5ED' },
+  { name: 'Violett',           hex: '#8320B7' },
+  { name: 'Dunkelviolett',      hex: '#2E1A47' },
+  { name: 'Mittleres Lavendel',  hex: '#AC78BA' },
+  { name: 'Lavendel',         hex: '#E1D5ED' },
   { name: 'Magenta',          hex: '#C870A0' },
-  { name: 'Pink',             hex: '#FC97AC' },
+  { name: 'Rosa',             hex: '#FC97AC' },
   // Browns
-  { name: 'Brown',            hex: '#583927' },
-  { name: 'Dark Brown',       hex: '#352100' },
-  { name: 'Reddish Brown',    hex: '#82422A' },
+  { name: 'Braun',            hex: '#583927' },
+  { name: 'Dunkelbraun',       hex: '#352100' },
+  { name: 'Rotbraun',    hex: '#82422A' },
   // Grays & Whites
-  { name: 'White',            hex: '#FFFFFF' },
-  { name: 'Light Bluish Gray',hex: '#AFB5C7' },
-  { name: 'Dark Bluish Gray', hex: '#595D6B' },
-  { name: 'Light Gray',       hex: '#9C9C9C' },
-  { name: 'Dark Gray',        hex: '#6B5A5A' },
-  { name: 'Black',            hex: '#1B2A34' },
+  { name: 'Weiß',            hex: '#FFFFFF' },
+  { name: 'Helles Blaugrau',hex: '#AFB5C7' },
+  { name: 'Dunkles Blaugrau', hex: '#595D6B' },
+  { name: 'Hellgrau',       hex: '#9C9C9C' },
+  { name: 'Dunkelgrau',        hex: '#6B5A5A' },
+  { name: 'Schwarz',            hex: '#1B2A34' },
   // Light
   { name: 'Licht (Weiß)',     hex: '#LIGHT_W', emissive: '#ffffff', emissiveColor: '#ffffff' },
   { name: 'Licht (Warm)',     hex: '#LIGHT_O', emissive: '#ffaa33', emissiveColor: '#ffaa33' },
   { name: 'Licht (Kalt)',     hex: '#LIGHT_B', emissive: '#aaccff', emissiveColor: '#aaccff' },
   // Special
   { name: 'Gold',             hex: '#DBAC34' },
-  { name: 'Silver',           hex: '#A5A9B4' },
-  { name: 'Trans-Clear',      hex: '#FCFCFC' },
-  { name: 'Trans-Red',        hex: '#C91A09' },
-  { name: 'Trans-Blue',       hex: '#0020A0' },
-  { name: 'Trans-Yellow',     hex: '#F8F177' },
-  { name: 'Trans-Green',      hex: '#84B68D' },
-  { name: 'Trans-Orange',     hex: '#F08F1C' },
+  { name: 'Silber',           hex: '#A5A9B4' },
+  { name: 'Transparent',      hex: '#FCFCFC' },
+  { name: 'Transparent Rot',        hex: '#C91A09' },
+  { name: 'Transparent Blau',       hex: '#0020A0' },
+  { name: 'Transparent Gelb',     hex: '#F8F177' },
+  { name: 'Transparent Grün',      hex: '#84B68D' },
+  { name: 'Transparent Orange',     hex: '#F08F1C' },
 ];
 
 // ─── State ───────────────────────────────────────────────────────────────────
@@ -538,120 +481,85 @@ let undoStack    = [];
 let redoStack    = [];
 let ghostMesh    = null;
 let ghostValid   = false;
+let isNight      = false;
 
 
 // ─── Scene Setup ─────────────────────────────────────────────────────────────
 const container = document.getElementById('canvas-container');
-const renderer  = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(window.devicePixelRatio);
+const coarse    = matchMedia('(pointer: coarse)').matches;
+const maxPR     = Math.min(window.devicePixelRatio, 2);
+const renderer  = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(maxPR);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
-renderer.toneMapping       = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.type    = THREE.PCFShadowMap;
+renderer.toneMapping       = THREE.NeutralToneMapping;   // hält die LEGO-Farben satt
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1a1a2e);
-scene.fog = new THREE.FogExp2(0x1a1a2e, 0.008);
+scene.background = new THREE.Color();
+scene.fog = new THREE.Fog(0xffffff, 45, 130);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 500);
-camera.position.set(20, 22, 28);
-camera.lookAt(0, 0, 0);
+const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.5, 400);
+camera.position.set(-19, 17, -24);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping     = true;
 controls.dampingFactor     = 0.08;
 controls.maxPolarAngle     = Math.PI / 2.05;
-controls.minDistance       = 5;
-controls.maxDistance       = 120;
+controls.minDistance       = 3;
+controls.maxDistance       = 90;
+controls.target.set(0, 2, 2);
+// Hochformat: weiter weg, damit das Modell ins Bild passt
+if (camera.aspect < 1) camera.position.multiplyScalar(Math.min(1.7, 1 / camera.aspect));
 controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
 controls.mouseButtons.MIDDLE = THREE.MOUSE.DOLLY;
 
 // ─── Lighting ────────────────────────────────────────────────────────────────
-renderer.shadowMap.type = THREE.VSMShadowMap; // smoother penumbra
-
-const ambient = new THREE.AmbientLight(0xffffff, 0.05);
-scene.add(ambient);
-
-// Sun — warm directional, shadows
-const sun = new THREE.DirectionalLight(0xfff4d6, 2.2);
-sun.position.set(28, 45, 18);
+const sun = new THREE.DirectionalLight(0xfff1da, 2.6);
+sun.position.set(19, 34, -29);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
-sun.shadow.camera.near = 1;
-sun.shadow.camera.far  = 180;
-sun.shadow.camera.left = sun.shadow.camera.bottom = -40;
-sun.shadow.camera.right = sun.shadow.camera.top   =  40;
-sun.shadow.bias         = -0.0005;
-sun.shadow.normalBias   = 0.02;
-sun.shadow.radius       = 2;
+sun.shadow.mapSize.setScalar(coarse ? 2048 : 4096);
+Object.assign(sun.shadow.camera, { near: 5, far: 110, left: -25, right: 25, bottom: -25, top: 25 });
+sun.shadow.bias       = -0.0003;
+sun.shadow.normalBias = 0.025;
+sun.shadow.radius     = 2.5;
 scene.add(sun);
 
-// ─── Environment Map (for transmission / reflections) ────────────────────────
-{
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-  // Simple procedural room environment
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0xdde8f0);
-  const envAmbient = new THREE.AmbientLight(0xffffff, 1);
-  envScene.add(envAmbient);
-  const envTex = pmrem.fromScene(new RoomEnvironment()).texture;
-  scene.environment = envTex;
-  pmrem.dispose();
-}
+const envDay   = E.studioEnvironment(renderer);
+const envNight = E.studioEnvironment(renderer, true);
+const pipeline = E.createPipeline(renderer, scene, camera, sun);
+pipeline.setSize(window.innerWidth, window.innerHeight, maxPR);
+const sceneChanged = (shadow = true) => pipeline.invalidate(shadow);
 
 // ─── Baseplate ───────────────────────────────────────────────────────────────
+const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
 function buildBaseplate() {
-  const group = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.26;
+  floor.receiveShadow = true;
+  scene.add(floor);
 
-  // Infinite ground plane
-  const geo = new THREE.PlaneGeometry(2000, 2000);
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0x257a3e,
-    roughness: 0.85,
-    metalness: 0.0,
-  });
-  const slab = new THREE.Mesh(geo, mat);
-  slab.receiveShadow = true;
-  slab.rotation.x = -Math.PI / 2;
-  slab.position.y = 0;
-  group.add(slab);
+  const h = GRID / 2, r = 0.4, sh = new THREE.Shape();
+  sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.absarc(h - r, -h + r, r, -Math.PI / 2, 0);
+  sh.lineTo(h, h - r); sh.absarc(h - r, h - r, r, 0, Math.PI / 2);
+  sh.lineTo(-h + r, h); sh.absarc(-h + r, h - r, r, Math.PI / 2, Math.PI);
+  sh.lineTo(-h, -h + r); sh.absarc(-h + r, -h + r, r, Math.PI, Math.PI * 1.5);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: false, curveSegments: 8 });
+  g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0);
+  const mat = E.plasticMaterial('#1f7a3d', { roughness: 0.28 });
+  const plate = new THREE.Mesh(E.fromBuffer(g), mat);
+  plate.castShadow = plate.receiveShadow = true;
+  scene.add(plate);
 
-  // Studs on baseplate
-  const studGeo = new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H, 12);
-  const studMat = new THREE.MeshStandardMaterial({ color: 0x1e6633, roughness: 0.7 });
-  for (let x = 0; x < GRID; x++) {
-    for (let z = 0; z < GRID; z++) {
-      const s = new THREE.Mesh(studGeo, studMat);
-      s.position.set(
-        (x - GRID / 2 + 0.5) * STUD,
-        STUD_H / 2,
-        (z - GRID / 2 + 0.5) * STUD
-      );
-      s.receiveShadow = true;
-      group.add(s);
-    }
-  }
-
-  // Grid lines (subtle)
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x1e6633, transparent: true, opacity: 0.3 });
-  for (let i = 0; i <= GRID; i++) {
-    const pos = (i - GRID / 2) * STUD;
-    const hLine = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-GRID / 2 * STUD, 0.02, pos),
-      new THREE.Vector3( GRID / 2 * STUD, 0.02, pos),
-    ]);
-    const vLine = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(pos, 0.02, -GRID / 2 * STUD),
-      new THREE.Vector3(pos, 0.02,  GRID / 2 * STUD),
-    ]);
-    group.add(new THREE.Line(hLine, lineMat));
-    group.add(new THREE.Line(vLine, lineMat));
-  }
-
-  scene.add(group);
+  const studs = new THREE.InstancedMesh(E.prepareGeometry(new Float32Array(0), { studs: [[0, 0, 0]], studSegs: 24 }), mat, GRID * GRID);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < GRID * GRID; i++)
+    studs.setMatrixAt(i, m.makeTranslation(i % GRID - h + 0.5, 0, Math.floor(i / GRID) - h + 0.5));
+  studs.castShadow = studs.receiveShadow = true;
+  studs.computeBoundingSphere();
+  scene.add(studs);
 }
 buildBaseplate();
 
@@ -737,46 +645,12 @@ function buildDemoHouse() {
 
 // ─── Brick Geometry ──────────────────────────────────────────────────────────
 const BAR_H = 0.14; // thin horizontal bar / fence rail
+const catalogGeoCache = new Map();  // partId → { geo, height, fw, fd }
 
 function typeHeight(type) {
   if (type === 'plate' || type === 'tile') return PLATE_H_VAL;
   if (type === 'bar')                      return BAR_H;
   return BRICK_H;
-}
-
-// Slope prism: front is low (PLATE_H_VAL), back is full height (bh)
-function makeSlopeGeo(bw, bh, bd) {
-  const lo = PLATE_H_VAL;
-  const p = (x, y, z) => [x, y, z];
-
-  const fl  = p(-bw/2, 0,   -bd/2);
-  const fr  = p( bw/2, 0,   -bd/2);
-  const br  = p( bw/2, 0,    bd/2);
-  const bl  = p(-bw/2, 0,    bd/2);
-  const flt = p(-bw/2, lo,  -bd/2);
-  const frt = p( bw/2, lo,  -bd/2);
-  const brt = p( bw/2, bh,   bd/2);
-  const blt = p(-bw/2, bh,   bd/2);
-
-  const tris = [
-    fl, fr, br,   fl, br, bl,     // bottom
-    fl, frt, fr,  fl, flt, frt,   // front
-    br, blt, bl,  br, brt, blt,   // back
-    fl, blt, flt, fl, bl, blt,    // left
-    fr, brt, br,  fr, frt, brt,   // right
-    flt, brt, frt, flt, blt, brt, // top slope
-  ];
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(
-    new Float32Array(tris.flat()), 3
-  ));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-function getStudGeo() {
-  return new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H, 12);
 }
 
 const LIGHT_COLORS = {
@@ -789,162 +663,54 @@ const TRANS_HEXES = new Set(['#FCFCFC','#C91A09','#0020A0','#F8F177','#84B68D','
 function isLightColor(hex) { return hex in LIGHT_COLORS; }
 function isTransColor(hex) { return TRANS_HEXES.has(hex.toUpperCase()) || TRANS_HEXES.has(hex); }
 
+const METAL = new Set(['#DBAC34', '#A5A9B4']);
+const baseColor = hex => isLightColor(hex) ? LIGHT_COLORS[hex].color : hex;
+
+const matCache = new Map();
 function makeMat(color, isGhost) {
-  if (isGhost) {
-    const c = isLightColor(color) ? LIGHT_COLORS[color].color : color;
-    return new THREE.MeshStandardMaterial({
-      color: new THREE.Color(c), roughness: 0.45, metalness: 0.05,
-      transparent: true, opacity: 0.4,
-    });
+  const key = color + (isGhost ? '|g' : '');
+  if (!matCache.has(key)) matCache.set(key,
+    isGhost ? E.plasticMaterial(baseColor(color), { transparent: true, opacity: 0.55 })
+    : isLightColor(color) ? E.lightMaterial(LIGHT_COLORS[color].color, LIGHT_COLORS[color].emissive)
+    : isTransColor(color) ? E.transMaterial(color)
+    : METAL.has(color) ? E.metalMaterial(color)
+    : E.plasticMaterial(color));
+  return matCache.get(key);
+}
+
+// Parametrische Steine (Größen-Menü, Demo-Haus und Platzhalter beim Laden)
+const boxCache = new Map();
+function boxGeo(w, d, type) {
+  const key = `${type}|${w}|${d}`;
+  if (!boxCache.has(key)) {
+    const h = typeHeight(type) - 0.01, studs = [];
+    if (type === 'brick' || type === 'plate')
+      for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) studs.push([x - (w - 1) / 2, h, z - (d - 1) / 2]);
+    const g = new THREE.BoxGeometry(w - 0.012, h, d - 0.012); g.translate(0, h / 2, 0);
+    boxCache.set(key, E.fromBuffer(g, { studs }));
   }
-  if (isLightColor(color)) {
-    const lc = LIGHT_COLORS[color];
-    return new THREE.MeshStandardMaterial({
-      color: new THREE.Color(lc.color),
-      emissive: new THREE.Color(lc.emissive),
-      emissiveIntensity: 6.0,
-      roughness: 0.2,
-      metalness: 0.0,
-    });
-  }
-  if (isTransColor(color)) {
-    return new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(color),
-      roughness: 0.05, metalness: 0.0,
-      transmission: 0.88, thickness: 0.8, ior: 1.46,
-      transparent: true, opacity: 0.92,
-    });
-  }
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(color),
-    roughness: 0.42, metalness: 0.0,
-  });
+  return boxCache.get(key);
 }
 
 function createBrickMesh(w, d, color, isGhost = false, type = 'brick', partId = null) {
-  // Katalog-Teil mit echter gebakter Geometrie → verwenden statt parametrischer Box
-  if (partId) {
-    const cached = catalogGeoCache.get(partId);
-    if (cached && cached.geo) {
-      const group = new THREE.Group();
-      group.userData.brickType = type;
-      const mat = makeMat(color, isGhost);
-      // DoubleSide: robust gegen Teile unbekannter BFC-Zertifizierung — nie
-      // skelettartig. (Baker liefert nach BFC-Fix korrektes Winding, sodass
-      // FrontSide auch ginge; DoubleSide bleibt die sichere Wahl für beliebige
-      // importierte Modelle.)
-      mat.side = THREE.DoubleSide;
-      const m = new THREE.Mesh(cached.geo, mat);
-      m.castShadow    = !isGhost && !isLightColor(color);
-      m.receiveShadow = !isGhost;
-      if (!isGhost && isTransColor(color)) m.renderOrder = 1;
-      group.add(m);
-      if (!isGhost && isLightColor(color)) {
-        const lc = LIGHT_COLORS[color];
-        const pt = new THREE.PointLight(lc.pointColor, 12, 56, 1.5);
-        pt.position.set(0, (cached.height || BRICK_H) * 0.5, 0);
-        pt.castShadow = false;
-        group.add(pt);
-      }
-      return group;
-    }
-    // keine Geometrie vorhanden → Fallback unten (parametrische Box = L1-Proxy)
-  }
-
+  const cat   = partId && catalogGeoCache.get(partId);
+  const real  = cat && cat.geo;
+  const light = !isGhost && isLightColor(color);
   const group = new THREE.Group();
-  group.userData.brickType = type;
-
-  const fullH = typeHeight(type);
-  const bw = w * STUD - 0.01;
-  const bd = d * STUD - 0.01;
-  const bh = fullH - 0.01;
-  const trans   = !isGhost && isTransColor(color);
-  const isLight = !isGhost && isLightColor(color);
-
-  const mat     = makeMat(color, isGhost);
-  const studMat = makeMat(color, isGhost);
-
-  function addMesh(geo, posY = 0) {
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow    = !isGhost && !isLight;
-    m.receiveShadow = !isGhost;
-    if (trans) m.renderOrder = 1;
-    m.position.y = posY;
-    group.add(m);
-    return m;
-  }
-
-  function addStuds() {
-    const sGeo = getStudGeo();
-    for (let sx = 0; sx < w; sx++) {
-      for (let sz = 0; sz < d; sz++) {
-        const stud = new THREE.Mesh(sGeo, studMat);
-        stud.position.set(
-          (sx - (w - 1) / 2) * STUD,
-          fullH - 0.01 + STUD_H / 2,
-          (sz - (d - 1) / 2) * STUD
-        );
-        stud.castShadow = !isGhost && !isLight;
-        if (trans) stud.renderOrder = 1;
-        group.add(stud);
-      }
-    }
-  }
-
-  if (type === 'tile') {
-    // Plate height, no studs — smooth flat tile
-    addMesh(new THREE.BoxGeometry(bw, bh, bd), bh / 2);
-
-  } else if (type === 'bar') {
-    // Very thin horizontal slab — fence rail / bar
-    addMesh(new THREE.BoxGeometry(bw, bh, bd), bh / 2);
-
-  } else if (type === 'panel') {
-    // Full brick height, but very thin in depth — wall panel
-    const panelD = Math.min(bd, 0.22);
-    addMesh(new THREE.BoxGeometry(bw, bh, panelD), bh / 2);
-
-  } else if (type === 'slope') {
-    // Ramp: front = low, back = full height
-    addMesh(makeSlopeGeo(bw, bh, bd));
-
-  } else if (type === 'wedge') {
-    // Same ramp, rotated 90° (tapers in X direction)
-    const m = addMesh(makeSlopeGeo(bd, bh, bw));
-    m.rotation.y = Math.PI / 2;
-
-  } else if (type === 'round') {
-    // Cylinder body + one center stud
-    const r = Math.min(bw, bd) / 2;
-    addMesh(new THREE.CylinderGeometry(r, r, bh, 16), bh / 2);
-    const stud = new THREE.Mesh(getStudGeo(), studMat);
-    stud.position.y = bh + STUD_H / 2;
-    stud.castShadow = !isGhost && !isLight;
-    if (trans) stud.renderOrder = 1;
-    group.add(stud);
-
-  } else {
-    // brick / plate / panel / bar → box + studs
-    addMesh(new THREE.BoxGeometry(bw, bh, bd), bh / 2);
-    addStuds();
-  }
-
-  // PointLight für Licht-Steine
-  if (!isGhost && isLightColor(color)) {
-    const lc = LIGHT_COLORS[color];
-    const pt = new THREE.PointLight(lc.pointColor, 12, 56, 1.5);
-    pt.position.set(0, fullH * 0.5, 0);
-    pt.castShadow = false;
+  const mesh  = new THREE.Mesh(real ? cat.geo : boxGeo(w, d, type), makeMat(color, isGhost));
+  mesh.castShadow    = !isGhost && !light && !isTransColor(color);
+  mesh.receiveShadow = !isGhost;
+  group.add(mesh);
+  if (light) {
+    const pt = new THREE.PointLight(LIGHT_COLORS[color].pointColor, isNight ? 9 : 0.4, 30, 1.8);
+    pt.position.set(0, (real ? cat.height : typeHeight(type)) * 0.5, 0);
     group.add(pt);
   }
-
   return group;
 }
 
 // ─── Katalog-Geometrie (echte LDraw-Bakes) ───────────────────────────────────
-const LDU = 1 / 20;  // LDraw-Einheit → Builder-Einheit (20 LDU = 1 Stud, 24 = Brick-H)
 const STUD_H_PROTRUDE = 0.2;  // Stud-Überstand (4 LDU) — zählt nicht zur Stapelhöhe
-const catalogGeoCache = new Map();  // partId → { geo, height, fw, fd }
 
 // Stapelhöhe: Stud-Überstand (0.2) abziehen, wenn das Teil oben Studs hat
 // (erkennbar daran, dass die Höhe ohne Studs ein sauberes Plate-Vielfaches 0.4 ist)
@@ -964,28 +730,9 @@ async function ensureCatalogGeo(partId) {
     if (r.ok) {
       const d = await r.json();
       if (d.positions && d.positions.length) {
-        let geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(d.positions, 3));
-        geo.setIndex(d.indices);
-        // LDraw → Builder: uniform skalieren, dann 180° um X (Y/Z-Flip, wie Preview)
-        geo.scale(LDU, LDU, LDU);
-        geo.rotateX(Math.PI);
-        geo.computeBoundingBox();
-        const bb = geo.boundingBox;
-        // x/z auf Footprint-Mitte, Unterseite auf y=0 (Origin unten-zentriert)
-        const cx = (bb.min.x + bb.max.x) / 2;
-        const cz = (bb.min.z + bb.max.z) / 2;
-        geo.translate(-cx, -bb.min.y, -cz);
-        // Flache (per-Face) Normalen: Vertices entmergen, dann berechnen — sonst
-        // mittelt computeVertexNormals über harte Kanten/inkonsistentes Winding
-        // → "wildes" Licht auf LEGO-Teilen.
-        geo = geo.toNonIndexed();
-        geo.computeVertexNormals();
-        // Footprint aus echter Geometrie ableiten (NICHT aus Rebrickable w/d) —
-        // löst den 90°-Achsen-Mismatch (LDraw-Orientierung ≠ w→X/d→Z-Konvention)
-        const fw = Math.max(1, Math.round((bb.max.x - bb.min.x) / STUD));
-        const fd = Math.max(1, Math.round((bb.max.z - bb.min.z) / STUD));
-        entry = { geo, height: stackHeight(bb.max.y - bb.min.y), fw, fd };
+        const { geo, sx, sy, sz } = E.catalogGeometry(d);
+        // Footprint aus der echten Geometrie (LDraw-Orientierung ≠ Rebrickable w/d)
+        entry = { geo, height: stackHeight(sy), fw: Math.max(1, Math.round(sx)), fd: Math.max(1, Math.round(sz)) };
       }
     }
   } catch (e) { /* Fallback = parametrische Box */ }
@@ -1009,12 +756,16 @@ function updateGhost(w, d, color, type) {
   ghostMesh.rotation.y = THREE.MathUtils.degToRad(currentRot);
   ghostMesh.visible = false;
   scene.add(ghostMesh);
+  sceneChanged(false);
+  updateGhostFromMouse();
 }
-updateGhost(currentW, currentD, currentColor, currentType);
+function hideGhost() {
+  if (ghostMesh && ghostMesh.visible) { ghostMesh.visible = false; sceneChanged(false); }
+}
 
 // ─── Raycasting helpers ───────────────────────────────────────────────────────
 const raycaster = new THREE.Raycaster();
-const mouse     = new THREE.Vector2();
+const mouse     = new THREE.Vector2(9, 9);   // außerhalb, bis die Maus wirklich da ist
 
 // Invisible floor plane for raycasting
 const floorPlanes = [];
@@ -1095,7 +846,7 @@ function updateMousePos(e) {
 
 function updateGhostFromMouse() {
   if (mode !== 'place') {
-    if (ghostMesh) ghostMesh.visible = false;
+    hideGhost();
     return;
   }
   raycaster.setFromCamera(mouse, camera);
@@ -1109,7 +860,7 @@ function updateGhostFromMouse() {
   const floorMesh = getFloorPlane(0);
 
   const hits = raycaster.intersectObjects([floorMesh, ...brickMeshes], false);
-  if (!hits.length) { if (ghostMesh) ghostMesh.visible = false; return; }
+  if (!hits.length) { hideGhost(); return; }
 
   const hit = hits[0];
   let baseY = 0;
@@ -1119,10 +870,11 @@ function updateGhostFromMouse() {
     for (const b of bricks) {
       let found = false;
       b.mesh.traverse(c => { if (c === hit.object) found = true; });
-      if (found) { baseY = b.mesh.position.y + typeHeight(b.type); break; }
+      if (found) { baseY = b.mesh.position.y + (b.height ?? typeHeight(b.type)); break; }
     }
     // make sure we only land on top
-    if (Math.abs(hit.normal.y) < 0.5) { if (ghostMesh) ghostMesh.visible = false; return; }
+    // (Noppenflanken zählen als Oberseite, sonst flackert die Vorschau)
+    if (Math.abs(hit.normal.y) < 0.5 && hit.point.y < baseY - 0.02) { hideGhost(); return; }
   }
 
   const [ew, ed] = curFootprint();
@@ -1131,13 +883,14 @@ function updateGhostFromMouse() {
   const y = Math.max(baseY, stackY);
 
   if (!isOnBaseplate(snap.x, snap.z, ew, ed)) {
-    if (ghostMesh) ghostMesh.visible = false;
+    hideGhost();
     return;
   }
 
   lastGhostX = snap.x;
   lastGhostZ = snap.z;
   if (ghostMesh) {
+    if (!ghostMesh.visible || ghostMesh.position.x !== snap.x || ghostMesh.position.y !== y || ghostMesh.position.z !== snap.z) sceneChanged(false);
     ghostMesh.position.set(snap.x, y, snap.z);
     ghostMesh.visible = true;
     ghostValid = true;
@@ -1218,9 +971,11 @@ function redoLast() {
 
 function updateCount() {
   document.getElementById('count').textContent = bricks.length;
+  sceneChanged();
 }
 
 // ─── Events ──────────────────────────────────────────────────────────────────
+renderer.domElement.addEventListener('mouseleave', () => { mouse.set(9, 9); hideGhost(); });
 renderer.domElement.addEventListener('mousemove', e => {
   updateMousePos(e);
   updateGhostFromMouse();
@@ -1236,7 +991,9 @@ renderer.domElement.addEventListener('mouseup', e => {
   if (e.button !== 0) return;
   const dx = e.clientX - _mouseDownX, dy = e.clientY - _mouseDownY;
   if (Math.sqrt(dx*dx + dy*dy) > 4) return; // war ein Drag
-  if (mode === 'place') placeBrick();
+  updateMousePos(e);
+  if (mode === 'place') { updateGhostFromMouse(); placeBrick(); updateGhostFromMouse(); }
+  else if (mode === 'remove') removeBrickAt(e);
 });
 
 renderer.domElement.addEventListener('contextmenu', e => {
@@ -1250,12 +1007,19 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'r' && e.key !== 'R') return;
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   e.preventDefault();
+  rotatePart();
+});
+
+window.rotatePart = function() {
   currentRot = (currentRot + 90) % 360;
   if (ghostMesh) ghostMesh.rotation.y = THREE.MathUtils.degToRad(currentRot);
-});
+  sceneChanged(false);
+  updateGhostFromMouse();
+};
 
 const keys = {};
 document.addEventListener('keydown', e => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;   // Suche nicht stören
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undoLast(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); redoLast(); return; }
   if (['w','a','s','d','W','A','S','D'].includes(e.key)) { keys[e.key.toLowerCase()] = true; e.preventDefault(); }
@@ -1267,32 +1031,26 @@ document.addEventListener('keyup', e => {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  pipeline.setSize(window.innerWidth, window.innerHeight, maxPR);
 });
 
 // ─── Day / Night ─────────────────────────────────────────────────────────────
-let isNight = false;
-window.toggleDayNight = function() {
-  isNight = !isNight;
+function applyDayNight() {
   document.getElementById('btn-daynight').textContent = isNight ? '🌙' : '☀️';
-  if (isNight) {
-    scene.background = new THREE.Color(0x00010a);
-    scene.fog = new THREE.FogExp2(0x00010a, 0.007);
-    ambient.color.set(0x0a1a3a);
-    ambient.intensity = 0.012;
-    sun.color.set(0x1a2d66);
-    sun.intensity = 0.025;
-    scene.environmentIntensity = 0.0;
-  } else {
-    scene.background = new THREE.Color(0x1a1a2e);
-    scene.fog = new THREE.FogExp2(0x1a1a2e, 0.008);
-    ambient.color.set(0xffffff);
-    ambient.intensity = 0.05;
-    sun.color.set(0xfff4d6);
-    sun.intensity = 2.2;
-    scene.environmentIntensity = 1.0;
-  }
-};
+  const bg = isNight ? 0x070a14 : 0xc9cdd1;
+  scene.background.set(bg); scene.fog.color.set(bg);
+  floorMat.color.set(isNight ? 0x1a2030 : 0xaab0b6);
+  scene.environment = isNight ? envNight : envDay;
+  scene.environmentIntensity = isNight ? 1 : 0.95;
+  scene.environmentRotation.y = Math.PI;   // Key-Licht auf die Kameraseite
+  sun.color.set(isNight ? 0x8fa8ff : 0xfff1da);
+  sun.intensity = isNight ? 0.22 : 3;
+  pipeline.bloom.enabled = isNight; pipeline.bloom.strength = 0.45;
+  for (const c in LIGHT_COLORS) makeMat(c, false).emissiveIntensity = isNight ? 3.2 : 0.45;
+  scene.traverse(o => { if (o.isPointLight) o.intensity = isNight ? 9 : 0.4; });
+  sceneChanged();
+}
+window.toggleDayNight = function() { isNight = !isNight; applyDayNight(); };
 
 // ─── Dropdown helper ─────────────────────────────────────────────────────────
 window.toggleDD = function(id) {
@@ -1315,7 +1073,7 @@ window.setMode = function(m) {
   mode = m;
   document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('btn-' + m).classList.add('active');
-  if (ghostMesh) ghostMesh.visible = (m === 'place');
+  if (m !== 'place') hideGhost();
 };
 
 window.clearAll = function() {
@@ -1331,10 +1089,11 @@ window.clearAll = function() {
 window.setType = function(t) {
   currentType = t;
   currentPartId = null;  // manuelle Auswahl → parametrische Box
+  showPart(null);
   document.querySelectorAll('#dd-type-menu .dd-item').forEach(b => b.classList.remove('selected'));
   const match = document.querySelector(`#dd-type-menu .dd-item[data-type="${t}"]`);
   if (match) match.classList.add('selected');
-  const label = t.charAt(0).toUpperCase() + t.slice(1);
+  const label = { brick: 'Stein', plate: 'Platte' }[t] || '–';
   document.getElementById('dd-type-value').textContent = label;
   document.querySelectorAll('.dd-menu').forEach(m => m.classList.remove('open'));
   updateGhost(currentW, currentD, currentColor, currentType);
@@ -1343,6 +1102,7 @@ window.setType = function(t) {
 window.setSize = function(w, d) {
   currentW = w; currentD = d;
   currentPartId = null;  // manuelle Auswahl → parametrische Box
+  showPart(null);
   document.querySelectorAll('#dd-size-menu .dd-item').forEach(b => b.classList.remove('selected'));
   const match = document.querySelector(`#dd-size-menu .dd-item[data-w="${w}"][data-d="${d}"]`);
   if (match) match.classList.add('selected');
@@ -1357,20 +1117,23 @@ const colorMenu = document.getElementById('dd-color-menu');
 const colorPreview = document.getElementById('dd-color-preview');
 const colorValueEl = document.getElementById('dd-color-value');
 
-colorPreview.style.background = currentColor;
+const swatch = hex => isLightColor(hex) ? `radial-gradient(#fff, ${LIGHT_COLORS[hex].emissive})` : isTransColor(hex) ? `linear-gradient(135deg, #fff9, ${hex}aa)` : hex;
+colorPreview.style.background = swatch(currentColor);
 colorValueEl.textContent = COLORS[0].name;
 
 COLORS.forEach((c) => {
   const item = document.createElement('div');
   item.className = 'dd-color-item' + (c.hex === currentColor ? ' selected' : '');
-  item.innerHTML = `<div class="dd-color-swatch" style="background:${c.hex}"></div>${c.name}`;
+  item.innerHTML = `<div class="dd-color-swatch" style="background:${swatch(c.hex)}"></div>${c.name}`;
   item.onclick = () => {
     currentColor = c.hex;
-    colorPreview.style.background = c.hex;
+    colorPreview.style.background = swatch(c.hex);
     colorValueEl.textContent = c.name;
     document.querySelectorAll('.dd-color-item').forEach(i => i.classList.remove('selected'));
     item.classList.add('selected');
     document.querySelectorAll('.dd-menu').forEach(m => m.classList.remove('open'));
+    retintThumbs();
+    updatePreview();
     updateGhost(currentW, currentD, currentColor, currentType);
   };
   colorMenu.appendChild(item);
@@ -1401,24 +1164,38 @@ function animate() {
   }
 
   controls.update();
-  renderer.render(scene, camera);
+  adaptResolution();
+  pipeline.render();
   tickPreview();
 }
+
+// Schwächere Geräte: während der Bewegung gröber rechnen, im Stillstand wieder voll auflösen
+let lowPR = Math.min(maxPR, 1.5), curPR = maxPR, slow = 0, lastT = 0;
+function adaptResolution() {
+  const now = performance.now(), dt = now - lastT, moving = now - pipeline.lastMove < 250; lastT = now;
+  if (moving && !document.hidden && dt < 400) {
+    slow = Math.max(0, slow + (dt > 30 ? 1 : -1));
+    if (slow > 20 && lowPR > 0.8) { lowPR = Math.max(0.8, lowPR * 0.75); slow = 0; }
+  }
+  const want = moving ? lowPR : maxPR;
+  if (want !== curPR) { curPR = want; pipeline.setSize(window.innerWidth, window.innerHeight, want); }
+}
+applyDayNight();
 buildDemoHouse();
 
 // ─── Part Browser ─────────────────────────────────────────────────────────────
-let pbData        = null; // { categories: [...] }
-let pbActiveCat   = 0;    // index into pbData.categories
+let pbData        = null; // { categories: [{ id, label, parts: [{ id, n, de?, w, d, t }] }] }
+let pbActiveCat   = 0;
 let pbSearchVal   = '';
-let pbDeduped     = [];   // current deduped+filtered parts list
-let pbSelectedIdx = 0;    // selected index in pbDeduped
+let pbList        = [];   // aktuell angezeigte Teile
+let pbSelectedIdx = 0;
 let pbFocusCol    = 'parts'; // 'cats' | 'parts' — welche Spalte per Tastatur aktiv ist
+const partName = p => p.de || p.n;
 
 window.togglePartBrowser = function() {
   const panel = document.getElementById('part-browser');
-  const btn   = document.getElementById('btn-parts');
   const open  = panel.classList.toggle('open');
-  btn.classList.toggle('active', open);
+  document.getElementById('btn-parts').classList.toggle('active', open);
   if (open) {
     if (!pbData) loadParts();
     setTimeout(initPreview, 0);
@@ -1427,285 +1204,171 @@ window.togglePartBrowser = function() {
 
 async function loadParts() {
   try {
-    const r = await fetch('data/parts.json');
-    pbData = await r.json();
-    renderCats();
-    selectCat(0);
-  } catch(e) {
-    document.getElementById('pb-loading').textContent = 'Fehler beim Laden';
-  }
-}
-
-function renderCats() {
-  const el = document.getElementById('pb-cats');
-  el.innerHTML = pbData.categories.map((c, i) =>
-    `<div class="pb-cat${i===0?' active':''}" onclick="selectCat(${i})">${c.label}</div>`
-  ).join('');
-}
-
-window.selectCat = function(i) {
-  pbActiveCat = i;
-  document.querySelectorAll('.pb-cat').forEach((el, j) =>
-    el.classList.toggle('active', j === i));
-  // scroll active cat into view
-  document.querySelectorAll('.pb-cat')[i]?.scrollIntoView({ block: 'nearest' });
-  pbSearchVal = '';
-  document.getElementById('pb-search-input').value = '';
-  pbSelectedIdx = 0;
-  renderParts();
-};
-
-window.pbFilter = function(val) {
-  pbSearchVal = val.toLowerCase();
-  pbSelectedIdx = 0;
-  renderParts();
-};
-
-function studSvg(w, d) {
-  const S = 4, GAP = 1; // stud size + gap
-  const cols = Math.min(w, 8), rows = Math.min(d, 8);
-  const bw = cols * S + (cols - 1) * GAP, bh = rows * S + (rows - 1) * GAP;
-  const scale = Math.min(28 / bw, 28 / bh, 1);
-  const W = Math.round(bw * scale), H = Math.round(bh * scale);
-  const sr = Math.max(1, Math.round(S * scale / 2) - 1);
-  let dots = '';
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const cx = Math.round((c * (S + GAP) + S / 2) * scale);
-      const cy = Math.round((r * (S + GAP) + S / 2) * scale);
-      dots += `<circle cx="${cx}" cy="${cy}" r="${sr}" fill="rgba(255,255,255,0.35)"/>`;
-    }
-  }
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-    <rect width="${W}" height="${H}" rx="2" fill="rgba(255,255,255,0.12)"/>
-    ${dots}
-  </svg>`;
-}
-
-function renderParts() {
-  const cat = pbData.categories[pbActiveCat];
-  const el  = document.getElementById('pb-parts');
-  document.getElementById('pb-cats').classList.toggle('kb-focus', pbFocusCol === 'cats');
-  document.getElementById('pb-parts')?.classList.toggle('kb-focus', pbFocusCol === 'parts');
-
-  // Deduplicate by w×d
-  const seen = new Map();
-  for (const p of cat.parts) {
-    const key = `${p.w}x${p.d}`;
-    if (!seen.has(key)) seen.set(key, p);
-  }
-
-  pbDeduped = [...seen.values()];
-  if (pbSearchVal) {
-    pbDeduped = pbDeduped.filter(p =>
-      p.name.toLowerCase().includes(pbSearchVal) ||
-      `${p.w}x${p.d}`.includes(pbSearchVal)
-    );
-  }
-
-  if (!pbDeduped.length) {
-    el.innerHTML = '<div style="padding:16px;text-align:center;color:rgba(255,255,255,0.3);font-size:12px;">Keine Teile</div>';
+    pbData = await (await fetch('data/forms.json?v=1')).json();
+  } catch (e) {
+    document.getElementById('pb-loading').textContent = 'Die Teile konnten nicht geladen werden. Bitte Seite neu laden.';
     return;
   }
+  for (const c of pbData.categories) for (const p of c.parts) p.q = norm(`${p.de || ''} ${p.n} ${p.id} ${c.label}`);
+  const el = document.getElementById('pb-cats');
+  el.innerHTML = pbData.categories.map((c, i) =>
+    `<button class="pb-cat" onclick="selectCat(${i})"><canvas data-thumb="${CAT_ICON[c.id] || c.parts[0].id}" width="200" height="168"></canvas>${c.label}</button>`).join('');
+  watchThumbs(el);
+  selectCat(0);
+}
+// Typisches Teil als Kategorie-Symbol
+const CAT_ICON = { 11: '3001', 14: '3020', 19: '3068b', 3: '3039', 37: '3659', 20: '3941', 21: '4032a', 67: '14769', 5: '4070', 9: '3794b', 15: '2412b', 49: '41769', 6: '43720', 23: '4865b', 32: '3633', 1: '3867' };
 
-  pbSelectedIdx = Math.max(0, Math.min(pbSelectedIdx, pbDeduped.length - 1));
+// „2 x 4“, „2x4“ und „2×4“ gleich behandeln
+const norm = s => s.toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1×').replace(/[ä]/g, 'a').replace(/[ö]/g, 'o').replace(/[ü]/g, 'u').replace(/ß/g, 'ss');
 
-  el.innerHTML = pbDeduped.map((p, i) =>
-    `<div class="pb-part${i === pbSelectedIdx ? ' selected' : ''}" onclick="pbSelectByIdx(${i})">
-      <div class="pb-preview">${studSvg(p.w, p.d)}</div>
-      <div class="pb-info">
-        <div class="pb-dim">${p.w}×${p.d}</div>
-        <div class="pb-name">${p.name}</div>
-      </div>
-    </div>`
-  ).join('');
+window.selectCat = function(i) {
+  pbActiveCat = i; pbSearchVal = ''; pbSelectedIdx = 0;
+  document.getElementById('pb-search-input').value = '';
+  document.querySelectorAll('.pb-cat')[i]?.scrollIntoView({ block: 'nearest' });
+  renderParts();
+};
+window.pbFilter = function(val) { pbSearchVal = norm(val.trim()); pbSelectedIdx = 0; renderParts(); };
 
-  // Apply currently selected part
-  const sel = pbDeduped[pbSelectedIdx];
-  if (sel) {
-    setType(sel.type);
-    setSize(sel.w, sel.d);          // setzt currentPartId = null
-    currentPartId = sel.id;          // ... danach echtes Katalog-Teil aktivieren
-    ensureCatalogGeo(sel.id).then(() => {
-      // nur refreshen, wenn dieses Teil noch ausgewählt ist
-      if (currentPartId === sel.id) updateGhost(currentW, currentD, currentColor, currentType);
-    });
-    updatePreview();
-  }
+function renderParts() {
+  document.querySelectorAll('.pb-cat').forEach((el, j) => el.classList.toggle('active', !pbSearchVal && j === pbActiveCat));
+  if (pbSearchVal) {
+    const words = pbSearchVal.split(/\s+/);
+    pbList = pbData.categories.flatMap(c => c.parts).filter(p => words.every(w => p.q.includes(w)));
+  } else pbList = pbData.categories[pbActiveCat].parts;
+  document.getElementById('pb-count').textContent = pbSearchVal ? `${pbList.length} Treffer` : `${pbData.categories[pbActiveCat].label}: ${pbList.length} Formen`;
+  const el = document.getElementById('pb-parts');
+  el.scrollTop = 0;
+  if (!pbList.length) { el.innerHTML = '<div id="pb-loading">Kein Teil gefunden. Versuch es mit einem Maß wie „2×4“ oder einem kürzeren Begriff.</div>'; return; }
+  el.innerHTML = '<div class="pb-grid">' + pbList.map((p, i) =>
+    `<button class="pb-part" title="${(p.n + ' · ' + p.id).replace(/"/g, '&quot;')}" onclick="pbSelectByIdx(${i})"><canvas data-thumb="${p.id}" width="200" height="168"></canvas><div class="pb-name">${partName(p)}</div></button>`).join('') + '</div>';
+  watchThumbs(el);
+  applySelection();
 }
 
+function applySelection() {
+  const sel = pbList[pbSelectedIdx];
+  document.querySelectorAll('.pb-part').forEach((el, i) => el.classList.toggle('selected', i === pbSelectedIdx));
+  if (!sel) return;
+  setType(sel.t);
+  setSize(sel.w, sel.d);           // setzt currentPartId = null
+  currentPartId = sel.id;          // ... danach echtes Katalog-Teil aktivieren
+  showPart(sel);
+  ensureCatalogGeo(sel.id).then(() => {
+    if (currentPartId === sel.id) updateGhost(currentW, currentD, currentColor, currentType);
+  });
+  updatePreview();
+}
 window.pbSelectByIdx = function(i) {
-  pbSelectedIdx = i;
-  renderParts();
+  pbSelectedIdx = i; pbFocusCol = 'parts';
+  applySelection();
   document.querySelectorAll('.pb-part')[i]?.scrollIntoView({ block: 'nearest' });
 };
 
-window.pbSelectPart = function(type, w, d) {
-  const i = pbDeduped.findIndex(p => p.type === type && p.w === w && p.d === d);
-  pbSelectByIdx(i >= 0 ? i : 0);
-};
+// Gewähltes Teil in der Werkzeugleiste zeigen
+function showPart(p) {
+  const c = document.getElementById('cur-thumb');
+  c.hidden = !p;
+  document.getElementById('cur-name').textContent = p ? partName(p) : '📦 Teile';
+  if (p) { c.dataset.thumb = p.id; drawThumb(c); } else delete c.dataset.thumb;
+}
+
+// ─── Thumbnails (in der gewählten Steinfarbe) ────────────────────────────────
+const thumbImgs = new Map();
+function thumbImg(id) {
+  if (!thumbImgs.has(id)) { const im = new Image(); im.src = `catalog/thumb/${id}.webp`; thumbImgs.set(id, im.decode().then(() => im, () => null)); }
+  return thumbImgs.get(id);
+}
+async function drawThumb(c) {
+  const id = c.dataset.thumb, im = await thumbImg(id);
+  if (!im || c.dataset.thumb !== id) return;
+  const k = new THREE.Color(baseColor(currentColor));
+  E.tintThumb(im, c, [k.r, k.g, k.b], isTransColor(currentColor) ? 0.75 : 1);
+  c.dataset.tint = currentColor;
+}
+const thumbObs = new IntersectionObserver(es => es.forEach(e => {
+  e.target._vis = e.isIntersecting;
+  if (e.isIntersecting && e.target.dataset.tint !== currentColor) drawThumb(e.target);
+}), { rootMargin: '150px' });
+function watchThumbs(root) { root.querySelectorAll('canvas[data-thumb]').forEach(c => thumbObs.observe(c)); }
+function retintThumbs() { document.querySelectorAll('canvas[data-thumb]').forEach(c => { if (c._vis || c.id === 'cur-thumb') drawThumb(c); }); }
 
 // ─── Keyboard navigation ──────────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
-  const panel = document.getElementById('part-browser');
-  if (!panel.classList.contains('open')) return;
+  if (!document.getElementById('part-browser').classList.contains('open') || !pbData) return;
   if (document.activeElement === document.getElementById('pb-search-input')) return;
-
-  const cats = pbData?.categories;
-  if (!cats) return;
-
-  if (e.key === 'ArrowRight') {
-    e.preventDefault();
-    pbFocusCol = 'parts';
-    renderParts();
-  } else if (e.key === 'ArrowLeft') {
-    e.preventDefault();
-    pbFocusCol = 'cats';
-    renderParts();
-  } else if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    if (pbFocusCol === 'cats') {
-      selectCat(Math.min(pbActiveCat + 1, cats.length - 1));
-    } else {
-      pbSelectedIdx = Math.min(pbSelectedIdx + 1, pbDeduped.length - 1);
-      renderParts();
-      document.querySelectorAll('.pb-part')[pbSelectedIdx]?.scrollIntoView({ block: 'nearest' });
-    }
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    if (pbFocusCol === 'cats') {
-      selectCat(Math.max(pbActiveCat - 1, 0));
-    } else {
-      pbSelectedIdx = Math.max(pbSelectedIdx - 1, 0);
-      renderParts();
-      document.querySelectorAll('.pb-part')[pbSelectedIdx]?.scrollIntoView({ block: 'nearest' });
-    }
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const vertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+  if (pbFocusCol === 'cats') {
+    if (vertical) selectCat(Math.max(0, Math.min(pbData.categories.length - 1, pbActiveCat + step)));
+    else if (step > 0) pbFocusCol = 'parts';
+    return;
   }
+  const grid = document.querySelector('.pb-grid');
+  if (!grid) return;
+  const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+  if (e.key === 'ArrowLeft' && pbSelectedIdx % cols === 0) { pbFocusCol = 'cats'; return; }
+  const n = pbSelectedIdx + step * (vertical ? cols : 1);
+  if (n >= 0 && n < pbList.length) pbSelectByIdx(n);
 });
 
 // ─── Part Browser 3D Preview ─────────────────────────────────────────────────
-// ─── LDraw real-geometry preview ─────────────────────────────────────────────
-const LDRAW_CDN = 'ldraw/';
-let ldrawLoader = null, ldrawReady = false;
-let pvLoadToken = 0; // cancel stale loads
-
-async function ensureLDraw() {
-  if (ldrawReady) return true;
-  if (!ldrawLoader) {
-    try {
-      if (!LDrawLoader) {
-        const mod = await import('three/addons/loaders/LDrawLoader.js');
-        LDrawLoader = mod.LDrawLoader;
-      }
-      ldrawLoader = new LDrawLoader();
-      ldrawLoader.setPartsLibraryPath(LDRAW_CDN);
-      await ldrawLoader.preloadMaterials(LDRAW_CDN + 'LDConfig.ldr');
-      ldrawReady = true;
-    } catch(e) { return false; }
-  }
-  return ldrawReady;
-}
-
-async function loadLDrawPreview(partId, token) {
-  const ok = await ensureLDraw();
-  if (!ok || token !== pvLoadToken) return;
-
-  const url = LDRAW_CDN + 'parts/' + partId + '.dat';
-  ldrawLoader.load(url,
-    group => {
-      if (token !== pvLoadToken || !pvRenderer) return;
-      // Replace fallback mesh with real LDraw model
-      if (pvMesh) pvScene.remove(pvMesh);
-      pvMesh = group;
-      pvMesh.rotation.set(Math.PI, 0, 0);
-      pvScene.add(pvMesh);
-      fitPreviewCamera();
-      pvAngle = 0;
-    },
-    undefined,
-    () => { /* 404 → keep fallback */ }
-  );
-}
-
-// ─── Part Browser 3D Preview ─────────────────────────────────────────────────
-let pvRenderer = null, pvScene, pvCamera, pvMesh, pvAngle = 0;
+let pvRenderer = null, pvScene, pvCamera, pvMesh, pvAngle = -0.6, pvLoadToken = 0;
 
 function initPreview() {
-  if (pvRenderer) return;
-  const wrap   = document.getElementById('pb-3d-wrap');
-  const canvas = document.getElementById('pb-3d-canvas');
-  const W = wrap.clientWidth, H = 150;
-
-  pvRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  const wrap = document.getElementById('pb-3d-wrap'), W = wrap.clientWidth, H = wrap.clientHeight;
+  if (pvRenderer || !W || !H) return;
+  pvRenderer = new THREE.WebGLRenderer({ canvas: document.getElementById('pb-3d-canvas'), antialias: true });
   pvRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   pvRenderer.setSize(W, H);
-  pvRenderer.setClearColor(0x0a0a14);
-  pvRenderer.shadowMap.enabled = false;
-
+  pvRenderer.toneMapping = THREE.NeutralToneMapping;
+  pvRenderer.shadowMap.enabled = true;
+  pvRenderer.shadowMap.type = THREE.PCFShadowMap;
   pvScene = new THREE.Scene();
-  pvScene.add(new THREE.AmbientLight(0xffffff, 0.7));
-  const sun = new THREE.DirectionalLight(0xfff4d6, 2.0);
-  sun.position.set(4, 6, 3);
-  pvScene.add(sun);
-  const fill = new THREE.DirectionalLight(0x8899cc, 0.5);
-  fill.position.set(-3, 2, -4);
-  pvScene.add(fill);
-
-  pvCamera = new THREE.PerspectiveCamera(40, W / H, 0.1, 2000);
+  pvScene.background = new THREE.Color(0xc9cdd1);
+  pvScene.environment = E.studioEnvironment(pvRenderer);
+  pvScene.environmentIntensity = 0.6;
+  const key = new THREE.DirectionalLight(0xfff1da, 2.4);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 3; key.shadow.normalBias = 0.02; key.shadow.bias = -0.0003;
+  pvScene.add(key, key.target); pvScene.userData.key = key;
+  pvCamera = new THREE.PerspectiveCamera(24, W / H, 0.1, 2000);
   updatePreview();
 }
 
-function fitPreviewCamera() {
-  if (!pvMesh) return;
-  const box  = new THREE.Box3().setFromObject(pvMesh);
-  const size = box.getSize(new THREE.Vector3());
-  const ctr  = box.getCenter(new THREE.Vector3());
-  const maxS = Math.max(size.x, size.y, size.z);
-  const dist = maxS / Math.tan(THREE.MathUtils.degToRad(20));
-  pvCamera.position.set(ctr.x + dist * 0.6, ctr.y + dist * 0.5, ctr.z + dist * 0.8);
-  pvCamera.lookAt(ctr);
-  pvCamera.far = dist * 10;
-  pvCamera.updateProjectionMatrix();
+function setPreviewMesh(pid) {
+  if (pvMesh) pvScene.remove(pvMesh);
+  pvMesh = createBrickMesh(currentW, currentD, currentColor, false, currentType, pid);
+  pvMesh.traverse(o => { if (o.isPointLight) o.visible = false; });
+  pvScene.add(pvMesh);
+  const s = pvMesh.children[0].geometry.boundingSphere, r = s.radius, c = s.center, key = pvScene.userData.key;
+  const dist = r / Math.sin(THREE.MathUtils.degToRad(12)) * 1.3;
+  pvCamera.position.set(0, c.y + dist * 0.5, dist * 0.87);
+  pvCamera.lookAt(0, c.y - r * 0.3, 0);
+  key.position.set(-r * 1.6, c.y + r * 3, r * 2); key.target.position.set(0, c.y, 0);
+  Object.assign(key.shadow.camera, { left: -r * 1.3, right: r * 1.3, top: r * 1.3, bottom: -r * 1.3, near: r * 0.5, far: r * 7 });
+  key.shadow.camera.updateProjectionMatrix();
 }
 
 function updatePreview() {
   if (!pvRenderer) { initPreview(); return; }
-  if (pvMesh) { pvScene.remove(pvMesh); pvMesh = null; }
-
-  // Sofort anzeigen (parametrische Box, falls Geometrie noch nicht geladen)
-  const sel = pbDeduped[pbSelectedIdx];
-  const pid = sel?.id || currentPartId;
-  pvMesh = createBrickMesh(currentW, currentD, currentColor, false, currentType, pid);
-  pvScene.add(pvMesh);
-  fitPreviewCamera();
-
-  const label = `${currentW}×${currentD} · ${currentType.charAt(0).toUpperCase() + currentType.slice(1)}`;
-  document.getElementById('pb-3d-label').textContent = label;
-  pvAngle = 0;
-
-  // Echte gebakte Geometrie nachladen → Vorschau aktualisieren (gleicher Pfad
-  // wie beim Platzieren, inkl. Flat-Normalen → kein "wildes" Licht)
-  if (pid) {
-    const tok = ++pvLoadToken;
-    ensureCatalogGeo(pid).then(() => {
-      if (tok !== pvLoadToken || !pvRenderer) return;
-      if (pvMesh) pvScene.remove(pvMesh);
-      pvMesh = createBrickMesh(currentW, currentD, currentColor, false, currentType, pid);
-      pvScene.add(pvMesh);
-      fitPreviewCamera();
-      pvAngle = 0;
-    });
-  }
+  const sel = currentPartId ? pbList.find(p => p.id === currentPartId) : null, pid = currentPartId, tok = ++pvLoadToken;
+  document.getElementById('pb-3d-label').innerHTML = sel ? `${partName(sel)}<small>${sel.de ? sel.n + ' · ' : ''}Nr. ${sel.id}</small>` : '';
+  if (!pid || catalogGeoCache.has(pid)) setPreviewMesh(pid);
+  else ensureCatalogGeo(pid).then(() => { if (tok === pvLoadToken) setPreviewMesh(pid); });
 }
 
 function tickPreview() {
-  if (!pvRenderer || !pvMesh) return;
-  pvAngle += 0.008;
+  if (!pvRenderer || !pvMesh || !document.getElementById('part-browser').classList.contains('open')) return;
+  pvAngle += 0.006;
   pvMesh.rotation.y = pvAngle;
   pvRenderer.render(pvScene, pvCamera);
 }
 
+updateGhost(currentW, currentD, currentColor, currentType);
 animate();
+window.__brick = { scene, camera, controls, pipeline, renderer, E, get bricks() { return bricks; } };
 </script>
 </body>
 </html>
