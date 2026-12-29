@@ -1,22 +1,11 @@
 #!/usr/bin/env python3
 """data/plates.json: Höhe jedes Noppenfelds der Relief-Platten (LDraw-Einheiten, +1000 = Feld hat eine Noppe)."""
-import json, math, re, sys
+import json, math, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from bake_catalog import LDRAW, ROOT, find_dat, identity, mat_apply, mat_mul, parse_matrix_line
+from bake_catalog import LDRAW, ROOT, identity
 
-STUD = re.compile(r'stud\w*\.dat$')
-def walk(path, m, tris, studs):
-    for line in path.read_text(errors='replace').splitlines():
-        p = line.split()
-        if not p: continue
-        if p[0] == '1' and len(p) >= 15:
-            lm, name = parse_matrix_line(p); c = mat_mul(m, lm); f = find_dat(name)
-            if STUD.search(name.lower()) and 'stug' not in name.lower(): studs.append(mat_apply(c, 0, 0, 0))
-            elif f: walk(f, c, tris, studs)
-        elif p[0] in '34' and p[0] != '0':
-            n = int(p[0]); v = [mat_apply(m, *map(float, p[2 + 3 * i:5 + 3 * i])) for i in range(n)]
-            tris.append(v[:3]);  n == 4 and tris.append([v[0], v[2], v[3]])
+from build_plates_walk import walk
 
 out = {}
 for pid in ['3947', '2552', '6092', '30271', '51542', '6024']:

@@ -21,10 +21,10 @@ let ids = (await (await fetch('../data/forms.json')).json()).categories.flatMap(
 if (q.get('only')) ids = q.get('only').split(',');
 const errors = [];
 for (const id of ids) try {
-  const wheel = WHEELS[id] && wheelGeometry(id);
+  const wheel = WHEELS[id] && await wheelGeometry(id);
   const geo = wheel ? wheel.tyre : E.catalogGeometry(await (await fetch(`../catalog/geo/${id}.json`)).json(), AXLES[id] ? { base: AXLES[id].base } : {}).geo;
   const m = new THREE.Mesh(geo, wheel ? tyreD : diff); m.castShadow = m.receiveShadow = true; scene.add(m);
-  let rim; if (wheel) { rim = new THREE.Mesh(wheel.rim, diff); rim.castShadow = rim.receiveShadow = true; m.add(rim); m.rotation.y = -Math.PI / 2 - .35; m.updateMatrixWorld(true); }
+  let rim; if (wheel) { rim = new THREE.Mesh(wheel.rim, diff); rim.castShadow = rim.receiveShadow = true; m.add(rim); if (wheel.hub) { const h = new THREE.Mesh(wheel.hub, tyreD); h.castShadow = h.receiveShadow = true; m.add(h); } m.rotation.y = -Math.PI / 2 - .35; m.updateMatrixWorld(true); }
   const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3()), R = geo.boundingSphere.radius;
   if (wheel) { bb.copy(new THREE.Box3().setFromObject(m)); bb.getCenter(c); }
   else if (bb.max.z - bb.min.z > (bb.max.x - bb.min.x) * 1.05) { m.rotation.y = Math.PI / 2; m.updateMatrixWorld(); bb.copy(new THREE.Box3().setFromObject(m)); bb.getCenter(c); }

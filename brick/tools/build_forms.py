@@ -7,13 +7,20 @@ Namen werden regelbasiert übersetzt. Lässt sich ein Name nicht vollständig
 
   python3 tools/build_forms.py [--missing]   # --missing listet Unübersetztes
 """
-import collections, json, os, re, sys
+import collections, csv, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Räder (selbst modelliert in wheels.js) und alles, was dazugehört, in einer eigenen Kategorie
 WHEELS = [('wheel-15-6', 'Kleines Rad mit Profil, 15 mm', 'Wheel 8 x 6 with Tyre 15 x 6'), ('wheel-14-6', 'Schmales Speichenrad, 14 mm', 'Wheel 11 x 6 with Tyre 14 x 6'),
           ('wheel-14-9', 'Breites glattes Rad, 14 mm', 'Wheel 8 x 9 with Tyre 14 x 9'), ('wheel-21-10', 'Sportrad, 21 mm', 'Wheel 14 x 9.9 with Tyre 21 x 9.9'),
           ('wheel-21-12', 'Geländerad mit Profil, 21 mm', 'Wheel 11 x 12 with Tyre 21 x 12')]
+CAPS = {'18978a': '5 Speichen', '18978b': '10 schräge Speichen', '18979a': '7 Y-Speichen', '18979b': '10 Speichen', '24308a': '10 Doppelspeichen', '24308b': '10 Y-Speichen', '29117a': '5 breite Speichen', '29117b': '5 geteilte Speichen'}
+WHEELS = [('sc', 'Speed-Rad 24 mm, ohne Radkappe', 'Speed Champions Wheel 11 x 18 with Tyre 24 x 11')] + [('sc-' + c, 'Speed-Rad 24 mm, ' + n, f'Speed Champions Wheel 18976 with Cover {c}') for c, n in CAPS.items()] + WHEELS
+# Autoteile mit Einrastdaten aus data/cars.json: deutscher Name, Bauart
+CARS = {'52037': 'Autoboden 6×16, für 8 Noppen breite Autos', '28324': 'Autoboden 6×12 mit Radausschnitten', '52036': 'Autoboden 4×12 mit Radausschnitten', '65634': 'Autoboden 6×12 mit Mulde', '24151': 'Radkasten-Boden 4×4',
+        '18974': 'Radkasten 4×2½, hoch', '35789': 'Radkasten 4×2½, rund', '50745': 'Radkasten 4×2½ mit Platte', '49097': 'Radkasten 3×2½, flach', '28326': 'Kotflügel 3×4 mit Platte', '98835': 'Kotflügel 3×4, vorn gewölbt', '93587': 'Kotflügel 3×4, gewölbt',
+        '3788': 'Kotflügel 2×4 mit Noppen', '3787': 'Kotflügel 2×4, glatt', '60212': 'Kotflügel 2×4 mit Loch', '47755': 'Kotflügel-Keil 3×4', '79756': 'Bogenleiste 1×4',
+        '35299': 'Windschutzscheibe 3×6×1, flach gewölbt', '2437': 'Windschutzscheibe 3×4×1⅓', '4866': 'Windschutzscheibe 3×4×1⅓ mit Dach', '3823': 'Windschutzscheibe 2×4×2', '84954': 'Windschutzscheibe 3×4×3', '72475': 'Windschutzscheibe 3×4×4'}
 VEHICLE = {'4600': 'Achsplatte 2×2', '6157': 'Achsplatte 2×2, breit', '2926': 'Achsplatte 1×4', '4488': 'Radhalter 2×2, einseitig', '66897': 'Radhalter 1×2, einseitig',
            '11002': 'Achsplatte 2×2, breit (Variante 2)', '39767': 'Achsplatte 2×2, breit (Variante 3)', '67688': 'Radhalter 2×2, einseitig (Variante 2)', '21445': 'Radhalter 1×2, einseitig (Variante 2)',
            '7035': 'Fahrzeugboden 4×14', '5801': 'Fahrzeugboden 6×12'}
@@ -186,12 +193,15 @@ def main():
         cats[p['catId']].append((extra, p['w'] * p['d'], p['w'], p['name'],
                                  {'id': p['id'], 'n': p['name'], 'w': p['w'], 'd': p['d'], 't': p['type'], **({'de': de} if de else {})}))
     out = [{'id': c, 'label': l, 'parts': [x[-1] for x in sorted(cats[c], key=lambda x: x[:4])]} for c, l in CATS]
-    found = {}
+    found = {}; cars = json.load(open(f'{ROOT}/data/cars.json')); EN = {r[0]: r[1] for r in csv.reader(open(f'{ROOT}/data/parts.csv'))}
     for c in out:
         for p in c['parts']:
             if p['id'] in VEHICLE: found[p['id']] = {**p, 'de': VEHICLE[p['id']]}
         c['parts'] = [p for p in c['parts'] if p['id'] not in VEHICLE]
-    out.insert(5, {'id': 29, 'label': 'Räder & Fahrzeug', 'parts': [{'id': i, 'n': n, 'w': 1, 'd': 1, 't': 'wheel', 'de': de} for i, de, n in WHEELS] + [found[i] for i in VEHICLE if i in found]})
+    out.insert(5, {'id': 29, 'label': 'Räder & Fahrzeug', 'parts': [{'id': i, 'n': n, 'w': 1, 'd': 1, 't': 'wheel', 'de': de} for i, de, n in WHEELS]
+               + [{'id': i, 'n': EN.get(i, i), 'w': cars[i]['w'], 'd': cars[i]['d'], 't': 'brick', 'de': de} for i, de in CARS.items()] + [found[i] for i in VEHICLE if i in found]})
+    for c in out:
+        if c['id'] != 29: c['parts'] = [p for p in c['parts'] if p['id'] not in CARS]
     json.dump({'categories': out}, open(f'{ROOT}/data/forms.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print(f'{total} Formen, {total - len(missing)} deutsch ({100 * (total - len(missing)) // total} %)')
     if '--missing' in sys.argv: print('\n'.join(missing))

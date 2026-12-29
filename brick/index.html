@@ -460,7 +460,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as E from './engine.js?v=6';
 import { roomEnvironment, woodenTable } from './room.js?v=5';
 import * as P from './plates.js?v=1';
-import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=2';
+import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=3';
 import { initModelle, dialog } from './modelle.js?v=3';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -564,7 +564,7 @@ container.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.5, 400);
-camera.position.set(-22, 12.5, -28);
+camera.position.set(-26, 14.5, -31);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping     = true;
@@ -694,30 +694,42 @@ function buildDemoHouse() {
   updateCount();
 }
 
-// Kleines Auto neben dem Haus: zeigt, dass Räder an Achsplatten gehören
-async function buildDemoCar() {
-  await Promise.all(['4600', 'wheel-15-6'].map(ensureCatalogGeo));
-  const RED = COLORS[0].hex, GLASS = '#FCFCFC', x = -7, y = wheelR({ partId: 'wheel-15-6' }) + ON_STUDS - pinHeight(AXLES[4600]);
-  const add = (type, w, d, z, dy, color, partId = null) => {
-    const e = { mesh: createBrickMesh(w, d, color, false, type, partId), w, d, color, type, partId, height: partId ? AXLES[partId].h : typeHeight(type) };
-    applyState(e, { gx: x, gz: z, y: y + dy, rot: 0 }); setPresent(e, true); return e;
-  };
-  for (const z of [-8, -2]) {
-    const host = add('plate', 2, 2, z, 0, '#1B2A34', '4600');
-    for (const pin of [0, 1]) {
-      const w = { mesh: createBrickMesh(1, 1, '#FFFFFF', false, 'wheel', 'wheel-15-6'), w: 1, d: 1, color: '#FFFFFF', type: 'wheel', partId: 'wheel-15-6' };
-      applyState(w, { host, pin }); setPresent(w, true);
-    }
+// Sportwagen neben dem Haus, 8 Noppen breit: [Teil, x, z, Drehung, Farbe], von unten nach oben. Vorn = −z.
+const CAR = (() => {
+  const Y = '#F2CD37', K = '#1B2A34', G = '#FCFCFC', R = '#C91A09', both = (id, x, z, rot, c, rot2 = rot) => [[id, x, z, rot, c], [id, -x, z, rot2, c]];
+  return [
+    ...both('4488', 1, -6, 0, K, 180), ...both('4488', 1, 5, 0, K, 180), ['52037', 0, 0, 90, K],
+    ...both('50745', 2, -6, 90, Y, 270), ...both('50745', 2, 5, 90, Y, 270),
+    ['3001', 0, -6, 90, K], ...both('3005', 1.5, -7.5, 0, G), ...both('3005', 1.5, -4.5, 0, K),
+    ...both('2456', 3, -1, 90, Y), ['2456', 0, 5, 90, K], ...both('3004', 1.5, 3, 90, K), ...both('3005', 1.5, 6.5, 0, K), ...both('3005', 1.5, 7.5, 0, R),
+    ['15068', -2, -7, 180, Y], ['15068', 0, -7, 180, Y], ['15068', 2, -7, 180, Y], ['3795', 0, -5, 0, Y], ['69729', 0, -5, 0, Y],
+    ...both('3795', 3, -1, 90, Y), ['3958', 0, 5, 0, Y],
+    ['35299', 0, -2.5, 180, G], ...both('3622', 2.5, 0.5, 90, G), ['3032', 0, 0, 0, K], ['69729', 0, -1, 0, K], ['69729', 0, 1, 0, K],
+    ['93606', -2, 4, 0, K], ['93606', 0, 4, 0, K], ['93606', 2, 4, 0, K], ['6636', 0, 6.5, 0, Y],
+    ...both('3024', 2.5, 7.5, 0, K), ...both('3024', 2.5, 7.5, 0, K), ['4162', 0, 7.5, 0, K],
+  ];
+})();
+async function buildDemoCar(x0 = -8, z0 = -5, wheel = 'sc-24308a') {
+  await Promise.all([...new Set([...CAR.map(c => c[0]), wheel])].map(ensureCatalogGeo));
+  const hosts = [];
+  for (const [id, x, z, rot, color] of CAR) {
+    const c = catalogGeoCache.get(id); if (!c.geo) continue;
+    const b = { mesh: createBrickMesh(c.fw, c.fd, color, false, 'brick', id), w: c.fw, d: c.fd, color, type: 'brick', partId: id, height: c.height };
+    const st = { gx: x0 + x, gz: z0 + z, y: 0, rot }; st.y = restLift([[b, st]]);
+    applyState(b, st); setPresent(b, true); if (AXLES[id]) hosts.push(b);
   }
-  add('plate', 2, 8, -5, 0.4, '#1B2A34');
-  add('brick', 2, 2, -8, 0.8, RED); add('brick', 2, 1, -6.5, 0.8, RED); add('brick', 2, 3, -4.5, 0.8, RED); add('brick', 2, 2, -2, 0.8, RED);
-  add('brick', 2, 1, -6.5, 2, GLASS); add('brick', 2, 2, -5, 2, GLASS); add('brick', 2, 1, -3.5, 2, GLASS);
-  add('plate', 2, 4, -5, 3.2, RED);
+  if (catalogGeoCache.get(wheel).geo) for (const host of hosts) {
+    const w = { mesh: createBrickMesh(1, 1, '#AFB5C7', false, 'wheel', wheel), w: 1, d: 1, color: '#AFB5C7', type: 'wheel', partId: wheel };
+    applyState(w, { host, pin: 0 }); setPresent(w, true);
+  }
+  if (hosts[0]) settle(hosts[0]);
   updateCount();
 }
 
 // ─── Brick Geometry ──────────────────────────────────────────────────────────
 const BAR_H = 0.14; // thin horizontal bar / fence rail
+// Autoteile mit eigener Ober- und Unterkante je Noppenfeld (tools/build_cars.py)
+const CARS = await fetch('data/cars.json?v=1').then(r => r.json()).catch(() => ({}));
 const catalogGeoCache = new Map();  // partId → { geo, height, fw, fd }
 
 function typeHeight(type) {
@@ -766,6 +778,7 @@ function boxGeo(w, d, type) {
 }
 
 const rubber = E.plasticMaterial('#17171a', { roughness: 0.72, specularIntensity: 0.6, userData: { wear: 0.25 } });
+const hubMat = E.plasticMaterial('#2b2d31', { roughness: 0.38, userData: { wear: 0.4 } });
 
 function createBrickMesh(w, d, color, isGhost = false, type = 'brick', partId = null) {
   const cat   = partId && catalogGeoCache.get(partId);
@@ -782,6 +795,7 @@ function createBrickMesh(w, d, color, isGhost = false, type = 'brick', partId = 
     const rim = new THREE.Mesh(cat.rim, makeMat(color, isGhost));
     rim.castShadow = rim.receiveShadow = !isGhost;
     group.add(rim);
+    if (cat.hub) { const h = new THREE.Mesh(cat.hub, isGhost ? makeMat('#1b1b1b', true) : hubMat); h.castShadow = h.receiveShadow = !isGhost; group.add(h); }
   }
   if (light) {
     const pt = new THREE.PointLight(LIGHT_COLORS[color].pointColor, isNight ? 9 : 0.4, 30, 1.8);
@@ -810,21 +824,23 @@ async function ensureCatalogGeo(partId) {
   if (catalogGeoCache.has(partId)) return catalogGeoCache.get(partId);
   let entry = { geo: null, height: null, fw: null, fd: null };
   if (WHEELS[partId]) {
-    const g = wheelGeometry(partId);
-    entry = { geo: g.tyre, rim: g.rim, r: g.r, height: g.r * 2, fw: 1, fd: 1 };
+    let g; try { g = await wheelGeometry(partId); } catch { return entry; }      // offline: beim nächsten Mal wieder versuchen
+    entry = { geo: g.tyre, rim: g.rim, hub: g.hub, r: g.r, height: g.r * 2, fw: 1, fd: 1 };
     catalogGeoCache.set(partId, entry);
     return entry;
   }
-  const ax = AXLES[partId];
+  const ax = AXLES[partId], car = CARS[partId];
   try {
     const r = await fetch(`catalog/geo/${partId}.json`);
     if (r.ok) {
       const d = await r.json();
       if (d.positions && d.positions.length) {
-        const { geo, sx, sy, sz } = E.catalogGeometry(d, ax ? { base: ax.base } : {});
+        const { geo, sx, sy, sz } = E.catalogGeometry(d, ax ? { base: ax.base } : car ? { base: car.base } : {});
+        if (car) geo.translate(-car.ox, 0, -car.oz);
         // Footprint aus der echten Geometrie (LDraw-Orientierung ≠ Rebrickable w/d)
         entry = { geo, height: stackHeight(sy), fw: Math.max(1, Math.round(sx)), fd: Math.max(1, Math.round(sz)) };
         if (ax) Object.assign(entry, { height: ax.h, fw: ax.w, fd: ax.d });
+        if (car) Object.assign(entry, { height: car.h / 20, fw: car.w, fd: car.d });
       }
     }
   } catch (e) { /* Fallback = parametrische Box */ }
@@ -921,12 +937,26 @@ function snapToGrid(pos, w, d) {
   };
 }
 
+// Ober-/Unterkante eines Steins im 1×1-Feld bei (x, z); null = dort ist nichts (z. B. Radausschnitt)
+function edgeAt(b, st, x, z, top) {
+  const c = CARS[b.partId], y = st.y;
+  if (!c) { const [w, d] = rotFootprint(b.w, b.d, st.rot || 0); return Math.abs(x - st.gx) < w / 2 + 0.49 && Math.abs(z - st.gz) < d / 2 + 0.49 ? y + (top ? b.height ?? typeHeight(b.type) : 0) : null; }
+  const t = THREE.MathUtils.degToRad(st.rot || 0), dx = x - st.gx, dz = z - st.gz;
+  const i = Math.floor(dx * Math.cos(t) - dz * Math.sin(t) + c.w / 2 + 1e-4), k = Math.floor(dx * Math.sin(t) + dz * Math.cos(t) + c.d / 2 + 1e-4);
+  const v = i >= 0 && k >= 0 && i < c.w && k < c.d ? c[top ? 't' : 'b'][k * c.w + i] : null;
+  return v === null ? null : y + v / 20;
+}
+const placed = b => ({ gx: b.gx, gz: b.gz, y: b.mesh.position.y, rot: b.rot || 0 });
+// Mittelpunkte der 1×1-Felder eines Rechtecks
+function cellsIn(gx, gz, w, d) { const l = []; for (let x = gx - w / 2 + 0.5; x < gx + w / 2; x++) for (let z = gz - d / 2 + 0.5; z < gz + d / 2; z++) l.push([x, z]); return l; }
+
 function getTopLayerAt(gx, gz, w, d) {
   let maxY = P.groundAt(plate, gx, gz, w, d);
   for (const b of bricks) {
     if (b.host) continue;
     const [bw, bd] = rotFootprint(b.w, b.d, b.rot || 0);
     if (rectsOverlap(gx, gz, w, d, b.gx, b.gz, bw, bd)) {
+      if (CARS[b.partId]) { for (const [x, z] of cellsIn(gx, gz, Math.ceil(w), Math.ceil(d))) { const t = edgeAt(b, placed(b), x, z, true); if (t !== null && t > maxY) maxY = t; } continue; }
       const top = b.mesh.position.y + (b.height ?? typeHeight(b.type));
       if (top > maxY) maxY = top;
     }
@@ -1002,8 +1032,12 @@ function component(start) {
   const foot = b => rotFootprint(b.w, b.d, b.rot || 0);
   for (const a of queue) for (const b of bricks) {
     if (b.host || set.has(b)) continue;
-    if (Math.abs(topOf(a) - b.mesh.position.y) > 0.02 && Math.abs(topOf(b) - a.mesh.position.y) > 0.02) continue;
-    if (rectsOverlap(a.gx, a.gz, ...foot(a), b.gx, b.gz, ...foot(b))) { set.add(b); queue.push(b); }
+    if (!rectsOverlap(a.gx, a.gz, ...foot(a), b.gx, b.gz, ...foot(b))) continue;
+    if (CARS[a.partId] || CARS[b.partId]) {
+      const A = placed(a), B = placed(b), touch = (p, P, q, Q, x, z) => { const t = edgeAt(p, P, x, z, true), u = edgeAt(q, Q, x, z, false); return t !== null && u !== null && Math.abs(t - u) < 0.03; };
+      if (!cellsIn(a.gx, a.gz, ...foot(a)).some(([x, z]) => touch(a, A, b, B, x, z) || touch(b, B, a, A, x, z))) continue;
+    } else if (Math.abs(topOf(a) - b.mesh.position.y) > 0.02 && Math.abs(topOf(b) - a.mesh.position.y) > 0.02) continue;
+    set.add(b); queue.push(b);
   }
   return withWheels([...set]);
 }
@@ -1014,7 +1048,12 @@ function restLift(list) {
   bricks = bricks.filter(b => !own.has(b));
   const at = new Map(list);
   for (const [b, s] of list) {
-    if (!s.host) { lift = Math.max(lift, getTopLayerAt(s.gx, s.gz, ...rotFootprint(b.w, b.d, s.rot)) - s.y); continue; }
+    if (!s.host) {
+      const f = rotFootprint(b.w, b.d, s.rot);
+      if (CARS[b.partId]) for (const [x, z] of cellsIn(s.gx, s.gz, ...f)) { const u = edgeAt(b, s, x, z, false); if (u !== null) lift = Math.max(lift, getTopLayerAt(x, z, 1, 1) - u); }
+      else lift = Math.max(lift, getTopLayerAt(s.gx, s.gz, ...f) - s.y);
+      continue;
+    }
     const h = at.get(s.host) || stateOf(s.host), a = AXLES[s.host.partId], [px, pz, dx, dz] = a.pins[s.pin], t = THREE.MathUtils.degToRad(h.rot);
     const x = px + dx * 0.4, z = pz + dz * 0.4;
     const wx = h.gx + x * Math.cos(t) + z * Math.sin(t), wz = h.gz - x * Math.sin(t) + z * Math.cos(t), top = getTopLayerAt(wx, wz, 0.8, 0.8);
@@ -1064,7 +1103,7 @@ function pick() {
 
 // Zustände aller Steine in der Hand, wenn der angefasste Stein bei (gx, gz, y) liegt
 function handStates(gx, gz, y) {
-  if (!moving) return [[{ w: partFootprint()[0], d: partFootprint()[1] }, { gx, gz, y, rot: currentRot }]];
+  if (!moving) return [[{ w: partFootprint()[0], d: partFootprint()[1], partId: currentPartId }, { gx, gz, y, rot: currentRot }]];
   const p = moving.from.get(moving.pivot), turn = moving.rot - p.rot, t = THREE.MathUtils.degToRad(turn);
   const c = Math.round(Math.cos(t)), s = Math.round(Math.sin(t));
   return moving.entries.map(b => {
@@ -1635,7 +1674,7 @@ window.togglePartBrowser = function() {
 
 async function loadParts() {
   try {
-    pbData = await (await fetch('data/forms.json?v=2')).json();
+    pbData = await (await fetch('data/forms.json?v=3')).json();
   } catch (e) {
     document.getElementById('pb-loading').textContent = 'Die Teile konnten nicht geladen werden. Bitte Seite neu laden.';
     return;
@@ -1803,7 +1842,7 @@ function updatePreview() {
 function tickPreview() {
   if (!pvRenderer || !pvMesh || !document.getElementById('part-browser').classList.contains('open')) return;
   pvAngle += 0.006;
-  pvMesh.rotation.y = pvAngle;
+  pvMesh.rotation.y = WHEELS[currentPartId] ? -Math.PI / 2 + Math.sin(pvAngle * 1.5) * 0.8 : pvAngle;   // Räder zeigen die Vorderseite
   pvRenderer.render(pvScene, pvCamera);
 }
 

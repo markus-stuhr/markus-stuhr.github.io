@@ -57,8 +57,25 @@ export const WHEELS = {
   'wheel-21-10': { D: 21, W: 9.9, R: 14, spokes: 6, deep: 0.16 },
   'wheel-21-12': { D: 21, W: 12, R: 12, lugs: 18, spokes: 5, deep: 0.2 },
 };
-const cache = {};
-export const wheelGeometry = id => (cache[id] ||= build(WHEELS[id]));
+// Speed-Champions-Rad: Felge 18976, Reifen 18977 und die steckbaren Radkappen (Geometrie LDraw)
+export const CAPS = ['18978a', '18978b', '18979a', '18979b', '24308a', '24308b', '29117a', '29117b'];
+WHEELS['sc'] = { cap: null }; for (const c of CAPS) WHEELS['sc-' + c] = { cap: c };
+
+const cache = {}, geo = {};
+const part = id => (geo[id] ||= fetch(new URL(`catalog/geo/${id}.json`, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete geo[id]; throw e; }));
+// LDraw-Achse z (außen = −z) → Radachse x (außen = +x); dz: Lage des Teils auf der Reifenachse
+function turn(d, dz) {
+  const P = new Float32Array(d.indices.length * 3), p = d.positions;
+  d.indices.forEach((v, i) => { P[i*3] = (14 - p[v*3+2] - dz) / 20 - 0.17; P[i*3+1] = -p[v*3+1] / 20; P[i*3+2] = -p[v*3] / 20; });
+  return E.prepareGeometry(P);
+}
+async function champion({ cap }) {
+  const [t, r, c] = await Promise.all([part('18977'), part('18976'), cap && part(cap)]);
+  const rim = turn(r, 6);
+  return { tyre: turn(t, 0), rim: c ? turn(c, -10) : rim, hub: c ? rim : null, r: 1.5, w: 1.4 };
+}
+// → { tyre, rim (in Wunschfarbe), hub? (dunkle Felge hinter der Radkappe), r, w }
+export const wheelGeometry = async id => (cache[id] ||= WHEELS[id].cap !== undefined ? await champion(WHEELS[id]) : build(WHEELS[id]));
 
 // Achsplatten: base = Unterkante in LDraw-Einheiten, h = Stapelhöhe, pins = Radnaben [x, z, Richtung x, Richtung z].
 // Die Zapfenmitte liegt bei allen 5 LDU unter dem LDraw-Ursprung.
