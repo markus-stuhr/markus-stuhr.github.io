@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Icon</title><!-- Homescreen-Icon, gerendert über tools/make_icon.py -->
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.167.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.167.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import * as E from '../engine.js?v=5';
+try {
+const S = 2048, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S);
+r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+const s = new THREE.Scene(); s.background = new THREE.Color('#ffcf33'); s.environment = E.studioEnvironment(r); s.environmentIntensity = .75;
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.6); sun.position.set(-3.5, 7, 4.5); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 14; sun.shadow.normalBias = .02; sun.shadow.bias = -.0003;
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); s.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x8a4b00, opacity: .42 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; s.add(floor);
+const g = new THREE.BoxGeometry(1.988, 1.19, 1.988); g.translate(0, .595, 0);
+const m = new THREE.Mesh(E.fromBuffer(g, { studs: [[-.5, 1.19, -.5], [.5, 1.19, -.5], [-.5, 1.19, .5], [.5, 1.19, .5]], studSegs: 64 }), E.plasticMaterial('#d3000d', { userData: { wear: .25 } })); m.castShadow = m.receiveShadow = true; s.add(m);
+const cam = new THREE.PerspectiveCamera(20, 1, .1, 100); cam.position.set(-5.2, 5.6, 7.4); cam.lookAt(0, .62, 0); cam.updateMatrixWorld();
+E.uniforms.uTexel.value = 2 * Math.tan(cam.fov * Math.PI / 360) / S * 3; E.uniforms.uBevel.value = .05;
+r.render(s, cam); r.render(s, cam);
+const big = document.createElement('canvas'); big.width = big.height = 1024; const b = big.getContext('2d'); b.imageSmoothingQuality = 'high'; b.drawImage(r.domElement, 0, 0, 1024, 1024);
+for (const n of [512, 192, 180, 64]) { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, n, n);
+  await fetch('/save/icon-' + n, { method: 'POST', body: await new Promise(f => c.toBlob(f, 'image/png')) }); }
+await fetch('/done', { method: 'POST', body: '[]' });
+} catch (e) { await fetch('/done', { method: 'POST', body: JSON.stringify([e.message]) }); }
+</script>

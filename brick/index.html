@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json" crossorigin="use-credentials">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffcf33">
 <meta name="apple-mobile-web-app-title" content="Brick">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Brick Builder – Markus Stuhr</title>
@@ -332,6 +336,8 @@
     #part-browser { top: auto; bottom: 0; width: 100%; height: 44%; border-right: 0; border-radius: 16px 16px 0 0; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom); }
     #pb-3d-wrap { display: none; }
   }
+  body.eng .dd-trigger .dd-label, body.eng #dd-color-value, body.sehr-eng #btn-clear span, body.sehr-eng #toolbar .separator { display: none; }
+  body.eng .dd-trigger { min-width: 0; }
   @media (max-width: 700px) {
     #toolbar { flex-wrap: wrap; justify-content: center; gap: 6px; }
     #toolbar .separator, .dd-trigger .dd-label, #brick-count { display: none; }
@@ -435,6 +441,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as E from './engine.js?v=5';
 import { roomEnvironment, woodenTable } from './room.js?v=3';
 import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=1';
+import { initModelle } from './modelle.js?v=2';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const STUD        = 1.0;   // 1 stud = 1 unit
@@ -519,6 +526,7 @@ let undoStack    = [];
 let redoStack    = [];
 let ghostMesh    = null;
 let isNight      = false;
+let modelle      = null;
 
 
 // ─── Scene Setup ─────────────────────────────────────────────────────────────
@@ -1205,6 +1213,7 @@ function assignLights() {
 
 function updateCount() {
   assignLights();
+  if (!moving) modelle?.geaendert();
   document.getElementById('count').textContent = bricks.length + (moving ? moving.entries.length : 0);
   sceneChanged();
 }
@@ -1351,6 +1360,8 @@ function layout() {
   document.body.style.setProperty('--left', left + 'px');
   document.body.style.setProperty('--bottom', bottom + 'px');
   view.w = innerWidth - left; view.h = innerHeight - bottom;
+  document.body.classList.toggle('eng', view.w < 1160);
+  document.body.classList.toggle('sehr-eng', view.w < 880);
   camera.aspect = view.w / view.h;
   camera.updateProjectionMatrix();
   pipeline.setSize(view.w, view.h, curPR);
@@ -1453,11 +1464,10 @@ const toBuild = () => { if (mode !== 'place') setMode('place'); };   // Teil gew
 window.clearAll = function() {
   cancelGhost();
   if (!bricks.length) return;
-  if (!confirm(`Alle ${bricks.length} Steine löschen?`)) return;
-  for (const b of bricks) scene.remove(b.mesh);
-  bricks = [];
-  undoStack.length = 0;
-  redoStack.length = 0;
+  if (!confirm(`Alle ${bricks.length} Steine von der Platte nehmen?`)) return;
+  const del = [...bricks];
+  for (const b of del) setPresent(b, false);
+  pushUndo({ del });
   updateCount();
 };
 
@@ -1533,8 +1543,6 @@ function adaptResolution() {
   if (want !== curPR) { curPR = want; pipeline.setSize(view.w, view.h, want); }
 }
 applyDayNight();
-buildDemoHouse();
-buildDemoCar();
 
 // ─── Part Browser ─────────────────────────────────────────────────────────────
 let pbData        = null; // { categories: [{ id, label, parts: [{ id, n, de?, w, d, t }] }] }
@@ -1730,9 +1738,76 @@ function tickPreview() {
   pvRenderer.render(pvScene, pvCamera);
 }
 
+// ─── Modelle: speichern und laden (modelle.js) ───────────────────────────────
+// Stein: [Teilenummer | 0, Typ, Breite, Tiefe, Farbe, x, z, y, Drehung], Rad: [Teilenummer, 'rad', Index der Achsplatte, Achse, Farbe]
+const runde = n => Math.round(n * 1000) / 1000;
+function modelData() {
+  const list = [...bricks, ...(moving ? moving.entries : [])], steine = list.filter(b => !b.host);
+  return { v: 1, s: [...steine.map(b => { const f = moving && moving.from.get(b) || stateOf(b); return [b.partId || 0, b.type, b.w, b.d, b.color, f.gx, f.gz, runde(f.y), f.rot]; }),
+    ...list.filter(b => b.host).map(b => [b.partId, 'rad', steine.indexOf(b.host), b.pin, b.color])] };
+}
+function clearModel() {
+  cancelGhost();
+  for (const b of bricks) b.mesh.removeFromParent();
+  bricks = []; undoStack.length = 0; redoStack.length = 0;
+  setMode('move'); updateCount();
+}
+async function loadModel(data) {
+  await Promise.all([...new Set(data.s.map(r => r[0]).filter(Boolean))].map(ensureCatalogGeo));
+  clearModel();
+  const steine = [];
+  for (const r of data.s) {
+    if (r[1] === 'rad') {
+      const host = steine[r[2]];
+      if (!host || !AXLES[host.partId]?.pins[r[3]] || !WHEELS[r[0]]) continue;
+      const b = { mesh: createBrickMesh(1, 1, r[4], false, 'wheel', r[0]), w: 1, d: 1, color: r[4], type: 'wheel', partId: r[0] };
+      applyState(b, { host, pin: r[3] }); setPresent(b, true);
+      continue;
+    }
+    const [id, type, w, d, color, gx, gz, y, rot] = r, partId = id || null, geo = partId && catalogGeoCache.get(partId);
+    const b = { mesh: createBrickMesh(w, d, color, false, type, partId), w, d, color, type, partId, height: geo && geo.geo ? geo.height : typeHeight(type) };
+    applyState(b, { gx, gz, y, rot }); setPresent(b, true); steine.push(b);
+  }
+  updateCount();
+}
+// Vorschaubild 480×360: Kamera passend vor das Modell stellen, ein Bild rechnen, zurückstellen
+async function modelPicture() {
+  const box = new THREE.Box3(); for (const b of bricks) if (!b.host) box.expandByObject(b.mesh);
+  if (box.isEmpty()) return null;
+  const s = box.getBoundingSphere(new THREE.Sphere()), cam = new THREE.PerspectiveCamera(32, 4 / 3, 0.1, 400);
+  cam.position.copy(s.center).add(new THREE.Vector3(-0.72, 0.5, -0.92).normalize().multiplyScalar(Math.max(5, s.radius / Math.sin(THREE.MathUtils.degToRad(16)) * 0.92))); cam.lookAt(s.center);
+  const ghost = ghostMesh && ghostMesh.visible, W = 480, H = 360, rt = new THREE.WebGLRenderTarget(W * 2, H * 2, { samples: 4, type: THREE.HalfFloatType });
+  if (ghost) ghostMesh.visible = false;
+  const out = new THREE.WebGLRenderTarget(W * 2, H * 2), px = new Uint8Array(W * H * 16);
+  renderer.shadowMap.needsUpdate = true;
+  E.uniforms.uTexel.value = 2 * Math.tan(THREE.MathUtils.degToRad(16)) / (H * 2) * 1.6;
+  renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+  // Tonwerte wie im Bild auf dem Schirm
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture } }, depthTest: false,
+    vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `varying vec2 u; uniform sampler2D t; void main(){ vec3 c = max(texture2D(t, u).rgb, 0.); float x = min(c.r, min(c.g, c.b)), o = x < .08 ? x - 6.25 * x * x : .04; c -= o;
+      float p = max(c.r, max(c.g, c.b)); if (p >= .76) { float d = .24, n = 1. - d * d / (p + d - .76); c *= n / p; c = mix(c, vec3(n), 1. - 1. / (.15 * (p - n) + 1.)); }
+      gl_FragColor = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)), 1.); }` }));
+  q.frustumCulled = false; const sc = new THREE.Scene(); sc.add(q);
+  renderer.setRenderTarget(out); renderer.render(sc, cam);
+  renderer.readRenderTargetPixels(out, 0, 0, W * 2, H * 2, px); renderer.setRenderTarget(null);
+  rt.dispose(); out.dispose(); q.geometry.dispose(); q.material.dispose();
+  if (ghost) ghostMesh.visible = true;
+  sceneChanged();
+  const big = document.createElement('canvas'), c = document.createElement('canvas'); big.width = W * 2; big.height = H * 2; c.width = W; c.height = H;
+  const img = new ImageData(W * 2, H * 2);
+  for (let y = 0; y < H * 2; y++) img.data.set(px.subarray((H * 2 - 1 - y) * W * 8, (H * 2 - y) * W * 8), y * W * 8);
+  big.getContext('2d').putImageData(img, 0, 0);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, W, H);
+  return c.toDataURL('image/jpeg', 0.86).split(',')[1];
+}
+
 updateGhost(currentW, currentD, currentColor, currentType);
 layout();
 animate();
+modelle = initModelle({ daten: modelData, laden: loadModel, leeren: clearModel, bild: modelPicture, anzahl: () => bricks.length + (moving ? moving.entries.length : 0),
+  demo: async () => { buildDemoHouse(); await buildDemoCar(); } });
+modelle.start();
 window.__brick = { scene, camera, controls, pipeline, renderer, E, get bricks() { return bricks; } };
 </script>
 </body>
