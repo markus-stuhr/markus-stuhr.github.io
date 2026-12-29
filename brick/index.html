@@ -272,7 +272,20 @@
   #btn-drop svg { padding: 4px; border-radius: 50%; background: rgba(255,255,255,0.2); box-sizing: content-box; width: 14px; height: 14px; }
   #btn-drop:hover svg { background: #b3261e; }
   #part-chip:has(#btn-drop:not([hidden])) #btn-parts { padding-right: 46px; }
-  #btn-clear { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .lbl { display: flex; align-items: center; gap: 7px; white-space: nowrap; } .lbl i { font-style: normal; }
+  #toolbar #btn-daynight span, #toolbar #btn-plate span { display: none; }
+  #btn-more { display: none; position: relative; min-width: 44px; padding: 0; place-items: center; }
+  body.knapp #btn-more { display: grid; }
+  body.knapp.ungesichert #btn-more::after { content: ''; position: absolute; right: 6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: #ffcf33; }
+  #more-menu { position: fixed; z-index: 120; right: 10px; padding: 8px; border-radius: 16px; background: rgba(28,29,33,.97); box-shadow: 0 16px 50px rgba(0,0,0,.5); display: grid; gap: 6px; min-width: 210px; }
+  #more-menu[hidden] { display: none; }
+  #more-menu button { min-height: 48px; width: 100%; justify-content: flex-start; padding: 0 14px; border-radius: 10px; font-size: 15px; gap: 12px; border-color: transparent; }
+  #more-menu .lbl i, #more-menu .lbl svg { width: 24px; text-align: center; flex: none; }
+  .pl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .m-dlg .pl-row button.an { box-shadow: 0 0 0 3px #202125, 0 0 0 6px #ffcf33; }
+  .m-dlg .pl-row button:disabled { opacity: .35; cursor: default; }
+  .m-dlg .sizes button { flex-direction: column; padding: 10px 12px; min-width: 70px; justify-content: flex-end; font-size: 14px; } .sizes i { display: block; background: #8b8e96; border-radius: 3px; }
+  .m-dlg .colors { gap: 12px; } .m-dlg .colors button { width: 46px; padding: 0; border-radius: 50%; }
   #btn-parts:hover { background: rgba(255,255,255,0.15); }
   #btn-parts.active {
     background: rgba(255,200,0,0.22);
@@ -336,7 +349,7 @@
     #part-browser { top: auto; bottom: 0; width: 100%; height: 44%; border-right: 0; border-radius: 16px 16px 0 0; transform: translateY(100%); padding-bottom: env(safe-area-inset-bottom); }
     #pb-3d-wrap { display: none; }
   }
-  body.eng .dd-trigger .dd-label, body.eng #dd-color-value, body.sehr-eng #btn-clear span, body.sehr-eng #toolbar .separator { display: none; }
+  body.eng .dd-trigger .dd-label, body.eng #dd-color-value , body.eng #toolbar #btn-clear span, body.knapp #toolbar .separator { display: none; }
   body.eng .dd-trigger { min-width: 0; }
   @media (max-width: 700px) {
     #toolbar { flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -345,7 +358,6 @@
     #cur-name { max-width: 82px; }
     #cur-thumb { width: 32px; height: 27px; }
     #btn-parts { padding: 5px 8px; }
-    #btn-clear span { display: none; }
     #dd-color-value { display: none; }
     #dd-color { position: static; }
     #dd-color-menu { left: 50%; transform: translateX(-50%); }
@@ -400,9 +412,12 @@
   </div>
 
   <div class="separator"></div>
-  <button class="tool-btn icon-btn" id="btn-daynight" onclick="toggleDayNight()" title="Tag/Nacht" aria-label="Tag und Nacht umschalten">☀️</button>
-  <button class="tool-btn" id="btn-clear" onclick="clearAll()" title="Alles löschen" aria-label="Alles löschen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></svg><span>Alles löschen</span></button>
+  <button class="tool-btn lbl" id="btn-plate" onclick="choosePlate()" title="Bodenplatte wählen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 5 10 5.500-10 5.500L2 10.500z"/><path d="M2 10.500V14l10 5.500L22 14v-3.500"/></svg><span>Bodenplatte</span></button>
+  <button class="tool-btn lbl" id="btn-daynight" onclick="toggleDayNight()" title="Tag/Nacht"><i>☀️</i><span>Tag/Nacht</span></button>
+  <button class="tool-btn lbl" id="btn-clear" onclick="clearAll()" title="Alles löschen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></svg><span>Alles löschen</span></button>
+  <button class="tool-btn" id="btn-more" onclick="toggleMore()" aria-label="Mehr" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19" cy="12" r="2.200"/></svg></button>
 </div>
+<div id="more-menu" hidden></div>
 
 <!-- Knöpfe direkt an der Vorschau (Touch) -->
 <div id="ghost-bar" hidden>
@@ -438,10 +453,10 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as E from './engine.js?v=5';
+import * as E from './engine.js?v=6';
 import { roomEnvironment, woodenTable } from './room.js?v=3';
-import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=1';
-import { initModelle } from './modelle.js?v=2';
+import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=2';
+import { initModelle, dialog } from './modelle.js?v=3';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const STUD        = 1.0;   // 1 stud = 1 unit
@@ -449,7 +464,6 @@ const BRICK_H     = 1.2;   // standard brick height
 const PLATE_H_VAL = 0.4;   // plate height (1/3 of brick)
 const STUD_R      = 0.3;   // stud radius
 const STUD_H      = 0.18;  // stud height
-const GRID        = 32;    // baseplate size in studs
 
 // ─── Colors (Rebrickable palette) ────────────────────────────────────────────
 const COLORS = [
@@ -583,28 +597,53 @@ pipeline.focus = () => controls.getDistance();
 const sceneChanged = (shadow = true) => pipeline.invalidate(shadow);
 
 // ─── Baseplate ───────────────────────────────────────────────────────────────
-function buildBaseplate() {
-  scene.add(woodenTable(renderer, 124, 88, -0.25, coarse ? 3072 : 4096));
+const PLATES = [[16, 16], [16, 32], [32, 32], [48, 48]];
+const PLATE_COLORS = [['Wiese', '#1f7a3d'], ['Hellgrün', '#58a52c'], ['Sand', '#d9bb7b'], ['Wasser', '#0b63b0'], ['Hellgrau', '#9a9fa8'], ['Dunkelgrau', '#54585f'], ['Schnee', '#f2f3f2'], ['Schwarz', '#17191c'], ['Rosa', '#e78fb8']];
+const PLATE_START = { w: 32, d: 32, color: '#1f7a3d', road: false };
+let plate = { ...PLATE_START }, plateGroup = null;
+const ROAD = 7;                              // halbe Fahrbahnbreite in Noppen, Straße läuft entlang z
+const studsAt = (x, z) => plate.road && Math.abs(x) < ROAD ? 0 : 0.2;   // auf der Fahrbahn gibt es keine Noppen
 
-  const h = GRID / 2, r = 0.4, sh = new THREE.Shape();
-  sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.absarc(h - r, -h + r, r, -Math.PI / 2, 0);
-  sh.lineTo(h, h - r); sh.absarc(h - r, h - r, r, 0, Math.PI / 2);
-  sh.lineTo(-h + r, h); sh.absarc(-h + r, h - r, r, Math.PI / 2, Math.PI);
-  sh.lineTo(-h, -h + r); sh.absarc(-h + r, -h + r, r, Math.PI, Math.PI * 1.5);
+scene.add(woodenTable(renderer, 124, 88, -0.25, coarse ? 3072 : 4096));
+
+function roadTexture(d) {
+  const px = 32, c = document.createElement('canvas'); c.width = ROAD * 2 * px; c.height = d * px;
+  const x = c.getContext('2d'); x.fillStyle = '#4b4e54'; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = '#e9e9e4'; for (const u of [0.35, ROAD * 2 - 0.6]) x.fillRect(u * px, 0, 0.25 * px, c.height);
+  for (let z = 1; z < d; z += 4) x.fillRect((ROAD - 0.15) * px, z * px, 0.3 * px, 2 * px);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function buildBaseplate() {
+  if (plateGroup) { scene.remove(plateGroup); plateGroup.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); }
+  plateGroup = new THREE.Group();
+  const { w, d, road } = plate, X = w / 2, Z = d / 2, r = 0.4, sh = new THREE.Shape();
+  sh.moveTo(-X + r, -Z); sh.lineTo(X - r, -Z); sh.absarc(X - r, -Z + r, r, -Math.PI / 2, 0);
+  sh.lineTo(X, Z - r); sh.absarc(X - r, Z - r, r, 0, Math.PI / 2);
+  sh.lineTo(-X + r, Z); sh.absarc(-X + r, Z - r, r, Math.PI / 2, Math.PI);
+  sh.lineTo(-X, -Z + r); sh.absarc(-X + r, -Z + r, r, Math.PI, Math.PI * 1.5);
   const g = new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: false, curveSegments: 8 });
   g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0);
-  const mat = E.plasticMaterial('#1f7a3d', { roughness: 0.28 });
-  const plate = new THREE.Mesh(E.fromBuffer(g), mat);
-  plate.castShadow = plate.receiveShadow = true;
-  scene.add(plate);
+  const mat = E.plasticMaterial(plate.color, { roughness: 0.28 });
+  const base = new THREE.Mesh(E.fromBuffer(g), mat);
+  base.castShadow = base.receiveShadow = true;
+  plateGroup.add(base);
 
-  const studs = new THREE.InstancedMesh(E.prepareGeometry(new Float32Array(0), { studs: [[0, 0, 0]], studSegs: 24 }), mat, GRID * GRID);
+  const pos = [];
+  for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) if (studsAt(i - X + 0.5, 0)) pos.push([i - X + 0.5, k - Z + 0.5]);
+  const studs = new THREE.InstancedMesh(E.prepareGeometry(new Float32Array(0), { studs: [[0, 0, 0]], studSegs: 24 }), mat, pos.length);
   const m = new THREE.Matrix4();
-  for (let i = 0; i < GRID * GRID; i++)
-    studs.setMatrixAt(i, m.makeTranslation(i % GRID - h + 0.5, 0, Math.floor(i / GRID) - h + 0.5));
+  pos.forEach(([x, z], i) => studs.setMatrixAt(i, m.makeTranslation(x, 0, z)));
   studs.castShadow = studs.receiveShadow = true;
   studs.computeBoundingSphere();
-  scene.add(studs);
+  plateGroup.add(studs);
+  if (road) {
+    const lane = new THREE.Mesh(new THREE.PlaneGeometry(ROAD * 2, d), new THREE.MeshStandardMaterial({ map: roadTexture(d), roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    lane.rotation.x = -Math.PI / 2; lane.position.y = 0.004; lane.receiveShadow = true;
+    plateGroup.add(lane);
+  }
+  scene.add(plateGroup);
+  const R = Math.max(25, Math.hypot(X, Z) + 1), c = sun.shadow.camera;      // Schatten über die ganze Platte
+  Object.assign(c, { left: -R, right: R, bottom: -R, top: R }); c.updateProjectionMatrix();
 }
 buildBaseplate();
 
@@ -1011,7 +1050,8 @@ function restLift(list) {
     if (!s.host) { lift = Math.max(lift, getTopLayerAt(s.gx, s.gz, ...rotFootprint(b.w, b.d, s.rot)) - s.y); continue; }
     const h = at.get(s.host) || stateOf(s.host), a = AXLES[s.host.partId], [px, pz, dx, dz] = a.pins[s.pin], t = THREE.MathUtils.degToRad(h.rot);
     const x = px + dx * 0.4, z = pz + dz * 0.4;
-    lift = Math.max(lift, getTopLayerAt(h.gx + x * Math.cos(t) + z * Math.sin(t), h.gz - x * Math.sin(t) + z * Math.cos(t), 0.8, 0.8) + ON_STUDS + wheelR(b) - pinHeight(a) - h.y);
+    const wx = h.gx + x * Math.cos(t) + z * Math.sin(t), wz = h.gz - x * Math.sin(t) + z * Math.cos(t), top = getTopLayerAt(wx, wz, 0.8, 0.8);
+    lift = Math.max(lift, top + (top ? ON_STUDS : studsAt(wx, wz)) + wheelR(b) - pinHeight(a) - h.y);
   }
   bricks = others;
   return lift;
@@ -1039,8 +1079,7 @@ function pick() {
   const hit = raycaster.intersectObjects([getFloorPlane(0), ...bricks.flatMap(b => b.host ? b.mesh.children : [b.mesh.children[0]])], false)[0];
   if (!hit) return null;
   if (hit.object.userData.isFloor) {
-    const m = GRID / 2 + 1;
-    return Math.abs(hit.point.x) > m || Math.abs(hit.point.z) > m ? null : { x: hit.point.x, z: hit.point.z };
+    return Math.abs(hit.point.x) > plate.w / 2 + 1 || Math.abs(hit.point.z) > plate.d / 2 + 1 ? null : { x: hit.point.x, z: hit.point.z };
   }
   const brick = brickOf(hit.object), p = { x: hit.point.x, z: hit.point.z, brick };
   if (brick.host) return p;
@@ -1086,20 +1125,20 @@ function resolveGhost() {
     }
     ghostMesh.visible = true;
   } else {
-    const [w, d] = curFootprint(), h = GRID / 2, s = snapToGrid(anchor, w, d);
+    const [w, d] = curFootprint(), hx = plate.w / 2, hz = plate.d / 2, s = snapToGrid(anchor, w, d);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const [b, t] of handStates(s.x, s.z, 0)) {
       if (t.host) continue;
       const [bw, bd] = rotFootprint(b.w, b.d, t.rot);
       x0 = Math.min(x0, t.gx - bw / 2); x1 = Math.max(x1, t.gx + bw / 2); z0 = Math.min(z0, t.gz - bd / 2); z1 = Math.max(z1, t.gz + bd / 2);
     }
-    s.x += Math.max(0, -h - x0) - Math.max(0, x1 - h);
-    s.z += Math.max(0, -h - z0) - Math.max(0, z1 - h);
+    s.x += Math.max(0, -hx - x0) - Math.max(0, x1 - hx);
+    s.z += Math.max(0, -hz - z0) - Math.max(0, z1 - hz);
     const from = moving && moving.from.get(moving.pivot);
     // Unverändert abgelegt → bleibt genau, wo er war (auch unter anderen Steinen)
     const y = from && s.x === from.gx && s.z === from.gz && moving.rot === from.rot ? from.y : restLift(handStates(s.x, s.z, 0));
     p.set(s.x, y, s.z);
-    ghostOk = ghostMesh.visible = x1 - x0 <= GRID && z1 - z0 <= GRID;
+    ghostOk = ghostMesh.visible = x1 - x0 <= plate.w && z1 - z0 <= plate.d;
   }
   frameMat.color.set(ghostOk ? 0xffffff : 0xff3b30);
   if (before !== p.toArray().join() + ghostMesh.visible + ghostOk) sceneChanged(false);
@@ -1361,7 +1400,14 @@ function layout() {
   document.body.style.setProperty('--bottom', bottom + 'px');
   view.w = innerWidth - left; view.h = innerHeight - bottom;
   document.body.classList.toggle('eng', view.w < 1160);
-  document.body.classList.toggle('sehr-eng', view.w < 880);
+  const tight = view.w < 700 || innerWidth < 700, menu = document.getElementById('more-menu'), bar = document.getElementById('toolbar');
+  if (tight !== document.body.classList.contains('knapp')) {      // Handy: Seltenes hinter die drei Punkte
+    document.body.classList.toggle('knapp', tight); menu.hidden = true;
+    for (const id of ['m-save', 'btn-plate', 'btn-daynight', 'btn-clear']) {
+      const b = document.getElementById(id); if (!b) continue;
+      if (tight) menu.append(b); else if (id === 'm-save') bar.querySelector('#m-open').after(b); else bar.insertBefore(b, document.getElementById('btn-more'));
+    }
+  }
   camera.aspect = view.w / view.h;
   camera.updateProjectionMatrix();
   pipeline.setSize(view.w, view.h, curPR);
@@ -1408,7 +1454,7 @@ function updateUI() {
 
 // ─── Day / Night ─────────────────────────────────────────────────────────────
 function applyDayNight() {
-  document.getElementById('btn-daynight').textContent = isNight ? '🌙' : '☀️';
+  document.querySelector('#btn-daynight i').textContent = isNight ? '🌙' : '☀️';
   const room = isNight ? (roomNight ||= roomEnvironment(renderer, true)) : (roomDay ||= roomEnvironment(renderer, false));
   scene.background = room.background;
   scene.backgroundBlurriness = 0.2;
@@ -1425,6 +1471,15 @@ function applyDayNight() {
 }
 window.toggleDayNight = function() { isNight = !isNight; applyDayNight(); };
 
+window.toggleMore = function() {
+  const m = document.getElementById('more-menu');
+  m.hidden = !m.hidden;
+  m.style.top = document.getElementById('toolbar').getBoundingClientRect().bottom + 8 + 'px';
+  document.getElementById('btn-more').setAttribute('aria-expanded', !m.hidden);
+};
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#more-menu, #btn-more')) document.getElementById('more-menu').hidden = true; }, true);
+document.getElementById('more-menu').addEventListener('click', e => { if (!e.target.closest('#btn-daynight')) document.getElementById('more-menu').hidden = true; });
+
 // ─── Dropdown helper ─────────────────────────────────────────────────────────
 window.toggleDD = function(id) {
   const wrap = document.getElementById(id);
@@ -1440,6 +1495,27 @@ document.addEventListener('click', e => {
     document.querySelectorAll('.dd-menu').forEach(m => m.classList.remove('open'));
   }
 });
+
+// ─── Bodenplatte wählen ──────────────────────────────────────────────────────
+window.choosePlate = function() {
+  cancelGhost();
+  const need = [0, 0];                       // so weit reichen die Steine von der Mitte
+  for (const b of bricks) if (!b.host) { const [w, d] = rotFootprint(b.w, b.d, b.rot || 0); need[0] = Math.max(need[0], Math.abs(b.gx) + w / 2); need[1] = Math.max(need[1], Math.abs(b.gz) + d / 2); }
+  const fits = ([w, d]) => w / 2 >= need[0] && d / 2 >= need[1];
+  const d = dialog(`<h2>Bodenplatte</h2><label>Größe</label><div class="pl-row sizes">${PLATES.map((p, i) => `<button data-i="${i}" ${fits(p) ? '' : 'disabled'}><i style="width:${p[0] * 0.9}px;height:${p[1] * 0.9}px"></i>${p[0]}×${p[1]}</button>`).join('')}</div>
+    ${PLATES.every(fits) ? '' : '<p>Für die grauen Größen stehen Steine zu weit außen.</p>'}
+    <label>Farbe</label><div class="pl-row colors">${PLATE_COLORS.map(([n, c]) => `<button data-c="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}</div>
+    <label>Oberfläche</label><div class="pl-row road"><button data-r="0">Noppen</button><button data-r="1">Mit Straße</button></div>
+    <div class="m-reihe"><button class="ja">Fertig</button></div>`);
+  const mark = () => d.querySelectorAll('.pl-row button').forEach(b => b.classList.toggle('an', b.dataset.i ? PLATES[b.dataset.i][0] === plate.w && PLATES[b.dataset.i][1] === plate.d : b.dataset.c ? b.dataset.c === plate.color : +b.dataset.r === +plate.road));
+  d.addEventListener('click', e => {
+    if (e.target === d || e.target.closest('.ja')) return d.close();
+    const b = e.target.closest('.pl-row button'); if (!b) return;
+    if (b.dataset.i) [plate.w, plate.d] = PLATES[b.dataset.i]; else if (b.dataset.c) plate.color = b.dataset.c; else plate.road = b.dataset.r === '1';
+    buildBaseplate(); mark(); updateCount();
+  });
+  mark();
+};
 
 // ─── UI wiring ───────────────────────────────────────────────────────────────
 window.setMode = function(m) {
@@ -1743,7 +1819,7 @@ function tickPreview() {
 const runde = n => Math.round(n * 1000) / 1000;
 function modelData() {
   const list = [...bricks, ...(moving ? moving.entries : [])], steine = list.filter(b => !b.host);
-  return { v: 1, s: [...steine.map(b => { const f = moving && moving.from.get(b) || stateOf(b); return [b.partId || 0, b.type, b.w, b.d, b.color, f.gx, f.gz, runde(f.y), f.rot]; }),
+  return { v: 1, g: { ...plate }, s: [...steine.map(b => { const f = moving && moving.from.get(b) || stateOf(b); return [b.partId || 0, b.type, b.w, b.d, b.color, f.gx, f.gz, runde(f.y), f.rot]; }),
     ...list.filter(b => b.host).map(b => [b.partId, 'rad', steine.indexOf(b.host), b.pin, b.color])] };
 }
 function clearModel() {
@@ -1755,6 +1831,7 @@ function clearModel() {
 async function loadModel(data) {
   await Promise.all([...new Set(data.s.map(r => r[0]).filter(Boolean))].map(ensureCatalogGeo));
   clearModel();
+  plate = { ...PLATE_START, ...data.g }; buildBaseplate();
   const steine = [];
   for (const r of data.s) {
     if (r[1] === 'rad') {
@@ -1807,6 +1884,7 @@ layout();
 animate();
 modelle = initModelle({ daten: modelData, laden: loadModel, leeren: clearModel, bild: modelPicture, anzahl: () => bricks.length + (moving ? moving.entries.length : 0),
   demo: async () => { buildDemoHouse(); await buildDemoCar(); } });
+document.body.classList.remove('knapp'); layout();   // Speichern-Knopf einsortieren
 modelle.start();
 window.__brick = { scene, camera, controls, pipeline, renderer, E, get bricks() { return bricks; } };
 </script>

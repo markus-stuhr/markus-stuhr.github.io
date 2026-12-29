@@ -11,6 +11,7 @@ const ORDNER = svg('<rect x="3.500" y="3.500" width="7" height="7" rx="1.500"/><
 const STIFT = svg('<path d="m4 20 1-4.500L16.500 4 20 7.500 8.500 19z"/>'), TONNE = svg('<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>'), PLUS = svg('<path d="M12 5v14M5 12h14"/>');
 
 const STIL = `
+  #more-menu #m-save.los { background: #ffcf33; }
   #m-save { display: none; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.1); color: #fff; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
   #m-open { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
   #m-open span { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
@@ -43,6 +44,13 @@ const STIL = `
   #m-toast.da { display: flex; } #m-toast button { all: unset; color: #ffcf33; font-weight: 700; cursor: pointer; padding: 10px 4px; white-space: nowrap; }
   @media (max-width: 700px) { #m-open span { display: none; } #m-open { padding: 0 11px !important; } #m-save { padding: 0 10px; font-size: 13px; } .m-gitter { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; } }
 `;
+
+export function dialog(html, klasse = 'm-klein') {
+  const d = el(`<dialog class="m-dlg ${klasse}">${html}</dialog>`, document.body);
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('keydown', e => e.stopPropagation());      // Tasten steuern nicht nebenbei die Kamera
+  d.showModal(); return d;
+}
 
 // app: { daten(), laden(daten), leeren(), bild(), anzahl(), demo() }
 export function initModelle(app) {
@@ -124,15 +132,10 @@ export function initModelle(app) {
     const [text, los, aus] = laeuft ? ['Speichert …', 0, 1] : fehlt ? ['Nicht gespeichert', 1, 0] : doc && !offen ? ['Gespeichert', 0, 1]
       : !doc ? ['Speichern', offen, 0] : mein() ? ['Speichert gleich', 0, 1] : ['Als Kopie speichern', 1, 0];
     save.textContent = text; save.className = 'da' + (los ? ' los' : ''); save.disabled = !!aus;
+    document.body.classList.toggle('ungesichert', !!los);
   }
 
   // ── Dialoge ──
-  function dialog(html, klasse = 'm-klein') {
-    const d = el(`<dialog class="m-dlg ${klasse}">${html}</dialog>`, document.body);
-    d.addEventListener('close', () => d.remove());
-    d.addEventListener('keydown', e => e.stopPropagation());      // Tasten steuern nicht nebenbei die Kamera
-    d.showModal(); return d;
-  }
   const frage = (titel, text, knoepfe) => new Promise(ok => {
     const d = dialog(`<h2>${esc(titel)}</h2><p>${esc(text)}</p><div class="m-reihe">${knoepfe.map(([t, k], i) => `<button data-i="${i}" class="${k || ''}">${t}</button>`).join('')}</div>`);
     let wahl = -1; d.querySelectorAll('button').forEach(b => b.onclick = () => { wahl = +b.dataset.i; d.close(); });

@@ -436,27 +436,40 @@ export function studioEnvironment(renderer, night = false) {
 }
 
 // ─── Pipeline: AO + Bloom + progressive Verfeinerung im Stillstand ───────────
+// Sammelt die versetzten Einzelbilder unsichtbar und blendet erst das ruhige Ergebnis weich ein.
+// Ändert sich nur die Szene (nicht die Kamera), bleibt das weiche Bild überall stehen, wo sich nichts geändert hat.
 class AccumulatePass extends Pass {
-  constructor() {
+  constructor(max) {
     super();
-    this.count = 0; this.rt = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
-    this.mat = new THREE.ShaderMaterial({
-      uniforms: { a: { value: null }, b: { value: null }, w: { value: 1 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-      vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: 'varying vec2 u; uniform sampler2D a, b; uniform float w; void main(){ vec4 n = min(texture2D(b, u), vec4(12.)); gl_FragColor = w >= 1. ? n : mix(texture2D(a, u), n, w); }',
-    });
-    this.copy = new THREE.ShaderMaterial({
-      uniforms: { a: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-      vertexShader: this.mat.vertexShader, fragmentShader: 'varying vec2 u; uniform sampler2D a; void main(){ gl_FragColor = texture2D(a, u); }',
-    });
-    this.q = new FullScreenQuad(this.mat);
+    this.max = max; this.hidden = 14; this.count = 0; this.fresh = true;
+    const rt = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.acc = [rt(), rt()]; this.sharp = rt(); this.start = [rt()]; this.shown = rt();
+    const mat = (uniforms, body) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D a, b, c; uniform float w; uniform vec2 px;' + body });
+    this.mix = mat({ a: { value: null }, b: { value: null }, w: { value: 1 } },
+      'void main(){ vec4 n = min(texture2D(b, u), vec4(12.)); gl_FragColor = w >= 1. ? n : mix(texture2D(a, u), n, w); }');
+    // a: zuletzt gezeigt, b: neues scharfes Bild, c: altes scharfes Bild
+    this.keep = mat({ a: { value: null }, b: { value: null }, c: { value: null }, px: { value: new THREE.Vector2() } },
+      `float d(vec2 o){ vec3 v = abs(min(texture2D(b, u + o * px), vec4(12.)) - texture2D(c, u + o * px)).rgb; return max(v.r, max(v.g, v.b)); }
+       void main(){ float m = d(vec2(0.)); for (int i = 0; i < 8; i++) { float t = float(i) * .7854; vec2 e = vec2(cos(t), sin(t)); m = max(m, max(d(e * 4.), d(e * 9.))); }
+       gl_FragColor = mix(texture2D(a, u), min(texture2D(b, u), vec4(12.)), smoothstep(.006, .03, m)); }`);
+    this.q = new FullScreenQuad(this.mix);
   }
-  setSize(w, h) { this.rt.forEach(r => r.setSize(w, h)); this.count = 0; }
+  setSize(w, h) { [...this.acc, ...this.start, this.sharp, this.shown].forEach(r => r.setSize(w, h)); this.keep.uniforms.px.value.set(1 / w, 1 / h); this.count = 0; this.fresh = true; }
+  blend(r, a, b, w, out) { const u = this.mix.uniforms; u.a.value = a?.texture ?? null; u.b.value = b.texture; u.w.value = w; this.q.material = this.mix; r.setRenderTarget(out); this.q.render(r); }
   render(r, write, read) {
-    const u = this.mat.uniforms; u.a.value = this.rt[0].texture; u.b.value = read.texture; u.w.value = 1 / (this.count + 1);
-    this.q.material = this.mat; r.setRenderTarget(this.rt[1]); this.q.render(r);
-    this.copy.uniforms.a.value = this.rt[1].texture; this.q.material = this.copy; r.setRenderTarget(write); this.q.render(r);
-    this.rt.reverse(); this.count++;
+    if (!this.count) {
+      if (this.fresh) this.blend(r, null, read, 1, this.start[0]);
+      else {
+        const u = this.keep.uniforms; u.a.value = this.shown.texture; u.b.value = read.texture; u.c.value = this.sharp.texture;
+        this.q.material = this.keep; r.setRenderTarget(this.start[0]); this.q.render(r);
+      }
+      this.blend(r, null, read, 1, this.sharp); this.fresh = false;
+    }
+    this.blend(r, this.acc[0], read, 1 / (this.count + 1), this.acc[1]); this.acc.reverse(); this.count++;
+    const t = Math.min(1, Math.max(0, (this.count - this.hidden) / (this.max - this.hidden)));
+    this.blend(r, this.start[0], this.acc[0], t * t * (3 - 2 * t), this.shown);
+    this.blend(r, null, this.shown, 1, write);
   }
 }
 
@@ -479,7 +492,7 @@ export function createPipeline(renderer, scene, camera, sun, { ao = true, maxSam
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
   gtao.blendIntensity = 0.85; gtao.enabled = ao; composer.addPass(gtao);
   const bloom = new UnrealBloomPass(size.clone(), 0.12, 0.6, 1.4); composer.addPass(bloom);
-  const acc = new AccumulatePass(); composer.addPass(acc);
+  const acc = new AccumulatePass(maxSamples); composer.addPass(acc);
   composer.addPass(new OutputPass());
 
   const base = sun.position.clone();
@@ -496,7 +509,8 @@ export function createPipeline(renderer, scene, camera, sun, { ao = true, maxSam
       camera.updateMatrixWorld();
       const moved = differs(last, camera.matrixWorld) || differs(lastP, camera.projectionMatrix);
       if (moved) api.lastMove = performance.now();
-      if (moved) acc.count = 0;
+      if (moved) { acc.count = 0; acc.fresh = true; }
+      if (acc.count && performance.now() - api.lastMove < 300) return false;     // Kamera erst ausrollen lassen
       if (acc.count >= maxSamples) return false;
       if (moved) { last.copy(camera.matrixWorld); lastP.copy(camera.projectionMatrix); }
       const i = acc.count, s = renderer.getSize(size);
