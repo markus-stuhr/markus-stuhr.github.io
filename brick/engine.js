@@ -529,7 +529,8 @@ export { STUD_R, STUD_H };
 
 // ─── Katalog-JSON (LDraw-Bake) → fertige Geometrie samt Footprint ────────────
 const LDU = 1 / 20, GAP = 0.012;            // GAP: echte Steine sind je 0,1 mm kleiner als das Raster
-export function catalogGeometry(d, { studSegs } = {}) {
+// base: feste Unterkante (LDU) für Teile, bei denen etwas unter oder neben dem Raster übersteht; Mitte = LDraw-Ursprung
+export function catalogGeometry(d, { studSegs, base } = {}) {
   const n = d.indices.length, P = new Float32Array(n * 3), p = d.positions;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < n; i++) {
@@ -537,7 +538,8 @@ export function catalogGeometry(d, { studSegs } = {}) {
     P[i*3] = x; P[i*3+1] = y; P[i*3+2] = z;
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
   }
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  if (base !== undefined) y0 = -base * LDU;
+  const cx = base !== undefined ? 0 : (x0 + x1) / 2, cz = base !== undefined ? 0 : (z0 + z1) / 2;
   for (let i = 0; i < n; i++) { P[i*3] -= cx; P[i*3+1] -= y0; P[i*3+2] -= cz; }
   const geo = prepareGeometry(P, { studSegs: studSegs || (n > 60000 ? 16 : 32) });
   const sx = x1 - x0, sz = z1 - z0;

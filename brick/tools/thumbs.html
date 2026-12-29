@@ -3,7 +3,8 @@
 <body style="background:#e9e6e0"><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.167.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.167.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import * as E from '../engine.js';
+import * as E from '../engine.js?v=5';
+import { WHEELS, AXLES, wheelGeometry } from '../wheels.js';
 const W = 200, H = 168, SS = 3, q = new URLSearchParams(location.search);
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 r.setSize(W * SS, H * SS); r.setClearColor(0, 0); r.toneMapping = THREE.NoToneMapping;
@@ -13,16 +14,20 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.15); sun.castShadow = true; s
 scene.add(sun, sun.target);
 const cam = new THREE.PerspectiveCamera(16, W / H, .1, 2000);
 const diff = E.plasticMaterial('#fff', { specularIntensity: 0, userData: { wear: 0 } }), spec = E.plasticMaterial('#000', { roughness: .38, specularIntensity: .6, userData: { wear: 0 } });
+const tyreD = E.plasticMaterial('#0b0b0c', { specularIntensity: 0, userData: { wear: 0 } });
 const out = document.createElement('canvas'); out.width = W * 2; out.height = H;
 const ctx = out.getContext('2d'); ctx.imageSmoothingQuality = 'high';
 let ids = (await (await fetch('../data/forms.json')).json()).categories.flatMap(c => c.parts.map(p => p.id));
 if (q.get('only')) ids = q.get('only').split(',');
 const errors = [];
 for (const id of ids) try {
-  const { geo } = E.catalogGeometry(await (await fetch(`../catalog/geo/${id}.json`)).json());
-  const m = new THREE.Mesh(geo, diff); m.castShadow = m.receiveShadow = true; scene.add(m);
+  const wheel = WHEELS[id] && wheelGeometry(id);
+  const geo = wheel ? wheel.tyre : E.catalogGeometry(await (await fetch(`../catalog/geo/${id}.json`)).json(), AXLES[id] ? { base: AXLES[id].base } : {}).geo;
+  const m = new THREE.Mesh(geo, wheel ? tyreD : diff); m.castShadow = m.receiveShadow = true; scene.add(m);
+  let rim; if (wheel) { rim = new THREE.Mesh(wheel.rim, diff); rim.castShadow = rim.receiveShadow = true; m.add(rim); m.rotation.y = -Math.PI / 2 - .35; m.updateMatrixWorld(true); }
   const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3()), R = geo.boundingSphere.radius;
-  if (bb.max.z - bb.min.z > (bb.max.x - bb.min.x) * 1.05) { m.rotation.y = Math.PI / 2; m.updateMatrixWorld(); bb.copy(new THREE.Box3().setFromObject(m)); bb.getCenter(c); }
+  if (wheel) { bb.copy(new THREE.Box3().setFromObject(m)); bb.getCenter(c); }
+  else if (bb.max.z - bb.min.z > (bb.max.x - bb.min.x) * 1.05) { m.rotation.y = Math.PI / 2; m.updateMatrixWorld(); bb.copy(new THREE.Box3().setFromObject(m)); bb.getCenter(c); }
   sun.position.copy(c).add(new THREE.Vector3(.45, 1, .55).normalize().multiplyScalar(R * 3)); sun.target.position.copy(c);
   Object.assign(sun.shadow.camera, { left: -R * 1.1, right: R * 1.1, top: R * 1.1, bottom: -R * 1.1, near: R, far: R * 5 }); sun.shadow.camera.updateProjectionMatrix();
   const dir = new THREE.Vector3(-.62, .62, 1).normalize();
@@ -40,7 +45,7 @@ for (const id of ids) try {
   ctx.clearRect(0, 0, W * 2, H);
   scene.environmentIntensity = .4;
   r.render(scene, cam); ctx.drawImage(r.domElement, 0, 0, W, H);
-  m.material = spec; r.render(scene, cam); ctx.drawImage(r.domElement, W, 0, W, H);
+  m.material = spec; if (rim) rim.material = spec; r.render(scene, cam); ctx.drawImage(r.domElement, W, 0, W, H);
   const blob = await new Promise(f => out.toBlob(f, 'image/webp', .8));
   await fetch('/save/' + id, { method: 'POST', body: blob });
   scene.remove(m); geo.dispose();

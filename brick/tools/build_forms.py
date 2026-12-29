@@ -10,6 +10,13 @@ Namen werden regelbasiert übersetzt. Lässt sich ein Name nicht vollständig
 import collections, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Räder (selbst modelliert in wheels.js) und alles, was dazugehört, in einer eigenen Kategorie
+WHEELS = [('wheel-15-6', 'Kleines Rad mit Profil, 15 mm', 'Wheel 8 x 6 with Tyre 15 x 6'), ('wheel-14-6', 'Schmales Speichenrad, 14 mm', 'Wheel 11 x 6 with Tyre 14 x 6'),
+          ('wheel-14-9', 'Breites glattes Rad, 14 mm', 'Wheel 8 x 9 with Tyre 14 x 9'), ('wheel-21-10', 'Sportrad, 21 mm', 'Wheel 14 x 9.9 with Tyre 21 x 9.9'),
+          ('wheel-21-12', 'Geländerad mit Profil, 21 mm', 'Wheel 11 x 12 with Tyre 21 x 12')]
+VEHICLE = {'4600': 'Achsplatte 2×2', '6157': 'Achsplatte 2×2, breit', '2926': 'Achsplatte 1×4', '4488': 'Radhalter 2×2, einseitig', '66897': 'Radhalter 1×2, einseitig',
+           '11002': 'Achsplatte 2×2, breit (Variante 2)', '39767': 'Achsplatte 2×2, breit (Variante 3)', '67688': 'Radhalter 2×2, einseitig (Variante 2)', '21445': 'Radhalter 1×2, einseitig (Variante 2)',
+           '7035': 'Fahrzeugboden 4×14', '5801': 'Fahrzeugboden 6×12'}
 CATS = [  # Reihenfolge in der App: häufig gebrauchte zuerst
     (11, 'Steine'), (14, 'Platten'), (19, 'Fliesen'), (3, 'Dachsteine'), (37, 'Bögen & Rundungen'),
     (20, 'Rundsteine'), (21, 'Rundplatten'), (67, 'Rundfliesen'), (5, 'Spezialsteine'), (9, 'Spezialplatten'),
@@ -179,6 +186,12 @@ def main():
         cats[p['catId']].append((extra, p['w'] * p['d'], p['w'], p['name'],
                                  {'id': p['id'], 'n': p['name'], 'w': p['w'], 'd': p['d'], 't': p['type'], **({'de': de} if de else {})}))
     out = [{'id': c, 'label': l, 'parts': [x[-1] for x in sorted(cats[c], key=lambda x: x[:4])]} for c, l in CATS]
+    found = {}
+    for c in out:
+        for p in c['parts']:
+            if p['id'] in VEHICLE: found[p['id']] = {**p, 'de': VEHICLE[p['id']]}
+        c['parts'] = [p for p in c['parts'] if p['id'] not in VEHICLE]
+    out.insert(5, {'id': 29, 'label': 'Räder & Fahrzeug', 'parts': [{'id': i, 'n': n, 'w': 1, 'd': 1, 't': 'wheel', 'de': de} for i, de, n in WHEELS] + [found[i] for i in VEHICLE if i in found]})
     json.dump({'categories': out}, open(f'{ROOT}/data/forms.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print(f'{total} Formen, {total - len(missing)} deutsch ({100 * (total - len(missing)) // total} %)')
     if '--missing' in sys.argv: print('\n'.join(missing))
