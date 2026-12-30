@@ -2,8 +2,8 @@
 // Eigene Modelle speichern sich nach dem ersten Mal von selbst, Modelle von anderen werden nur als Kopie gespeichert.
 const FAMILIE = /^brick\.illstyles\.de$/.test(location.hostname) || (location.port === '4262' && location.pathname.startsWith('/brick/'));
 const ENTWURF = 'brick-entwurf', NAME = 'brick-name';
-// Mitgelieferte Modelle, auch direkt über ?modell=f40
-const VORLAGEN = { f40: { name: 'Ferrari F40', teile: 308 } };
+// Mitgelieferte Modelle, auch direkt über ?modell=f40, ?modell=delorean, ?modell=delorean-flug
+const VORLAGEN = { f40: { name: 'Ferrari F40', teile: 308 }, delorean: { name: 'DeLorean', teile: 323 }, 'delorean-flug': { name: 'DeLorean, Flugmodus', teile: 340 } };
 const el = (h, p) => { const t = document.createElement('template'); t.innerHTML = h.trim(); const n = t.content.firstChild; p?.append(n); return n; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const neueId = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -85,7 +85,7 @@ export function initModelle(app) {
 
   async function vorlage(id, fragen) {
     if (FAMILIE ? !await frei() : fragen && await frage('Entwurf ersetzen?', `Statt deines Entwurfs wird der ${VORLAGEN[id].name} geladen. Dein Entwurf geht dabei verloren.`, [['Abbrechen'], ['Ersetzen', 'ja']]) !== 1) return false;
-    const r = await fetch(`data/${id}.json?v=4`); if (!r.ok) throw new Error('Das Modell konnte nicht geladen werden.');
+    const r = await fetch(`data/${id}.json?v=5`); if (!r.ok) throw new Error('Das Modell konnte nicht geladen werden.');
     const daten = await r.json();
     still = true; try { await app.laden(daten); } finally { still = false; }
     doc = null; offen = false; fehlt = ''; merken(); zeig();

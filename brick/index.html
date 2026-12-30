@@ -505,9 +505,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as E from './engine.js?v=8';
 import { roomEnvironment, woodenTable } from './room.js?v=5';
 import * as P from './plates.js?v=3';
-import * as C from './connect.js?v=1';
-import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=6';
-import { initModelle, dialog } from './modelle.js?v=42';
+import * as C from './connect.js?v=2';
+import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=7';
+import { initModelle, dialog } from './modelle.js?v=43';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const STUD        = 1.0;   // 1 stud = 1 unit
@@ -573,6 +573,7 @@ const COLORS = [
   { name: 'Transparent',      hex: '#FCFCFC' },
   { name: 'Transparent Rot',        hex: '#C91A09' },
   { name: 'Transparent Blau',       hex: '#0020A0' },
+  { name: 'Transparent Hellblau',   hex: '#AEEFEC' },
   { name: 'Transparent Gelb',     hex: '#F8F177' },
   { name: 'Transparent Grün',      hex: '#84B68D' },
   { name: 'Transparent Orange',     hex: '#F08F1C' },
@@ -789,7 +790,7 @@ const LIGHT_COLORS = {
   '#LIGHT_O': { color: '#ffcc77', emissive: '#ffaa33', pointColor: 0xffaa33 },
   '#LIGHT_B': { color: '#cce0ff', emissive: '#aaccff', pointColor: 0xaaccff },
 };
-const TRANS_HEXES = new Set(['#FCFCFC','#C91A09','#0020A0','#F8F177','#84B68D','#F08F1C']);
+const TRANS_HEXES = new Set(['#FCFCFC','#C91A09','#0020A0','#AEEFEC','#F8F177','#84B68D','#F08F1C']);
 
 function isLightColor(hex) { return hex in LIGHT_COLORS; }
 function isTransColor(hex) { return TRANS_HEXES.has(hex.toUpperCase()) || TRANS_HEXES.has(hex); }
@@ -1982,7 +1983,7 @@ window.togglePartBrowser = function() {
 
 async function loadParts() {
   try {
-    pbData = await (await fetch('data/forms.json?v=4')).json();
+    pbData = await (await fetch('data/forms.json?v=5')).json();
   } catch (e) {
     document.getElementById('pb-loading').textContent = 'Die Teile konnten nicht geladen werden. Bitte Seite neu laden.';
     return;

@@ -59,7 +59,8 @@ export const WHEELS = {
 };
 // Speed-Champions-Rad: Felge 18976, Reifen 18977 und die steckbaren Radkappen (Geometrie LDraw)
 export const CAPS = ['18978a', '18978b', '18979a', '18979b', '24308a', '24308b', '29117a', '29117b'];
-WHEELS['sc'] = { cap: null }; for (const c of CAPS) WHEELS['sc-' + c] = { cap: c };
+WHEELS['sc'] = { cap: null }; WHEELS['sc-14769'] = { cap: '14769' };   // glatte Rundfliese als Radkappe (DeLorean)
+ for (const c of CAPS) WHEELS['sc-' + c] = { cap: c };
 
 const cache = {}, geo = {};
 const part = id => (geo[id] ||= fetch(new URL(`catalog/geo/${id}.json`, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete geo[id]; throw e; }));
@@ -69,10 +70,16 @@ function turn(d, dz) {
   d.indices.forEach((v, i) => { P[i*3] = (14 - p[v*3+2] - dz) / 20 - 0.17; P[i*3+1] = -p[v*3+1] / 20; P[i*3+2] = -p[v*3] / 20; });
   return E.prepareGeometry(P);
 }
+// Rundfliese: Oberseite (y = 0) zeigt nach außen
+function tile(d) {
+  const P = new Float32Array(d.indices.length * 3), p = d.positions;
+  d.indices.forEach((v, i) => { P[i*3] = 1.2 - p[v*3+1] / 20; P[i*3+1] = p[v*3+2] / 20; P[i*3+2] = -p[v*3] / 20; });
+  return E.prepareGeometry(P);
+}
 async function champion({ cap }) {
   const [t, r, c] = await Promise.all([part('18977'), part('18976'), cap && part(cap)]);
   const rim = turn(r, 6);
-  return { tyre: turn(t, 0), rim: c ? turn(c, -10) : rim, hub: c ? rim : null, r: 1.5, w: 1.4 };
+  return { tyre: turn(t, 0), rim: c ? cap === '14769' ? tile(c) : turn(c, -10) : rim, hub: c ? rim : null, r: 1.5, w: 1.4 };
 }
 // → { tyre, rim (in Wunschfarbe), hub? (dunkle Felge hinter der Radkappe), r, w }
 export const wheelGeometry = async id => (cache[id] ||= WHEELS[id].cap !== undefined ? await champion(WHEELS[id]) : build(WHEELS[id]));
@@ -90,6 +97,7 @@ export const AXLES = {
   67688: { base: 16, h: 0.8, w: 2, d: 2, pins: [[1.3, 0, 1, 0]] },
   66897: { base: 8,  h: 0.4, w: 2, d: 1, pins: [[0, 0.8, 0, 1]] },
   3668:  { base: 32, h: 1.6, w: 6, d: 2, p: 1.1, pins: pair(2.8) },   // Technic-Motorblock 2×6, Räder auf Pins in den Endlöchern
+  '3668v': { base: 32, h: 1.6, w: 6, d: 2, p: 0.7, pins: pair(2.8) },   // wie 3668, Räder eine Plattenhöhe tiefer (Vorderachse des DeLorean)
   21445: { base: 8,  h: 0.4, w: 2, d: 1, pins: [[0, 0.8, 0, 1]] },
 };
 export const pinHeight = a => a.p ?? (a.base - 5) / 20;

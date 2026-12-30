@@ -6,7 +6,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const PAIR = { s: 'S', S: 's', b: 'B', B: 'b', p: 'P', P: 'p', a: 'A', A: 'a', h: 'h', o: 'O', O: 'o' };
 const STUD = { s: 1, S: 1 };
 let DATA = {};
-export const ready = fetch('data/conn.json?v=1').then(r => r.json()).then(d => { DATA = d; frames.clear(); }).catch(() => {});
+export const ready = fetch('data/conn.json?v=2').then(r => r.json()).then(d => { DATA = d; frames.clear(); }).catch(() => {});
 
 // ─── Anschlüsse und Raumbedarf eines Teils in seinem eigenen System ──────────
 const frames = new Map();

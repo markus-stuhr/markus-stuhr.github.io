@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""data/delorean.json und data/delorean-flug.json: DeLorean aus „Zurück in die Zukunft“ (Speed Champions 77256), beide Umbauten der Anleitung.
+
+Teil für Teil in LDraw-Koordinaten, siehe ldbuild.py. step(n) entspricht dem Bauschritt der Anleitung. Aufkleber und Aufdrucke fehlen,
+einige Teile im Motorraum sitzen nach Augenmaß. Eigene Geometrien: 27965l/r = gebogene Kabel, 65633d = Dachaufdruck (build_f40.py),
+3668v = Lochstein, dessen Räder 8 LDU tiefer sitzen (das echte Auto steht vorne eine Plattenhöhe tiefer, hier bleibt es gerade).
+"""
+import sys
+from ldbuild import *
+import shutil
+FAHRT = 'flug' not in sys.argv
+W=[(-1,'L','R'),(1,'R','L')]
+def kabel():
+    # Kabel 27965: vom Frontstecker über den Radlauf, unter der Tür entlang und am Pfosten hoch in den Motorraum (Catmull-Rom)
+    K=np.array([[95,-18,150],[90,-30,128],[78,-45,106],[70,-47,90],[78,-42,76],[90,-16,64],[90,8,56],[78,22,46],[74,24,20],[74,24,-30],[78,22,-60],[90,8,-70],[86,-8,-80],[72,-24,-84],[60,-42,-84],[52,-54,-100],[50,-60,-118.]])
+    Q=np.vstack([2*K[0]-K[1],K,2*K[-1]-K[-2]]); L=[]
+    for k in range(1,len(Q)-2):
+        for t in np.arange(0,1,1/6):
+            a,b,c,d=Q[k-1:k+3]; L.append(.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
+    L.append(K[-1]); L=np.array(L); n=12; V=[]; N=None
+    for i,q in enumerate(L):
+        t=L[min(i+1,len(L)-1)]-L[max(i-1,0)]; t/=np.linalg.norm(t)
+        N=np.array([1,0,0.]) if N is None else N; N=N-N@t*t; N/=np.linalg.norm(N); B=np.cross(t,N)
+        V+=[q+3.2*(np.cos(w)*N+np.sin(w)*B) for w in np.arange(n)*2*np.pi/n]
+    I=[]
+    for i in range(len(L)-1):
+        for k in range(n):
+            a,b=i*n+k,i*n+(k+1)%n; I+=[a,b,a+n,b,b+n,a+n]
+    m=(len(L)-1)*n
+    for k in range(1,n-1): I+=[0,k+1,k,m,m+k,m+k+1]
+    V=np.array(V); I=np.array(I).reshape(-1,3)
+    V=np.array(V)
+    save_geo('27965r',V,I); save_geo('27965l',V*[-1,1,1],I[:,::-1])
+kabel()
+
+# ─── Heck (−z) ───
+step(1); p(3020,'lbg',0,16,-120,'U','L'); p(32803,'black',0,16,-170)
+step(2); p(3668,'dbg',0,0,-120)
+step(3)
+for s in(-1,1):
+  corner('black',30*s,16,-90,s,-1); corner('black',30*s,16,-150,s,1)
+step(4); p(3031,'black',0,8,-140); p(3666,'dblue',0,8,-90)
+step(5)
+for s in(-1,1): p(32803,'black',40*s,16,-170)
+step(6)
+for s in(-1,1): p(3005,'dbg',50*s,-16,-90); p(6141,'blue',50*s,8,-150)
+step(7)
+for s,o,i in W: p(36841,'black',50*s,8,-170,'U',o)
+step(8); p(3009,'dbg',0,-16,-150); p(3666,'dblue',0,0,-170)
+step(9)
+for s in(-1,1): corner('lbg',10*s,0,-130,s,1)
+step(10); p(3385,'black',0,0,0)
+step(11)
+for z in(-80,-120): p(39789,'red',0,-24,z)
+step(12); p('3668v','dbg',0,-8,100); p(3020,'lbg',0,8,100)
+step(13)
+for s,o,i in W: p(36841,'black',50*s,-8,-70,'U',o)
+step(14)
+for s in(-1,1):
+  for z in(-50,50): p(35480,'dbg',30*s,8,z)
+step(15); p(15573,'dbg',0,8,20,'U','L'); p(35480,'dbg',0,8,-20,'U','L')
+for z in(-50,50): p(98138,'red',0,8,z)
+step(16)
+for s in(-1,1): p(77850,'white',30*s,0,-50); p(6141,'blue',50*s,-8,-50)
+step(17)
+for s in(-1,1): p(77850,'black',30*s,0,50)
+step(18)
+for s in(-1,1):
+  for x in(20,40): p(15712,'black',x*s,8,-30,'U','L')
+step(19)
+for s in(-1,1): p(85984,'black',30*s,16,-10,'U','F')
+p(85861,'black',0,0,20); p(6141,'blue',0,0,-30); p(24246,'black',0,0,-10,'U','F')
+step(20); p(86876,'tan',0,-24,-50,'U','F'); p(4070,'dtan',0,-24,-30,'U','F'); p('3070b','lbg',0,-32,-30); p(85861,'black',0,-14,-16,'F','U'); p(77813,'black',0,-14,-8,'F','U')
+step(21); p(90370,'black',0,-8,20)
+step(22)
+for s,o,i in W: p(73825,'lbg',50*s,-16,-70,'U',o)
+step(23)
+for s in(-1,1): corner('lbg',50*s,-24,-90,s,1)
+step(24)
+for s,o,i in W: p(98282,'lbg',60*s,-24,-120,'U',o)
+step(25); p(3004,'black',0,-24,-170); p(3460,'lbg',0,-24,-150)
+for s in(-1,1): p(11211,'lbg',40*s,-24,-170)
+step(26)
+for s,o,i in W: p(79389,'lbg',50*s,-32,-170,'U',o)
+step(27)
+for s,o,i in W: p(77850,'black',72*s,-2,-170,o,'B'); p(3023,'lbg',80*s,-12,-170,o,'B'); p(11477,'aqua',72*s,8,-170,o,'D')
+step(28)
+for s in(-1,1): corner('black',30*s,-32,-150,s,-1); p('3069b','lbg',70*s,-32,-140,'U','L')
+step(29); p(4162,'black',0,-14,-204,'B','U')
+for x in range(-70,71,20): p(4070,'dbg',x,-4,-190,'D','B')
+for s in(-1,1): p(7835,'dbg',40*s,-4,-190,'D','B')
+step(31); p(11211,'lbg',0,-48,-170)
+step(32); p(3023,'blue',0,-32,-150)
+for s in(-1,1): p(3023,'blue',30*s,-40,-160,'U','L')
+step(33); p(3709,'black',0,-32,-120)
+for s in(-1,1): p(44861,'black',10*s,-32,-80,'U','L')
+step(34)
+for s in(-1,1): p(35480,'black',40*s,-32,-90)
+step(35)
+for s in(-1,1): p(15573,'dbg',50*s,-32,-120,'U','L'); p(6141,'blue',50*s,-40,-120); p(20482,'red' if s<0 else 'dbg',50*s,-48,-120)
+step(36); p(3795,'black',0,-8,60)
+for s in(-1,1): p(3023,'blue',30*s,-8,100,'U','L')
+step(37)
+for s,o,i in W: p(5090,'lbg',50*s,-16,0,'U',o); p(6141,'blue',50*s,-24,-50)
+step(39)
+for s in(-1,1): p(54200,'lbg',50*s,-24,-50,'U','F')
+step(40)
+for s in(-1,1): p(73825,'lbg',30*s,-32,-70,'U','F')
+p('2412b','silver',30,-44,-48,'F','L')
+p(3024,'tred',-30,-34,-48,'F','U'); p('3070b','tgreen',-30,-54,-48,'F','U')
+step(41); p(60032,'lbg',0,-72,-50,'U','F'); p(60601,'clear',0,-72,-50,'U','F')
+step(42)
+for s in(-1,1):
+    M=rot('x',-16)@ori('F','D'); at(48336,'black',(0,2,-20),(30*s,2,-30),M=M); at(15068,'black',(0,0,-10),(30*s,2,-30)+M@np.array([0,-2,20.]),M=M@rot('y',180))
+step(43); p(14718,'lbg',0,-80,-70)
+step(44); at(99021,'dbg',(0,-20,0),(0,-38,-90),M=rot('x',200))
+step(46)
+for s in(-1,1):
+    p(6587,'dtan',20*s,-35,-120,M=np.array([[0,0,1],[-1,0,0],[0,-1,0.]]))
+    p(99021,'dbg',20*s,-46,-120,M=np.array([[1,0,0],[0,0,1],[0,-1,0.]]))
+step(47)
+for s in(-1,1):
+    p(6536,'black',40*s,-46,-100,M=np.array([[1,0,0],[0,0,-1],[0,1,0.]]))
+    p(89678,'dbg',40*s,-56,-80,M=np.array([[0,0,1],[-1,0,0],[0,-1,0.]]))
+step(48); a=rot('x',20); c=np.array([0,-57,-97.]); p(78258,'dbg',*(c+a@np.array([0,0,-14.])),M=a@rot('x',90))
+for s in(-1,1): at(93609,'black',(0,0,0),c+a@np.array([0,0,-16-8*s]),M=a@rot('z',-55*s)@rot('y',90))
+step(49); p(78258,'red',-50,-54,-90)
+step(50); p(15573,'dbg',0,-88,-70); p(30162,'dbg',0,-92,-70)
+step(51)
+for s,o,i in W:
+    p(3937,'lbg',70*s,-48,-100,'U',o); M=rot('z',50*s)@ori('U',o); at(3938,'lbg',(0,10,0),(70*s,-38,-100),M=M)
+step(52); p(98100,'black',0,-56,-140); p(4740,'black',0,-64,-140)
+step(53); p(7052,'dblue',0,-64,-120)
+step(54)
+for s in(-1,1): p(3386,'red',30*s,-64,-150,'U','F'); p(11253,'lbg',30*s,-58,-132,'F','L')
+step(55)
+for s,o,i in W: p(99780,'black',50*s,-40,-160,'U',o); p(54200,'black',50*s,-40,-150,'U','F')
+step(56)
+for s,o,i in W: p(7835,'lbg',64*s,-42,-140,o,'U')
+step(57)
+for s in(-1,1): p(5091 if s>0 else 5092,'black',40*s,-72,-150); p(77808,'black',40*s,-64,-170)
+step(58)
+for s,o,i in W:
+    p(36841,'black',10*s,-38,-188,'B',o)
+    for k,c in enumerate(['black','clear','tred','tred','tred']): p(3024,c,(32+8*k)*s,-38,-178,o,'U')
+step(59)
+for s,o,i in W: p(54200,'torange',64*s,-38,-178,o,'F')
+step(60); p(33909,'dbg',0,-56,-180); p('2412b','black',0,-64,-170)
+step(61)
+for s in(-1,1):
+    p(7674,'black',40*s,-72,-170); p(15573,'dbg',62*s,-56,-178)
+    for x in(30,50): p(5404,'black',x*s,-72,-170,'U','F'); p(61409,'black',x*s,-68,-184,'B','D')
+step(63)
+for s,o,i in W: p(54657,'black',72*s,-28,-70,o,'B' if s>0 else 'F'); p(29120 if s>0 else 29119,'lbg',72*s,-28,-70,o,'U')
+step(65); p(3666,'white',0,-16,70); p(77850,'black',0,-16,50)
+step(66); p(3020,'black',20,-24,60); corner('black',-50,-24,70,1,-1)
+step(67)
+for s,o,i in W:
+    for z in(50,30,10,-10,-30,-50): p(54657 if z==50 else 60478,'black' if z==50 else 'lbg',72*s,-8,z,o,'B' if s>0 else 'F')
+    p(69729,'lbg',80*s,-8,0,o,'U')
+step(68)
+for s,o,i in W: p(54200,'lbg',64*s,-38,50,o,'F'); p(3024,'lbg',72*s,-38,30,o,'U'); p(7835,'lbg',64*s,-38,-20,o,'U')
+step(69)
+for s,o,i in W: p(36840,'lbg',80*s,-38,30,o,'U'); p(25269,'black',82*s,-60,30,'U','B')
+step(70); p(3460,'lbg',0,-32,70); p(54200,'black',-50,-24,50,'U','B')
+step(71); p(36840,'black',-30,-32,50,'U','B'); p(85861,'black',-30,-34,28,'B','U'); p(16091,'black',-30,-34,20,'B','U')
+step(72); p(3004,'black',0,-48,50)
+step(73); p(85984,'black',40,-24,50,'U','B')
+step(77); p(3020,'black',0,16,140)
+for x in(-40,0,40): p(33909,'black',x,8,140,'U','F')
+step(78)
+for s in(-1,1): corner('blue',10*s,0,130,s,-1); p(6141,'blue',50*s,0,130); p(99780,'white',40*s,-8,130,'U','F')
+step(82)
+for s in(-1,1): p(30925,'black',40*s,-10,152,'F','U'); p('4865b','black',40*s,-10,176,'F','U')
+step(83)
+for s in(-1,1): p(78329,'black',10*s,-8,130,'U','L')
+step(84); p(3666,'white',0,-16,130); p(35480,'dbg',0,-16,150)
+step(85)
+for s in(-1,1): corner('blue',10*s,-24,130,s,1); p(6141,'blue',50*s,-24,130)
+step(87); p(3001,'red',0,-32,100)
+for s,o,i in W: p(98282,'lbg',60*s,-32,100,'U',o)
+step(88); p(3020,'black',20,-40,80); corner('blue',-50,-40,90,1,-1)
+step(89); p(3460,'lbg',0,-32,130)
+step(90); p(3795,'black',0,-40,120)
+
+step(91); p(1751,'lbg',0,-48,100)
+for t,s,o,i in ((5091,-1,'L','R'),(5092,1,'R','L')): p(63864,'lbg',50*s,-48,110,'U','L'); p(t,'lbg',50*s,-48,60,'U','L')
+step(92)
+for s,o,i in W: p(85984,'lbg',70*s,-32,120,'U',o); p(15712,'lbg',70*s,-40,90); p(54200,'lbg',70*s,-32,70,'U',o)
+step(93); p(65633,'clear',0,-80,-50,'U','F')
+step(94)
+for s,o,i in W:
+    p(87087,'lbg',10*s,-48,150,'U',o); p(32952,'lbg',60*s,-38,150,o,'D'); p('3069b','white',40*s,-20,150,'D','B')
+    p(3023,'lbg',68*s,-28,150,o,'B'); p(54200,'lbg',68*s,-38,150,o,'U')
+step(95); p(67329,'dbg',0,-48,170,'U','F'); p(3666,'dbg',0,-18,188,'F','U')
+step(96)
+for s in(-1,1): p('3069b','aqua',20*s,-18,196,'F','U')
+step(97)
+for s,o,i in W: p(60592,'dbg',68*s,-28,170,o,'F'); p(60601,'white',68*s,-28,170,o,'F')
+step(98)
+for s,o,i in W: p(54200,'dbg',68*s,-38,170,o,'U')
+step(99)
+for s,o,i in W: p(11477,'aqua',60*s,-18,180,'F',o)
+step(100); p(7825,'black',0,-38,180,'F','U')
+step(103)
+Z=np.array([0,0,-1.])
+p(24307,'lbg',76,-8,160,M=np.stack([[0,-1,0],[-1,0,0],Z],1)); p(24299,'lbg',-76,-8,160,M=np.stack([[0,1,0],[1,0,0],Z],1))
+for s,o,i in W: p(20482,'dbg',84*s,-18,150,o,'U'); p('3070b','aqua',84*s,-18,170,o,'U')
+step(105); p('27965l','black',0,0,0); p('27965r','black',0,0,0)
+step(106)
+for s,o,i in W: p(64644,'lbg',50*s,-68,-70); p(11477,'aqua',40*s,-72,-70,'U',o)
+step(107); p(11090,'sgreen',56,-66,-74,M=np.array([[1,0,0],[0,0,1],[0,-1,0.]])); p(89522,'sgreen',56,-66,-104,M=np.array([[0,0,1],[0,1,0],[1,0,0.]])@np.diag([1,-1,-1])@np.diag([1,-1,-1]))
+step(108)
+for s,o,i in W:
+    H=rot('z',50*s); n=H@np.array([0,-1,0.]); up=H@np.array([-s,0,0.]); F_=np.array([0,0,1.])
+    q=np.array([70*s,-38,-100.])+H@np.array([0,-10,0.]) 
+    M=np.stack([F_,-n,up],1) if s>0 else np.stack([-up,-n,-F_],1)
+    own=(0,8,-20) if s>0 else (20,8,0)
+    at(7836,'aqua',own,q+F_*10,M=M); M2=np.stack([np.cross(-n,-F_),-n,-F_],1); at('3069b','aqua',(0,8,0),q-F_*20,M=np.stack([F_,-n,np.cross(F_,-n)],1))
+    at(7836,'aqua',(20,8,0) if s>0 else (0,8,-20),(80*s,-22,-170),M=np.stack([[0,0,-1],[-1,0,0],[0,1,0]],1) if s>0 else np.stack([[0,-1,0],[1,0,0],[0,0,1]],1))
+step(113)
+for s in(-1,1):
+    d=np.array([26*s,20,-95.]); d/=np.linalg.norm(d); z=np.array([0,-1,0])-np.array([0,-1,0])@d*d; z/=np.linalg.norm(z)
+    at(87618,'lbg',(0,0,-26),(40*s,-60,-80),M=np.stack([np.cross(-d,z),-d,z],1))
+if FAHRT:
+    step(114); p(77813,'yellow',0,-72,-140)
+    step(115); p('3069b','white',0,-38,-196,'B','U')
+    step(116); d=np.array([.12,-.84,-.53]); d/=np.linalg.norm(d); x=np.array([1,0,0])-d[0]*d; x/=np.linalg.norm(x); at(2614,'black',(0,0,0),(10,-70,-104),M=np.stack([x,-d,np.cross(x,-d)],1))
+else:
+    step(114); p(33492,'white',0,-80,-140); p('3062b','white',0,-104,-140); p(98138,'white',0,-112,-140)
+    step(115); p('3069b','orange',0,-38,-196,'B','U')
+    step(116)
+    for s,o,i in W:
+        for z,y in((-120,-16),(100,-24)):
+            p(30043,'lbg',70*s,y,z,'U',o); c=y+32; x=90*s
+            p(18977,'black',x,c,z,'F','D'); p(18976,'dbg',*(np.array([x,c,z])+ori('F','D')@np.array([0,0,6.])),'F','D'); p(14769,'grau',x,c+13,z,'D','F'); p(4274,'lbg',x,c-12,z,M=np.array([[0,1,0],[-1,0,0],[0,0,1.]]))
+
+t, R = next((q[2], q[3]) for q in P if q[0] == '65633'); P.append(('65633d', 'lbg', t, R, 93))
+for o in 'geo',: shutil.copy(f'{ROOT}/catalog/{o}/3668.json', f'{ROOT}/catalog/{o}/3668v.json')
+if FAHRT: export('delorean', 40, {'3668': ('sc-14769', 'grau'), '3668v': ('sc-14769', 'grau')})
+else: export('delorean-flug', max((q[3] @ np.array([x, y, z]) + q[2])[1] for q in P for b in [load(q[0])['bbox']] for x in (b[0], b[3]) for y in (b[1], b[4]) for z in (b[2], b[5])))

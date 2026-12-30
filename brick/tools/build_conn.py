@@ -160,8 +160,9 @@ if __name__ == '__main__':
     ids = sys.argv[1:]
     if not ids:
         f = json.load(open(ROOT / 'data/forms.json')); ids = {p['id'] for c in f['categories'] for p in c['parts']}
-        ids |= {r[0] for r in json.load(open(ROOT / 'data/f40.json'))['s'] if r[0]}
+        for n in ('f40', 'delorean', 'delorean-flug'): ids |= {r[0] for r in json.load(open(ROOT / f'data/{n}.json'))['s'] if r[0]}
     with ProcessPoolExecutor(6) as ex: res = {i: r for i, r in ex.map(part, sorted(ids), chunksize=8) if r}
+    if '3668' in res: res['3668v'] = res['3668']           # gleiche Form, nur die Räder sitzen tiefer
     if sys.argv[1:]:
         for i, r in res.items(): print(i, json.dumps(r))
     else:
