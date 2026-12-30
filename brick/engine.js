@@ -10,6 +10,9 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const STUD_R = 0.3;
 const STUD_H = 0.2;
+// Luft zwischen Steinen (0,1 mm). Ohne sie liegen Noppe und Innendecke des Steins darüber (beide 4 LDU) sowie Unterkante und
+// Oberseite in genau einer Ebene und flackern gegeneinander, sichtbar durch transparente Steine.
+const AIR = 0.012;
 const FAR = 10;               // "keine Kante in der Nähe"
 const COS_SMOOTH = Math.cos(THREE.MathUtils.degToRad(35));
 
@@ -245,7 +248,7 @@ export function prepareGeometry(P, { studs = [], studSegs = 32 } = {}) {
     }
   }
   for (const [x, y, z, h] of found) {
-    const f = h / STUD_H;
+    const f = (h - AIR) / STUD_H;
     for (let i = 0; i < sv; i++, o++) {
       pos[o*3] = sg.pos[i*3] + x; pos[o*3+1] = sg.pos[i*3+1] * f + y; pos[o*3+2] = sg.pos[i*3+2] + z;
       for (let j = 0; j < 3; j++) nor[o*4+j] = q16(sg.nor[i*3+j]);
@@ -563,6 +566,7 @@ export function catalogGeometry(d, { studSegs, base } = {}) {
   const cx = base !== undefined ? 0 : (x0 + x1) / 2, cz = base !== undefined ? 0 : (z0 + z1) / 2;
   for (let i = 0; i < n; i++) { P[i*3] -= cx; P[i*3+1] -= y0; P[i*3+2] -= cz; }
   const geo = prepareGeometry(P, { studSegs: studSegs || (n > 60000 ? 16 : 32) });
+  const py = geo.attributes.position; for (let i = 0; i < py.count; i++) if (Math.abs(py.array[i*3+1]) < 1e-4) py.array[i*3+1] = AIR / 2;
   const sx = x1 - x0, sz = z1 - z0;
   const a = geo.attributes.position, fx = sx > .5 ? (sx - GAP) / sx : 1, fz = sz > .5 ? (sz - GAP) / sz : 1;
   for (let i = 0; i < a.count; i++) { a.array[i*3] *= fx; a.array[i*3+2] *= fz; }

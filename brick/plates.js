@@ -1,7 +1,7 @@
 // Bodenplatten: flach, Straße, Insel, die alten Relief-Platten (Geometrie LDraw) und „ohne Platte“.
 // Alles wird um den Nullpunkt gebaut, y = 0 ist die Oberfläche unter den Noppen.
 import * as THREE from 'three';
-import * as E from './engine.js?v=7';
+import * as E from './engine.js?v=8';
 
 export const SIZES = [[16, 16], [16, 32], [32, 32], [48, 48]];
 export const COLORS = [['Wiese', '#1f7a3d'], ['Hellgrün', '#58a52c'], ['Sand', '#d9bb7b'], ['Wasser', '#0b63b0'], ['Hellgrau', '#9a9fa8'], ['Dunkelgrau', '#54585f'], ['Schnee', '#f2f3f2'], ['Schwarz', '#17191c'], ['Rosa', '#e78fb8']];

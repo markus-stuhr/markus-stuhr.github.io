@@ -85,7 +85,7 @@ export function initModelle(app) {
 
   async function vorlage(id, fragen) {
     if (FAMILIE ? !await frei() : fragen && await frage('Entwurf ersetzen?', `Statt deines Entwurfs wird der ${VORLAGEN[id].name} geladen. Dein Entwurf geht dabei verloren.`, [['Abbrechen'], ['Ersetzen', 'ja']]) !== 1) return false;
-    const r = await fetch(`data/${id}.json?v=2`); if (!r.ok) throw new Error('Das Modell konnte nicht geladen werden.');
+    const r = await fetch(`data/${id}.json?v=3`); if (!r.ok) throw new Error('Das Modell konnte nicht geladen werden.');
     const daten = await r.json();
     still = true; try { await app.laden(daten); } finally { still = false; }
     doc = null; offen = false; fehlt = ''; merken(); zeig();
@@ -228,7 +228,7 @@ export function initModelle(app) {
         };
       }
       if (!nur) for (const [id, v] of Object.entries(VORLAGEN)) {
-        const k = el(`<div class="m-karte"><button class="auf" aria-label="${v.name} öffnen"><img src="data/${id}.jpg?v=2" alt="" loading="lazy"><div class="txt"><b>${v.name}</b><small>Vorlage · ${v.teile} Teile</small></div></button></div>`, g);
+        const k = el(`<div class="m-karte"><button class="auf" aria-label="${v.name} öffnen"><img src="data/${id}.jpg?v=3" alt="" loading="lazy"><div class="txt"><b>${v.name}</b><small>Vorlage · ${v.teile} Teile</small></div></button></div>`, g);
         k.querySelector('.auf').onclick = async () => { try { if (await vorlage(id)) d.close(); } catch (e) { sag(e.message); } };
       }
     };

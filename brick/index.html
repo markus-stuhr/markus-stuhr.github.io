@@ -466,11 +466,11 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as E from './engine.js?v=7';
+import * as E from './engine.js?v=8';
 import { roomEnvironment, woodenTable } from './room.js?v=5';
-import * as P from './plates.js?v=2';
-import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=5';
-import { initModelle, dialog } from './modelle.js?v=40';
+import * as P from './plates.js?v=3';
+import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=6';
+import { initModelle, dialog } from './modelle.js?v=41';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const STUD        = 1.0;   // 1 stud = 1 unit
@@ -764,7 +764,7 @@ const matCache = new Map();
 function makeMat(color, isGhost) {
   const key = color + (isGhost ? '|g' : '');
   if (!matCache.has(key)) matCache.set(key,
-    isGhost ? E.plasticMaterial(baseColor(color), { transparent: true, opacity: 0.55 })
+    isGhost ? E.plasticMaterial(baseColor(color), { transparent: true, opacity: 0.68 })
     : isLightColor(color) ? E.lightMaterial(LIGHT_COLORS[color].color, LIGHT_COLORS[color].emissive)
     : isTransColor(color) ? E.transMaterial(color)
     : METAL.has(color) ? E.metalMaterial(color)
@@ -777,10 +777,10 @@ const boxCache = new Map();
 function boxGeo(w, d, type) {
   const key = `${type}|${w}|${d}`;
   if (!boxCache.has(key)) {
-    const h = typeHeight(type) - 0.01, studs = [];
+    const h = typeHeight(type) - 0.012, lift = 0.006, studs = [];     // Luft zum Nachbarn, siehe AIR in engine.js
     if (type === 'brick' || type === 'plate')
-      for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) studs.push([x - (w - 1) / 2, h, z - (d - 1) / 2]);
-    const g = new THREE.BoxGeometry(w - 0.012, h, d - 0.012); g.translate(0, h / 2, 0);
+      for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) studs.push([x - (w - 1) / 2, h + lift, z - (d - 1) / 2]);
+    const g = new THREE.BoxGeometry(w - 0.012, h, d - 0.012); g.translate(0, h / 2 + lift, 0);
     boxCache.set(key, E.fromBuffer(g, { studs }));
   }
   return boxCache.get(key);
@@ -888,6 +888,10 @@ function updateGhost(w, d, color, type) {
       ghostMesh.add(g);
     }
   } else ghostMesh = createBrickMesh(w, d, color, true, type, currentPartId);
+  // Erst nur die Tiefe, dann die Farbe: Die Vorschau zeigt so allein ihre vorderste Oberfläche. Ohne das scheinen alle Teile
+  // durcheinander durch und flackern beim Bewegen, weil sich ihre Zeichenreihenfolge ständig ändert.
+  const parts = []; ghostMesh.traverse(o => { if (o.isMesh) parts.push(o); });
+  for (const o of parts) { const z = new THREE.Mesh(o.geometry, ghostDepth); z.renderOrder = 1; o.renderOrder = 2; o.add(z); }
   // heller Rahmen, damit die Vorschau auch zwischen gleichfarbigen Steinen auffällt
   ghostMesh.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(ghostMesh), size = box.getSize(new THREE.Vector3()).addScalar(0.06);
@@ -901,6 +905,7 @@ function updateGhost(w, d, color, type) {
   sceneChanged(false);
   updateGhostFromMouse();
 }
+const ghostDepth = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true });
 const frameMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
 function hideGhost() {
   if (ghostMesh && ghostMesh.visible) { ghostMesh.visible = false; sceneChanged(false); }
