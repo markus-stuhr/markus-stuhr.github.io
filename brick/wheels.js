@@ -89,6 +89,7 @@ export const AXLES = {
   4488:  { base: 16, h: 0.8, w: 2, d: 2, pins: [[1.3, 0, 1, 0]] },
   67688: { base: 16, h: 0.8, w: 2, d: 2, pins: [[1.3, 0, 1, 0]] },
   66897: { base: 8,  h: 0.4, w: 2, d: 1, pins: [[0, 0.8, 0, 1]] },
+  3668:  { base: 32, h: 1.6, w: 6, d: 2, p: 1.1, pins: pair(2.8) },   // Technic-Motorblock 2×6, Räder auf Pins in den Endlöchern
   21445: { base: 8,  h: 0.4, w: 2, d: 1, pins: [[0, 0.8, 0, 1]] },
 };
-export const pinHeight = a => (a.base - 5) / 20;
+export const pinHeight = a => a.p ?? (a.base - 5) / 20;

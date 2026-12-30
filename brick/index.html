@@ -469,8 +469,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as E from './engine.js?v=6';
 import { roomEnvironment, woodenTable } from './room.js?v=5';
 import * as P from './plates.js?v=1';
-import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=3';
-import { initModelle, dialog } from './modelle.js?v=3';
+import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=4';
+import { initModelle, dialog } from './modelle.js?v=39';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const STUD        = 1.0;   // 1 stud = 1 unit
@@ -948,13 +948,25 @@ function snapToGrid(pos, w, d) {
 
 // Ober-/Unterkante eines Steins im 1×1-Feld bei (x, z); null = dort ist nichts (z. B. Radausschnitt)
 function edgeAt(b, st, x, z, top) {
-  const c = CARS[b.partId], y = st.y;
+  const c = carOf(b), y = st.y;
   if (!c) { const [w, d] = rotFootprint(b.w, b.d, st.rot || 0); return Math.abs(x - st.gx) < w / 2 + 0.49 && Math.abs(z - st.gz) < d / 2 + 0.49 ? y + (top ? b.height ?? typeHeight(b.type) : 0) : null; }
   const t = THREE.MathUtils.degToRad(st.rot || 0), dx = x - st.gx, dz = z - st.gz;
   const i = Math.floor(dx * Math.cos(t) - dz * Math.sin(t) + c.w / 2 + 1e-4), k = Math.floor(dx * Math.sin(t) + dz * Math.cos(t) + c.d / 2 + 1e-4);
   const v = i >= 0 && k >= 0 && i < c.w && k < c.d ? c[top ? 't' : 'b'][k * c.w + i] : null;
   return v === null ? null : y + v / 20;
 }
+// Frei gedrehte Teile (seitlich, kopfüber, schräg): b.tilt = Quaternion. Gedreht wird nur der Inhalt von b.mesh,
+// b.w/b.d/b.height sind dann die Maße der gedrehten Hülle; so rechnen Einrasten und Verschieben wie sonst auch.
+function tiltBrick(b, q) {
+  b.tilt = q;
+  const Q = new THREE.Quaternion(...q), box = new THREE.Box3(), o = new THREE.Vector3(), c = b.mesh.children[0];
+  c.geometry.boundingBox || c.geometry.computeBoundingBox();
+  box.copy(c.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(Q));
+  const s = box.getSize(new THREE.Vector3()); box.getCenter(o);
+  for (const m of b.mesh.children) { m.quaternion.copy(Q); m.position.set(-o.x, -box.min.y, -o.z); }
+  b.w = s.x; b.d = s.z; b.height = s.y;
+}
+const carOf = b => b.tilt ? null : CARS[b.partId];
 const placed = b => ({ gx: b.gx, gz: b.gz, y: b.mesh.position.y, rot: b.rot || 0 });
 // Mittelpunkte der 1×1-Felder eines Rechtecks
 function cellsIn(gx, gz, w, d) { const l = []; for (let x = gx - w / 2 + 0.5; x < gx + w / 2; x++) for (let z = gz - d / 2 + 0.5; z < gz + d / 2; z++) l.push([x, z]); return l; }
@@ -965,7 +977,7 @@ function getTopLayerAt(gx, gz, w, d) {
     if (b.host) continue;
     const [bw, bd] = rotFootprint(b.w, b.d, b.rot || 0);
     if (rectsOverlap(gx, gz, w, d, b.gx, b.gz, bw, bd)) {
-      if (CARS[b.partId]) { for (const [x, z] of cellsIn(gx, gz, Math.ceil(w), Math.ceil(d))) { const t = edgeAt(b, placed(b), x, z, true); if (t !== null && t > maxY) maxY = t; } continue; }
+      if (carOf(b)) { for (const [x, z] of cellsIn(gx, gz, Math.ceil(w), Math.ceil(d))) { const t = edgeAt(b, placed(b), x, z, true); if (t !== null && t > maxY) maxY = t; } continue; }
       const top = b.mesh.position.y + (b.height ?? typeHeight(b.type));
       if (top > maxY) maxY = top;
     }
@@ -990,7 +1002,7 @@ let moving = null;      // aufgenommene Steine { pivot, entries, from: Map, rot,
 let rotAnim = null;
 
 const topOf    = b => b.mesh.position.y + (b.height ?? typeHeight(b.type));
-const stateOf  = b => b.host ? { host: b.host, pin: b.pin } : { gx: b.gx, gz: b.gz, y: b.mesh.position.y, rot: b.rot || 0 };
+const stateOf  = b => b.host ? { host: b.host, pin: b.pin } : { gx: b.gx, gz: b.gz, y: b.mesh.position.y, rot: b.rot || 0, group: b.group };
 const ghostRot = () => moving ? (moving.pivot.host ? 0 : moving.rot) : (handWheel() ? 0 : currentRot);
 
 function applyState(b, s) {
@@ -1001,7 +1013,7 @@ function applyState(b, s) {
     b.mesh.updateWorldMatrix(true, true);
     return;
   }
-  b.gx = s.gx; b.gz = s.gz; b.rot = s.rot;
+  b.gx = s.gx; b.gz = s.gz; b.rot = s.rot; b.group = s.group;
   b.mesh.position.set(s.gx, s.y, s.gz);
   b.mesh.rotation.y = THREE.MathUtils.degToRad(s.rot);
   b.mesh.updateWorldMatrix(true, true);
@@ -1041,8 +1053,10 @@ function component(start) {
   const foot = b => rotFootprint(b.w, b.d, b.rot || 0);
   for (const a of queue) for (const b of bricks) {
     if (b.host || set.has(b)) continue;
+    if (a.group && a.group === b.group) { set.add(b); queue.push(b); continue; }
+    if (a.tilt || b.tilt) continue;        // Hüllen gedrehter Teile sagen nichts über Noppen aus
     if (!rectsOverlap(a.gx, a.gz, ...foot(a), b.gx, b.gz, ...foot(b))) continue;
-    if (CARS[a.partId] || CARS[b.partId]) {
+    if (carOf(a) || carOf(b)) {
       const A = placed(a), B = placed(b), touch = (p, P, q, Q, x, z) => { const t = edgeAt(p, P, x, z, true), u = edgeAt(q, Q, x, z, false); return t !== null && u !== null && Math.abs(t - u) < 0.03; };
       if (!cellsIn(a.gx, a.gz, ...foot(a)).some(([x, z]) => touch(a, A, b, B, x, z) || touch(b, B, a, A, x, z))) continue;
     } else if (Math.abs(topOf(a) - b.mesh.position.y) > 0.02 && Math.abs(topOf(b) - a.mesh.position.y) > 0.02) continue;
@@ -1054,7 +1068,7 @@ function component(start) {
 // Fahrzeuge bleiben für sich, auch wenn sie an einer Hauswand parken.
 function wholeThing(start) {
   const first = component(start), out = new Set(first), queue = [...first], done = new Set(first);
-  if (first.some(b => b.host)) return first;
+  if (first.some(b => b.host || b.group)) return first;
   const foot = b => rotFootprint(b.w, b.d, b.rot || 0), E = 0.02;
   for (const a of queue) {
     const [aw, ad] = foot(a), ay = a.mesh.position.y, at = topOf(a);
@@ -1064,7 +1078,7 @@ function wholeThing(start) {
       if (Math.min(at, topOf(b)) - Math.max(ay, b.mesh.position.y) < E) continue;
       const ox = (aw + bw) / 2 - Math.abs(a.gx - b.gx), oz = (ad + bd) / 2 - Math.abs(a.gz - b.gz);   // gx/gz = Mitte
       if (Math.min(ox, oz) < -E || Math.max(ox, oz) < 0.5) continue;   // Flächen müssen anliegen, eine Ecke reicht nicht
-      const more = component(b), car = more.some(m => m.host);
+      const more = component(b), car = more.some(m => m.host || m.group);
       for (const m of more) { done.add(m); if (!car) { out.add(m); queue.push(m); } }
     }
   }
@@ -1079,7 +1093,7 @@ function restLift(list) {
   for (const [b, s] of list) {
     if (!s.host) {
       const f = rotFootprint(b.w, b.d, s.rot);
-      if (CARS[b.partId]) for (const [x, z] of cellsIn(s.gx, s.gz, ...f)) { const u = edgeAt(b, s, x, z, false); if (u !== null) lift = Math.max(lift, getTopLayerAt(x, z, 1, 1) - u); }
+      if (carOf(b)) for (const [x, z] of cellsIn(s.gx, s.gz, ...f)) { const u = edgeAt(b, s, x, z, false); if (u !== null) lift = Math.max(lift, getTopLayerAt(x, z, 1, 1) - u); }
       else lift = Math.max(lift, getTopLayerAt(s.gx, s.gz, ...f) - s.y);
       continue;
     }
@@ -1139,7 +1153,7 @@ function handStates(gx, gz, y) {
     const f = moving.from.get(b);
     if (f.host) return [b, f];
     const dx = f.gx - p.gx, dz = f.gz - p.gz;
-    return [b, { gx: gx + dx * c + dz * s, gz: gz - dx * s + dz * c, y: y + f.y - p.y, rot: (f.rot + turn + 720) % 360 }];
+    return [b, { gx: gx + dx * c + dz * s, gz: gz - dx * s + dz * c, y: y + f.y - p.y, rot: (f.rot + turn + 720) % 360, group: moving.whole ? f.group : undefined }];
   });
 }
 
@@ -1218,8 +1232,11 @@ function commitGhost() {
 
 // Umschalter „Ganzes | Stein“: alles Zusammenhängende aufnehmen (Auto, Haus) oder nur den angetippten Stein
 let wholeMode = true;
+const onGrid = b => { const [w, d] = rotFootprint(b.w, b.d, b.rot || 0), s = snapToGrid({ x: b.gx, z: b.gz }, w, d); return Math.abs(s.x - b.gx) + Math.abs(s.z - b.gz) < 0.001; };
 function pickUp(touched) {
-  const whole = wholeMode, entry = whole && touched.host || touched;   // Rad angetippt → das Auto dazu
+  const whole = wholeMode; let entry = whole && touched.host || touched;   // Rad angetippt → das Auto dazu
+  // Gruppe: am ersten Teil führen, das im Raster liegt (Boden zuerst gespeichert)
+  if (whole && entry.group) entry = bricks.find(b => b.group === entry.group && !b.tilt && !b.host && onGrid(b)) || entry;
   const entries = entry.host ? [entry] : whole ? wholeThing(entry) : withWheels([entry]);
   scene.updateMatrixWorld();
   moving = { touched, pivot: entry, entries, whole, from: new Map(entries.map(b => [b, stateOf(b)])), rot: entry.rot || 0 };
@@ -1882,11 +1899,11 @@ function tickPreview() {
 }
 
 // ─── Modelle: speichern und laden (modelle.js) ───────────────────────────────
-// Stein: [Teilenummer | 0, Typ, Breite, Tiefe, Farbe, x, z, y, Drehung], Rad: [Teilenummer, 'rad', Index der Achsplatte, Achse, Farbe]
+// Stein: [Teilenummer | 0, Typ, Breite, Tiefe, Farbe, x, z, y, Drehung, freie Drehung (Quaternion) | 0, Gruppe | 0], Rad: [Teilenummer, 'rad', Index der Achsplatte, Achse, Farbe]
 const runde = n => Math.round(n * 1000) / 1000;
 function modelData() {
   const list = [...bricks, ...(moving ? moving.entries : [])], steine = list.filter(b => !b.host);
-  return { v: 1, g: { ...plate }, s: [...steine.map(b => { const f = moving && moving.from.get(b) || stateOf(b); return [b.partId || 0, b.type, b.w, b.d, b.color, f.gx, f.gz, runde(f.y), f.rot]; }),
+  return { v: 1, g: { ...plate }, s: [...steine.map(b => { const f = moving && moving.from.get(b) || stateOf(b); return [b.partId || 0, b.type, b.w, b.d, b.color, f.gx, f.gz, runde(f.y), f.rot, ...(b.tilt || f.group ? [b.tilt || 0, f.group || 0] : [])]; }),
     ...list.filter(b => b.host).map(b => [b.partId, 'rad', steine.indexOf(b.host), b.pin, b.color])] };
 }
 function clearModel() {
@@ -1908,9 +1925,10 @@ async function loadModel(data) {
       applyState(b, { host, pin: r[3] }); setPresent(b, true);
       continue;
     }
-    const [id, type, w, d, color, gx, gz, y, rot] = r, partId = id || null, geo = partId && catalogGeoCache.get(partId);
+    const [id, type, w, d, color, gx, gz, y, rot, tilt, group] = r, partId = id || null, geo = partId && catalogGeoCache.get(partId);
     const b = { mesh: createBrickMesh(w, d, color, false, type, partId), w, d, color, type, partId, height: geo && geo.geo ? geo.height : typeHeight(type) };
-    applyState(b, { gx, gz, y, rot }); setPresent(b, true); steine.push(b);
+    if (tilt) tiltBrick(b, tilt);
+    applyState(b, { gx, gz, y, rot, group: group || undefined }); setPresent(b, true); steine.push(b);
   }
   updateCount();
 }
@@ -1953,7 +1971,7 @@ modelle = initModelle({ daten: modelData, laden: loadModel, leeren: clearModel, 
   demo: async () => { buildDemoHouse(); await buildDemoCar(); } });
 document.body.classList.remove('knapp'); layout();   // Speichern-Knopf einsortieren
 modelle.start();
-window.__brick = { scene, camera, controls, pipeline, renderer, E, get bricks() { return bricks; } };
+window.__brick = { modelPicture, THREE, loadModel, modelData, scene, camera, controls, pipeline, renderer, E, get bricks() { return bricks; } };
 </script>
 </body>
 </html>

@@ -2,6 +2,8 @@
 // Eigene Modelle speichern sich nach dem ersten Mal von selbst, Modelle von anderen werden nur als Kopie gespeichert.
 const FAMILIE = /^brick\.illstyles\.de$/.test(location.hostname) || (location.port === '4262' && location.pathname.startsWith('/brick/'));
 const ENTWURF = 'brick-entwurf', NAME = 'brick-name';
+// Mitgelieferte Modelle, auch direkt über ?modell=f40
+const VORLAGEN = { f40: { name: 'Ferrari F40', teile: 308 } };
 const el = (h, p) => { const t = document.createElement('template'); t.innerHTML = h.trim(); const n = t.content.firstChild; p?.append(n); return n; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const neueId = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -63,6 +65,12 @@ export function initModelle(app) {
   const toast = el('<div id="m-toast" role="status"></div>', document.body); let tUhr = 0;
   const sag = (t, knopf, fn, ms = 6000) => { toast.replaceChildren(document.createTextNode(t)); if (knopf) { const b = el(`<button>${knopf}</button>`, toast); b.onclick = () => { toast.classList.remove('da'); fn(); }; } toast.classList.add('da'); clearTimeout(tUhr); tUhr = setTimeout(() => toast.classList.remove('da'), ms); };
 
+  const frage = (titel, text, knoepfe) => new Promise(ok => {
+    const d = dialog(`<h2>${esc(titel)}</h2><p>${esc(text)}</p><div class="m-reihe">${knoepfe.map(([t, k], i) => `<button data-i="${i}" class="${k || ''}">${t}</button>`).join('')}</div>`);
+    let wahl = -1; d.querySelectorAll('button').forEach(b => b.onclick = () => { wahl = +b.dataset.i; d.close(); });
+    d.addEventListener('close', () => ok(wahl));
+  });
+
   // ── Entwurf im Browser ──
   const merken = () => speicher.set(ENTWURF, JSON.stringify({ doc, offen, daten: app.daten() }));
   async function start() {
@@ -70,7 +78,18 @@ export function initModelle(app) {
     still = true;
     if (e && e.daten?.s?.length) { doc = FAMILIE ? e.doc : null; offen = !!e.offen; await app.laden(e.daten); } else await app.demo();
     still = false; zeig();
+    const v = new URLSearchParams(location.search).get('modell');
+    if (VORLAGEN[v]) { history.replaceState(null, '', location.pathname); await vorlage(v, !!(e && e.offen)); return; }
     if (FAMILIE && offen && mein()) sichern();
+  }
+
+  async function vorlage(id, fragen) {
+    if (FAMILIE ? !await frei() : fragen && await frage('Entwurf ersetzen?', `Statt deines Entwurfs wird der ${VORLAGEN[id].name} geladen. Dein Entwurf geht dabei verloren.`, [['Abbrechen'], ['Ersetzen', 'ja']]) !== 1) return false;
+    const r = await fetch(`data/${id}.json?v=1`); if (!r.ok) throw new Error('Das Modell konnte nicht geladen werden.');
+    const daten = await r.json();
+    still = true; try { await app.laden(daten); } finally { still = false; }
+    doc = null; offen = false; fehlt = ''; merken(); zeig();
+    return true;
   }
 
   // Wird bei jeder Änderung am Modell gerufen
@@ -82,7 +101,7 @@ export function initModelle(app) {
     zeig();
   }
   addEventListener('pagehide', () => { if (offen) merken(); });
-  if (!FAMILIE) return { start, geaendert };
+  if (!FAMILIE) return { start, geaendert, vorlage };
 
   // ── Datenbank ──
   async function api(pfad, methode = 'GET', body) {
@@ -136,11 +155,6 @@ export function initModelle(app) {
   }
 
   // ── Dialoge ──
-  const frage = (titel, text, knoepfe) => new Promise(ok => {
-    const d = dialog(`<h2>${esc(titel)}</h2><p>${esc(text)}</p><div class="m-reihe">${knoepfe.map(([t, k], i) => `<button data-i="${i}" class="${k || ''}">${t}</button>`).join('')}</div>`);
-    let wahl = -1; d.querySelectorAll('button').forEach(b => b.onclick = () => { wahl = +b.dataset.i; d.close(); });
-    d.addEventListener('close', () => ok(wahl));
-  });
   const eingabe = (titel, felder, knopf) => new Promise(ok => {
     const d = dialog(`<form method="dialog"><h2>${esc(titel)}</h2>${felder.map(f => `<label>${esc(f.label)}<input name="${f.name}" value="${esc(f.wert || '')}" maxlength="${f.max}" placeholder="${esc(f.bsp || '')}" autocomplete="off" required></label>`).join('')}
       <div class="m-reihe"><button type="button" class="ab">Abbrechen</button><button class="ja">${knopf}</button></div></form>`);
@@ -212,6 +226,10 @@ export function initModelle(app) {
             sag(`„${m.name}“ gelöscht.`, 'Rückgängig', async () => { try { await api('modelle/' + m.id, 'PUT', { zurueck: true }); liste = await api('modelle'); mal(); } catch (e) { sag(e.message); } }, 9000);
           } catch (e) { sag(e.message); }
         };
+      }
+      if (!nur) for (const [id, v] of Object.entries(VORLAGEN)) {
+        const k = el(`<div class="m-karte"><button class="auf" aria-label="${v.name} öffnen"><img src="data/${id}.jpg?v=1" alt="" loading="lazy"><div class="txt"><b>${v.name}</b><small>Vorlage · ${v.teile} Teile</small></div></button></div>`, g);
+        k.querySelector('.auf').onclick = async () => { try { if (await vorlage(id)) d.close(); } catch (e) { sag(e.message); } };
       }
     };
     d.addEventListener('close', () => document.body.append(toast));
