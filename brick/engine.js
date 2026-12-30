@@ -336,9 +336,11 @@ function logoTexture() {
 }
 
 // ─── Material ────────────────────────────────────────────────────────────────
-export const uniforms = { uBevel: { value: 0.03 }, uWear: { value: 1 }, uTexel: { value: 0.001 } };
+export const uniforms = { uBevel: { value: 0.03 }, uWear: { value: 1 }, uTexel: { value: 0.001 }, uCalm: { value: 1 } };
 
-function patch(mat, { wear = 1 } = {}) {
+// calm: für Transparentes. Winzige Lichtspitzen an Rundungen springen beim Bewegen von Pixel zu Pixel → rauer, wo sich
+// die Fläche stark krümmt, und Spitzen kappen, bevor Kantenglättung und Bloom sie verteilen.
+function patch(mat, { wear = 1, calm = false } = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms, { tSurface: { value: surfaceTexture() }, tLogo: { value: logoTexture() }, uWearM: { value: wear } });
     s.vertexShader = s.vertexShader
@@ -354,7 +356,7 @@ function patch(mat, { wear = 1 } = {}) {
         vSeed = fract(sin(vec3(dot(org.xyz, vec3(12.99, 78.23, 37.72)), dot(org.xyz, vec3(39.35, 11.14, 83.16)), dot(org.xyz, vec3(73.16, 52.23, 9.15)))) * 43758.547);`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform mat3 normalMatrix; uniform sampler2D tSurface, tLogo; uniform float uBevel, uWear, uWearM, uTexel;
+        uniform mat3 normalMatrix; uniform sampler2D tSurface, tLogo; uniform float uBevel, uWear, uWearM, uTexel, uCalm;
         varying vec4 vDist; varying vec2 vStud; varying vec3 vE0, vE1, vE2, vE3, vOP, vON; varying vec3 vSeed;`)
       .replace('#include <normal_fragment_begin>', `
         float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
@@ -387,9 +389,14 @@ function patch(mat, { wear = 1 } = {}) {
         vec3 normal = normalize(normalMatrix * pN) * faceDirection;
         roughnessFactor = clamp(roughnessFactor + ((sf.z - 0.27) * 0.32 + (sf2.z - 0.27) * 0.4 + edge * 0.06) * wear, 0.06, 1.0);
         diffuseColor.rgb *= 1.0 + (vSeed.z - 0.5) * 0.045;               // Chargen-Schwankung
-        diffuseColor.rgb *= 1.0 - 0.28 * smoothstep(0.55, 1.0, edge);    // Fuge zwischen Steinen`);
+        diffuseColor.rgb *= 1.0 - 0.28 * smoothstep(0.55, 1.0, edge);    // Fuge zwischen Steinen
+        ${calm ? 'vec3 kr = fwidth(bN); roughnessFactor = max(roughnessFactor, uCalm * min(0.42, 1.1 * sqrt(dot(kr, kr))));' : ''}`);
+    if (calm) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+        float lm = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), lk = lm > 0.7 ? 0.7 + 0.5 * (1.0 - exp((0.7 - lm) / 0.5)) : lm;
+        outgoingLight *= mix(1.0, lk / max(lm, 1e-4), uCalm);
+        #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'brick-abs-1';
+  mat.customProgramCacheKey = () => 'brick-abs-1' + (calm ? 'c' : '');
   return mat;
 }
 
@@ -404,7 +411,7 @@ export function transMaterial(color) {
   return patch(new THREE.MeshPhysicalMaterial({
     color: c.clone().lerp(new THREE.Color(1, 1, 1), 0.3), roughness: 0.06, ior: 1.5, transmission: 1, thickness: 0.35,
     attenuationColor: c, attenuationDistance: 1.6, specularIntensity: 1, side: THREE.DoubleSide,
-  }), { wear: 0.6 });
+  }), { wear: 0.6, calm: true });
 }
 export function lightMaterial(color, emissive) {
   return patch(new THREE.MeshPhysicalMaterial({ color, emissive, emissiveIntensity: 1.6, roughness: 0.2, side: THREE.DoubleSide }), { wear: 0.6 });

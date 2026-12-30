@@ -1,6 +1,6 @@
 // Räder (selbst modelliert, Maße nach den Originalteilen) und Achsplatten mit ihren Zapfen.
 // Einheiten: 1 = eine Noppe = 8 mm. Radachse = x, Ursprung = Nabe innen, +x zeigt nach außen.
-import * as E from './engine.js?v=6';
+import * as E from './engine.js?v=7';
 
 const TAU = Math.PI * 2;
 // Profil [[Radius, x], …] um die x-Achse drehen; warp(i, winkelIndex) verändert den Radius (Profilblöcke)

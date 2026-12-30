@@ -466,11 +466,11 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import * as E from './engine.js?v=6';
+import * as E from './engine.js?v=7';
 import { roomEnvironment, woodenTable } from './room.js?v=5';
-import * as P from './plates.js?v=1';
-import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=4';
-import { initModelle, dialog } from './modelle.js?v=39';
+import * as P from './plates.js?v=2';
+import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=5';
+import { initModelle, dialog } from './modelle.js?v=40';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const STUD        = 1.0;   // 1 stud = 1 unit
@@ -829,6 +829,14 @@ function stackHeight(bboxH) {
   return bboxH;
 }
 
+// Bei vielen Teilen auf einmal fällt online schon mal eine Anfrage aus. Nur „gibt es nicht“ (404) ist endgültig.
+async function fetchRetry(url) {
+  for (let i = 0; ; i++) {
+    try { const r = await fetch(url, i ? { cache: 'reload' } : {}); if (r.ok || r.status === 404) return r; if (i > 3) throw new Error(r.status); }
+    catch (e) { if (i > 3) throw e; }
+    await new Promise(ok => setTimeout(ok, 250 * 2 ** i));
+  }
+}
 async function ensureCatalogGeo(partId) {
   if (catalogGeoCache.has(partId)) return catalogGeoCache.get(partId);
   let entry = { geo: null, height: null, fw: null, fd: null };
@@ -840,7 +848,7 @@ async function ensureCatalogGeo(partId) {
   }
   const ax = AXLES[partId], car = CARS[partId];
   try {
-    const r = await fetch(`catalog/geo/${partId}.json`);
+    const r = await fetchRetry(`catalog/geo/${partId}.json`);
     if (r.ok) {
       const d = await r.json();
       if (d.positions && d.positions.length) {
@@ -852,7 +860,7 @@ async function ensureCatalogGeo(partId) {
         if (car) Object.assign(entry, { height: car.h / 20, fw: car.w, fd: car.d });
       }
     }
-  } catch (e) { /* Fallback = parametrische Box */ }
+  } catch (e) { return entry; }                     // nicht erreichbar: Ersatzstein, beim nächsten Mal wieder versuchen
   catalogGeoCache.set(partId, entry);
   return entry;
 }
