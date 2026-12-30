@@ -345,7 +345,25 @@
   #ghost-bar { position: fixed; z-index: 110; top: 0; left: 0; display: flex; gap: 6px; padding: 6px; border-radius: 18px; background: rgba(16,18,24,0.92); box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
   #ghost-bar[hidden], #ghost-bar button[hidden] { display: none; }
   #ghost-bar .wide { padding: 0 20px 0 16px; }
-  #ghost-bar .ok { background: #2f9e55; }
+  #ghost-bar .ok, #fine .ok { background: #2f9e55; }
+  #dock #btn-fine.active { background: rgba(255,210,60,0.2); color: #ffd23c; }
+  #fine { display: none; position: fixed; z-index: 105; left: calc(50% + var(--left) / 2); bottom: calc(14px + var(--bottom) + env(safe-area-inset-bottom)); transform: translateX(-50%); grid-template-columns: auto auto; gap: 8px 14px; align-items: center;
+    padding: 12px; border-radius: 18px; background: rgba(16,18,24,0.92); border: 1px solid rgba(255,255,255,0.12); max-width: calc(100vw - var(--left) - 16px); }
+  body.fine #fine { display: grid; }
+  body.fine #dock, body.fine #scope { display: none; }
+  body.fine #info { bottom: auto; top: calc(84px + env(safe-area-inset-top)); }
+  #fine button { min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: rgba(255,255,255,0.1); color: #fff; font: 600 14px 'Helvetica Neue', Helvetica, Arial, sans-serif; cursor: pointer; display: grid; place-items: center; padding: 0 10px; }
+  #fine button:active { transform: scale(0.95); }
+  .f-row { display: flex; gap: 8px; }
+  .f-pair { display: flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.05); border-radius: 12px; padding: 3px; }
+  .f-pair[hidden] { display: none; }
+  .f-pair span { width: 56px; text-align: center; font: 600 12px 'Helvetica Neue', Helvetica, Arial, sans-serif; color: rgba(255,255,255,0.85); }
+  .f-pair b { display: block; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .t0 { color: #ffd23c; } .t1 { color: #4fb3ff; } .t2 { color: #7ddb6a; }
+  #fine .f-pair[data-ax] button, #fine .f-pair[data-ax] span { color: inherit; }
+  #fine .seg button { background: none; color: rgba(255,255,255,0.8); padding: 0 12px; white-space: nowrap; }
+  #fine .seg button.active { background: rgba(255,210,60,0.2); color: #ffd23c; }
+  .f-end { grid-column: 1 / -1; display: flex; gap: 8px; } .f-end button { flex: 1; }
 
   #info { bottom: calc(92px + var(--bottom) + env(safe-area-inset-bottom)); left: calc(50% + var(--left) / 2); font-size: 13px; color: #fff; max-width: calc(100vw - var(--left) - 24px); white-space: normal; text-align: center; width: max-content; }
   #brick-count { top: auto; right: 14px; bottom: calc(14px + var(--bottom) + env(safe-area-inset-bottom)); }
@@ -376,7 +394,16 @@
     #dock button { padding: 0 11px; font-size: 13px; min-width: 44px; }
     #dock .mode-btn { padding: 0 10px; }
     #dock #btn-rotate { font-size: 0; gap: 0; }
+    #fine { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; width: calc(100vw - 16px); }
+    .f-row { gap: 4px; } .f-pair { flex: 1; gap: 0; padding: 2px; min-width: 0; } .f-pair span { flex: 1; width: auto; min-width: 0; font-size: 10px; } .f-pair b { font-size: 11px; }
+    #fine .f-pair button { min-width: 36px; padding: 0; } #fine .f-pair svg { width: 20px; } #fine .seg button { flex: 1; min-height: 40px; }
+    #ghost-bar .wide, #ghost-bar button { padding: 0 12px; min-width: 46px; } #gb-fine span { display: none; } #gb-rotate { font-size: 0 !important; gap: 0 !important; }
     #part-browser { height: 56%; }
+  }
+  @media (max-width: 430px) {
+    #dock { gap: 3px; padding: 5px; }
+    #dock button { padding: 0; min-width: 40px; }
+    #dock .mode-btn { padding: 0 7px; font-size: 12.5px; }
   }
 </style>
   <script defer src="/analytics.js"></script>
@@ -434,9 +461,17 @@
   <button onclick="dropHand()" aria-label="Weglegen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   <button id="gb-delete" onclick="deleteMoving()" aria-label="Stein löschen" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></svg></button>
   <button id="gb-rotate" class="wide" onclick="rotatePart()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg>Drehen</button>
+  <button id="gb-next" onclick="nextSnap()" aria-label="Andere Stelle" title="Andere Stelle (Tab)" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h14l-4-4M20 15H6l4 4"/></svg><span></span></button>
+  <button id="gb-fine" onclick="startFine()" aria-label="Feinjustieren" title="Feinjustieren (F)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span>Fein</span></button>
   <button id="gb-ok" class="wide ok" onclick="confirmGhost()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.500 12.500 5 5 10-11"/></svg>Setzen</button>
 </div>
 
+<!-- Feinjustieren -->
+<div id="fine" role="group" aria-label="Feinjustieren">
+  <div class="f-row"><div class="f-pair t0" data-ax="0"><button onclick="fineTurn(0,-1)" aria-label="Drehen zurück"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900"/><path d="M3.500 2.500v5h5"/></svg></button><span>Drehen<b data-sum="0">0°</b></span><button onclick="fineTurn(0,1)" aria-label="Drehen vor"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900"/><path d="M20.500 2.500v5h-5"/></svg></button></div><div class="f-pair t1" data-ax="1"><button onclick="fineTurn(1,-1)" aria-label="Kippen zurück"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900"/><path d="M3.500 2.500v5h5"/></svg></button><span>Kippen<b data-sum="1">0°</b></span><button onclick="fineTurn(1,1)" aria-label="Kippen vor"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900"/><path d="M20.500 2.500v5h-5"/></svg></button></div><div class="f-pair t2" data-ax="2"><button onclick="fineTurn(2,-1)" aria-label="Rollen zurück"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900"/><path d="M3.500 2.500v5h5"/></svg></button><span>Rollen<b data-sum="2">0°</b></span><button onclick="fineTurn(2,1)" aria-label="Rollen vor"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900"/><path d="M20.500 2.500v5h-5"/></svg></button></div></div><div class="seg"><button data-t="90" onclick="fineStep(true,90)">90°</button><button data-t="45" onclick="fineStep(true,45)">45°</button><button data-t="15" onclick="fineStep(true,15)">15°</button><button data-t="1" onclick="fineStep(true,1)">1°</button></div>
+  <div class="f-row"><div class="f-pair"><button onclick="fineMove(0,-1)" aria-label="nach links"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span>Seite</span><button onclick="fineMove(0,1)" aria-label="nach rechts"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div><div class="f-pair"><button onclick="fineMove(1,-1)" aria-label="nach vorn"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button><span>Tiefe</span><button onclick="fineMove(1,1)" aria-label="nach hinten"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div><div class="f-pair"><button onclick="fineMove(2,-1)" aria-label="runter"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button><span>Höhe</span><button onclick="fineMove(2,1)" aria-label="hoch"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div><div class="seg"><button data-m="1" onclick="fineStep(false,1)">1 Noppe</button><button data-m="0.5" onclick="fineStep(false,0.5)">½ Noppe</button><button data-m="0.05" onclick="fineStep(false,0.05)">fein</button></div>
+  <div class="f-end"><button onclick="fineCancel()">Abbrechen</button><button onclick="fineReset()">Auf Anfang</button><button class="ok" onclick="confirmGhost()">Setzen</button></div>
+</div>
 <div id="info"></div>
 <div id="scope" class="seg" role="group" aria-label="Was wird verschoben?">
   <button id="scope-whole" onclick="setWhole(true)" title="Taste G">Ganzes</button>
@@ -449,6 +484,7 @@
     <button class="mode-btn" id="btn-remove" onclick="setMode('remove')" aria-pressed="false">Entfernen</button>
   </div>
   <button id="btn-rotate" onclick="rotatePart()" title="Taste R"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg>Drehen</button>
+  <button id="btn-fine" onclick="toggleFine()" aria-pressed="false" aria-label="Feinjustieren" title="Feinjustieren (F)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
   <button id="btn-undo" onclick="undoLast()" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 3.5 9.5 8 14"/><path d="M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/></svg></button>
   <button id="btn-redo" onclick="redoLast()" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 5 4.500 4.500L16 14"/><path d="M20 9.500H10a5.500 5.500 0 0 0 0 11h3"/></svg></button>
 </div>
@@ -469,6 +505,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as E from './engine.js?v=8';
 import { roomEnvironment, woodenTable } from './room.js?v=5';
 import * as P from './plates.js?v=3';
+import * as C from './connect.js?v=1';
 import { WHEELS, AXLES, wheelGeometry, pinHeight } from './wheels.js?v=6';
 import { initModelle, dialog } from './modelle.js?v=42';
 
@@ -971,13 +1008,20 @@ function edgeAt(b, st, x, z, top) {
 // Frei gedrehte Teile (seitlich, kopfüber, schräg): b.tilt = Quaternion. Gedreht wird nur der Inhalt von b.mesh,
 // b.w/b.d/b.height sind dann die Maße der gedrehten Hülle; so rechnen Einrasten und Verschieben wie sonst auch.
 function tiltBrick(b, q) {
-  b.tilt = q;
-  const Q = new THREE.Quaternion(...q), box = new THREE.Box3(), o = new THREE.Vector3(), c = b.mesh.children[0];
-  c.geometry.boundingBox || c.geometry.computeBoundingBox();
-  box.copy(c.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(Q));
-  const s = box.getSize(new THREE.Vector3()); box.getCenter(o);
-  for (const m of b.mesh.children) { m.quaternion.copy(Q); m.position.set(-o.x, -box.min.y, -o.z); }
-  b.w = s.x; b.d = s.z; b.height = s.y;
+  b.base ||= { w: b.w, d: b.d, height: b.height ?? typeHeight(b.type) };
+  const own = b.mesh.children.filter(m => !m.isGroup), o = new THREE.Vector3(), Q = new THREE.Quaternion();   // Räder sind eigene Gruppen
+  for (const m of own) m.userData.home ||= m.position.clone();
+  b.tilt = q || null; Object.assign(b, b.base);
+  if (q) {
+    Q.set(...q);
+    const box = tiltedBox(own[0].geometry, Q), s = box.getSize(new THREE.Vector3());
+    box.getCenter(o); o.y = box.min.y; b.w = s.x; b.d = s.z; b.height = s.y;
+  }
+  for (const m of own) { m.quaternion.copy(Q); m.position.copy(m.userData.home).applyQuaternion(Q).sub(o); }
+}
+function tiltedBox(geo, Q) {
+  geo.boundingBox || geo.computeBoundingBox();
+  return new THREE.Box3().copy(geo.boundingBox).applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(Q));
 }
 const carOf = b => b.tilt ? null : CARS[b.partId];
 const placed = b => ({ gx: b.gx, gz: b.gz, y: b.mesh.position.y, rot: b.rot || 0 });
@@ -1015,10 +1059,11 @@ let moving = null;      // aufgenommene Steine { pivot, entries, from: Map, rot,
 let rotAnim = null;
 
 const topOf    = b => b.mesh.position.y + (b.height ?? typeHeight(b.type));
-const stateOf  = b => b.host ? { host: b.host, pin: b.pin } : { gx: b.gx, gz: b.gz, y: b.mesh.position.y, rot: b.rot || 0, group: b.group };
+const stateOf  = b => b.host ? { host: b.host, pin: b.pin } : { gx: b.gx, gz: b.gz, y: b.mesh.position.y, rot: b.rot || 0, group: b.group, tilt: b.tilt || null };
 const ghostRot = () => moving ? (moving.pivot.host ? 0 : moving.rot) : (handWheel() ? 0 : currentRot);
 
 function applyState(b, s) {
+  linksOld = true;
   if (s.host) {                          // Rad: sitzt als Kind an der Achsplatte und fährt mit ihr mit
     b.host = s.host; b.pin = s.pin;
     placeOnPin(b.mesh, s.host, s.pin);
@@ -1026,6 +1071,7 @@ function applyState(b, s) {
     b.mesh.updateWorldMatrix(true, true);
     return;
   }
+  if (s.tilt !== undefined && String(s.tilt) !== String(b.tilt || null)) tiltBrick(b, s.tilt);
   b.gx = s.gx; b.gz = s.gz; b.rot = s.rot; b.group = s.group;
   b.mesh.position.set(s.gx, s.y, s.gz);
   b.mesh.rotation.y = THREE.MathUtils.degToRad(s.rot);
@@ -1063,9 +1109,11 @@ function aim() {
 // Alle Steine, die über Noppen zusammenhängen (samt Rädern)
 function component(start) {
   const set = new Set([start.host || start]), queue = [...set];
-  const foot = b => rotFootprint(b.w, b.d, b.rot || 0);
+  const foot = b => rotFootprint(b.w, b.d, b.rot || 0), G = links(), free = b => (b.tilt || !onGrid(b)) && !G.get(b)?.length;
   for (const a of queue) for (const b of bricks) {
     if (b.host || set.has(b)) continue;
+    if (G.get(a)?.some(l => l.b === b)) { set.add(b); queue.push(b); continue; }                       // steckt aneinander
+    if ((free(a) || free(b)) && itemOf(a).near.intersectsBox(itemOf(b).near)) { set.add(b); queue.push(b); continue; }   // frei justiert und liegt an
     if (a.group && a.group === b.group) { set.add(b); queue.push(b); continue; }
     if (a.tilt || b.tilt) continue;        // Hüllen gedrehter Teile sagen nichts über Noppen aus
     if (!rectsOverlap(a.gx, a.gz, ...foot(a), b.gx, b.gz, ...foot(b))) continue;
@@ -1145,14 +1193,14 @@ function pick() {
   if (hit.object.userData.isFloor) {
     return Math.abs(hit.point.x) > plate.w / 2 + 1 || Math.abs(hit.point.z) > plate.d / 2 + 1 ? null : { x: hit.point.x, z: hit.point.z };
   }
-  const brick = brickOf(hit.object), p = { x: hit.point.x, z: hit.point.z, brick };
+  const n = hit.normal.clone().transformDirection(hit.object.matrixWorld);
+  if (n.dot(raycaster.ray.direction) > 0) n.negate();
+  const brick = brickOf(hit.object), p = { x: hit.point.x, z: hit.point.z, brick, point: hit.point.clone(), normal: n };
   if (brick.host) return p;
   const top = topOf(brick);
-  const n = hit.normal.clone().transformDirection(hit.object.matrixWorld);
   // Seitenwand getroffen (nicht nur eine Noppenflanke) → direkt davor anbauen
   if (Math.abs(n.y) < 0.5 && hit.point.y < top - 0.02) {
-    const s = n.dot(raycaster.ray.direction) > 0 ? -0.5 : 0.5;
-    p.x += n.x * s; p.z += n.z * s;
+    p.x += n.x * 0.5; p.z += n.z * 0.5;
   }
   return p;
 }
@@ -1166,16 +1214,160 @@ function handStates(gx, gz, y) {
     const f = moving.from.get(b);
     if (f.host) return [b, f];
     const dx = f.gx - p.gx, dz = f.gz - p.gz;
-    return [b, { gx: gx + dx * c + dz * s, gz: gz - dx * s + dz * c, y: y + f.y - p.y, rot: (f.rot + turn + 720) % 360, group: moving.whole ? f.group : undefined }];
+    return [b, { gx: gx + dx * c + dz * s, gz: gz - dx * s + dz * c, y: y + f.y - p.y, rot: (f.rot + turn + 720) % 360, tilt: f.tilt, group: moving.whole ? f.group : undefined }];
   });
 }
 
 // Vorschau am Zielpunkt einrasten lassen (immer ganz auf der Platte)
 let ghostOk = false;      // darf hier gesetzt werden?
+// Verbindungen: Noppen in jede Richtung, halbe Noppen, Klipse und Stäbe, Pins, Achsen, Scharniere (connect.js)
+let ghostPose = null;     // Lage der Teile-Geometrie, wenn nicht einfach im Raster gestapelt wird
+let snaps = [], snapI = 0, snapHit = null, linksOld = true, linkMap = null;
+let fine = null;          // Feinjustieren, siehe unten
+const TIGHT = 4;          // so viele Zellen dürfen sich überschneiden, bevor es als „steckt ineinander“ gilt
+const originOf = id => AXLES[id] ? [0, -AXLES[id].base, 0] : CARS[id] ? [CARS[id].ox * 20, -CARS[id].base, CARS[id].oz * 20] : null;
+const frameOf  = b => { const g = b.tilt ? b.base : b; return C.frame({ partId: b.partId, type: b.type, w: g.w, d: g.d, h: g.height ?? typeHeight(b.type), origin: originOf(b.partId) }); };
+function itemOf(b) {
+  const w = b.mesh.children[0].matrixWorld, o = b.item;
+  if (o && o.m.equals(w) && o.f.known) return o;
+  const box = new THREE.Box3().setFromObject(b.mesh.children[0]);
+  return b.item = { b, m: w.clone(), inv: w.clone().invert(), f: frameOf(b), box, near: box.clone().expandByScalar(0.01) };
+}
+function links() {
+  if (linksOld || !linkMap) { scene.updateMatrixWorld(); linkMap = C.graph(bricks.filter(b => !b.host).map(itemOf)); linksOld = false; }
+  return linkMap;
+}
+// Einzelnes Teil in der Hand? Nur das kann sich seitlich oder schräg anstecken
+const single = () => !handWheel() && (!moving || moving.entries.length === 1);
+const handFrame = () => moving ? itemOf(moving.pivot).f : C.frame({ partId: currentPartId, type: currentType, w: currentW, d: currentD, h: typeHeight(currentType), origin: originOf(currentPartId) });
+function findSnaps(hit) {
+  if (!hit.point || !hit.brick || hit.brick.host || !single()) return [];
+  const f = handFrame();
+  if (!f.known || !f.list.length) return [];
+  const all = bricks.filter(b => !b.host).map(itemOf), hosts = all.filter(i => i.box.distanceToPoint(hit.point) < 0.4), G = links();
+  const near = moving ? new THREE.Quaternion().setFromRotationMatrix(itemOf(moving.pivot).m) : null;
+  const taken = t => 'sSBPAO'.includes(t.k) && hosts.some(h => (G.get(h.b) || []).some(l => l.c.own === t.own && l.c.p.distanceToSquared(t.p) < 0.001));
+  const turn = moving ? moving.rot - (moving.from.get(moving.pivot).rot || 0) : currentRot;
+  const list = C.options(f, hit, hosts, { others: all, taken, roll: turn, near });
+  const geo = moving ? moving.pivot.mesh.children[0].geometry : ghostMesh.children[0].geometry; geo.boundingBox || geo.computeBoundingBox();
+  for (const o of list) if (new THREE.Box3().copy(geo.boundingBox).applyMatrix4(o.m).min.y < -0.02) { o.score += 5; o.hits += 99; }   // ragt in den Tisch
+  return list.sort((a, b) => a.score - b.score);
+}
+function handContent() { return moving ? moving.pivot.mesh.children[0] : null; }
+function setPose(m) {
+  ghostPose = m;
+  const c = handContent(), G = m.clone(); if (c) G.multiply(new THREE.Matrix4().compose(c.position, c.quaternion, c.scale).invert());
+  const s = new THREE.Vector3(); G.decompose(ghostMesh.position, ghostMesh.quaternion, s);
+}
+// Lage der Geometrie → Zustand zum Speichern
+function stateFromPose(b, m, group) {
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(p, q, s);
+  const n = v => +v.toFixed(4), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), x = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+  const deg = (THREE.MathUtils.radToDeg(Math.atan2(-x.z, x.x)) + 360) % 360, k = Math.round(deg / 90) * 90;
+  if (up.y > 0.99999 && (Math.abs(deg - k) < 0.05 || AXLES[b.partId])) return { gx: n(p.x), gz: n(p.z), y: n(p.y), rot: Math.abs(deg - k) < 0.05 ? k % 360 : +deg.toFixed(2), tilt: null, group };
+  const box = tiltedBox(b.mesh.children[0].geometry, q), c = box.getCenter(new THREE.Vector3());
+  return { gx: n(p.x + c.x), gz: n(p.z + c.z), y: n(p.y + box.min.y), rot: 0, tilt: q.toArray().map(v => +v.toFixed(6)), group };
+}
+function poseStates(m) {
+  if (!moving) return null;
+  const D = m.clone().multiply(moving.pivot.mesh.children[0].matrixWorld.clone().invert());
+  return moving.entries.map(b => { const f = moving.from.get(b); return [b, f.host ? f : stateFromPose(b, D.clone().multiply(b.mesh.children[0].matrixWorld), moving.whole ? f.group : undefined)]; });
+}
+window.nextSnap = function() { if (snaps.length > 1) { snapI = (snapI + 1) % snaps.length; resolveGhost(); sceneChanged(false); } };
+
+// ─── Feinjustieren: in Schritten drehen, kippen, rollen und verschieben ──────
+let wantFine = false, turnStep = 45, moveStep = 0.5;
+const RING = [0xffd23c, 0x4fb3ff, 0x7ddb6a];
+const rings = new THREE.Group(); rings.visible = false; scene.add(rings);
+for (const c of RING) {
+  const l = new THREE.Mesh(new THREE.TorusGeometry(1, 0.016, 8, 72), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), depthTest: false, transparent: true })); l.renderOrder = 5; rings.add(l);
+}
+const hasWheels = () => !!moving && moving.entries.some(b => b.host);
+window.startFine = function() {
+  if (fine || handWheel() || !ghostMesh || !ghostMesh.visible) return false;
+  ghostMesh.updateMatrixWorld(true); pinned = true; rotAnim = null;
+  const c = handContent(), base = ghostPose ? ghostPose.clone() : c ? ghostMesh.matrixWorld.clone().multiply(new THREE.Matrix4().compose(c.position, c.quaternion, c.scale)) : ghostMesh.matrixWorld.clone();
+  let p = null, n = null; const o = ghostPose && snaps[snapI];
+  if (hasWheels()) n = new THREE.Vector3(0, 1, 0);
+  else if (o) { p = o.t.p.clone(); n = o.t.d.clone(); }
+  else if (moving && moving.mate && anchor?.home) { p = moving.mate.o.p.clone(); n = moving.mate.o.d.clone(); }      // schon verbaut: um seine Verbindung drehen
+  n ||= new THREE.Vector3(0, 1, 0).transformDirection(base); if (n.y < -0.1) n.negate();
+  if (!p) { const b = new THREE.Box3().setFromObject(ghostMesh); p = b.getCenter(new THREE.Vector3()); if (hasWheels()) p.y = b.min.y; }
+  const e = [[1, 0, 0], [0, 0, 1], [0, 1, 0]].map(a => new THREE.Vector3(...a).transformDirection(base)).find(a => Math.abs(a.dot(n)) < 0.3) || new THREE.Vector3(1, 0, 0);
+  e.addScaledVector(n, -e.dot(n)).normalize();
+  const size = new THREE.Box3().setFromObject(ghostMesh).getSize(new THREE.Vector3());
+  fine = { base, p, axes: [n, e, new THREE.Vector3().crossVectors(e, n)], rot: new THREE.Quaternion(), off: new THREE.Vector3(), sum: [0, 0, 0], r: Math.min(6, Math.max(1, size.length() / 2 * 0.8)), wheels: hasWheels(), held: !!(o || (moving && moving.mate && anchor?.home)) };
+  showFine(); return true;
+};
+function finePose() {
+  const { base, p, rot, off } = fine;
+  return new THREE.Matrix4().makeTranslation(p.x + off.x, p.y + off.y, p.z + off.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(rot)).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)).multiply(base);
+}
+function showFine() {
+  const m = finePose(); setPose(m);
+  if (!fine.held) {                        // liegt lose da: nicht in den Tisch kippen
+    ghostMesh.updateMatrixWorld(true); const y = new THREE.Box3().setFromObject(moving ? ghostMesh : ghostMesh.children[0]).min.y;
+    if (y < -0.001) { m.elements[13] -= y; setPose(m); }
+  }
+  ghostOk = ghostMesh.visible = true;
+  let hits = 0;
+  if (single()) hits = C.overlap(moving ? itemOf(moving.pivot).f : frameOf({ partId: currentPartId, type: currentType, w: currentW, d: currentD }), m, bricks.filter(b => !b.host).map(itemOf));
+  fine.hits = hits; frameMat.color.set(hits > TIGHT ? 0xff9a3c : 0xffffff);
+  rings.visible = true; rings.position.copy(fine.p).add(fine.off);
+  rings.children.forEach((l, i) => { l.visible = !i || !fine.wheels; l.scale.setScalar(fine.r * (1 - i * 0.06)); l.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), fine.axes[i].clone().applyQuaternion(fine.rot)); });
+  sceneChanged(false);
+}
+window.fineTurn = function(i, dir) {
+  if (!fine) return;
+  fine.rot.premultiply(new THREE.Quaternion().setFromAxisAngle(fine.axes[i].clone().applyQuaternion(fine.rot), THREE.MathUtils.degToRad(dir * turnStep)));
+  fine.sum[i] = (fine.sum[i] + dir * turnStep) % 360; showFine();
+};
+// 0 = links/rechts, 1 = vor/zurück (so wie man gerade schaut), 2 = hoch/runter
+window.fineMove = function(i, dir) {
+  if (!fine) return;
+  const [n, e, f] = fine.axes, m = camera.matrixWorld.elements, right = new THREE.Vector3(m[0], m[1], m[2]), back = new THREE.Vector3(m[8], m[9], m[10]).addScaledVector(n, -(m[8] * n.x + m[9] * n.y + m[10] * n.z));
+  const x = Math.abs(e.dot(right)) >= Math.abs(f.dot(right)) ? e : f, z = x === e ? f : e;
+  const v = i === 0 ? x.clone().multiplyScalar(Math.sign(x.dot(right)) || 1) : i === 1 ? z.clone().multiplyScalar(-Math.sign(z.dot(back)) || 1) : n.clone();
+  fine.off.addScaledVector(v, dir * (i === 2 && moveStep > 0.1 ? moveStep * 0.4 : moveStep)); showFine();
+};
+window.fineStep = function(turn, v) { if (turn) turnStep = v; else moveStep = v; };
+window.fineReset = function() { if (fine) { fine.rot.identity(); fine.off.set(0, 0, 0); fine.sum = [0, 0, 0]; showFine(); } };
+function endFine() { fine = null; rings.visible = false; }
+window.fineCancel = function() {          // zurück zur Vorschau, wie sie vorher lag
+  if (!fine) return;
+  fineReset(); endFine();
+  if (document.body.classList.contains('touch')) resolveGhost(); else cancelGhost();
+};
+window.toggleFine = function() { if (pinned && startFine()) return; wantFine = !wantFine; };
 function resolveGhost() {
-  if (!ghostMesh) return;
-  if (!anchor) { hideGhost(); return; }
-  const p = ghostMesh.position, before = p.toArray().join() + ghostMesh.visible + ghostOk;
+  if (!ghostMesh || fine) return;
+  if (!anchor) { ghostPose = null; snaps = []; hideGhost(); return; }
+  const p = ghostMesh.position, look = () => p.toArray().join() + ghostMesh.quaternion.toArray().join() + ghostMesh.visible + ghostOk + frameMat.color.getHex(), before = look();
+  const same = snapHit && anchor.point && snapHit.distanceTo(anchor.point) < 0.05, had = snapI;
+  snaps = findSnaps(anchor); snapHit = anchor.point || null; snapI = same && had < snaps.length ? had : 0;
+  const o = snaps[snapI], flat = o && 'sS'.includes(o.t.k) && o.t.d.y > 0.999;
+  // Alles frei oder bewusst gewählt → einrasten. Sonst wie gewohnt obendrauf stapeln
+  if (o && !(flat && !snapI && o.hits > TIGHT)) {
+    const q0 = ghostMesh.quaternion.clone(), p0 = p.clone(), spin = rotAnim && rotAnim.snap;
+    setPose(o.m); ghostOk = ghostMesh.visible = true;
+    if (spin) rotAnim = { ...rotAnim, snap: true, q0, p0, q1: ghostMesh.quaternion.clone(), p1: p.clone() }; else rotAnim = null;
+    frameMat.color.set(o.hits > TIGHT ? 0xff9a3c : 0xffffff);
+    if (before !== look()) sceneChanged(false);
+    return;
+  }
+  ghostPose = null; snaps = [];
+  if (anchor.home && moving && !moving.pivot.host) {
+    const f0 = moving.from.get(moving.pivot), turn = moving.rot - f0.rot, k = moving.mate;
+    if (!turn || (k && (moving.pivot.tilt || !'sS'.includes(k.o.k)))) {     // liegt noch an seinem Platz
+      const n = k ? k.o.d : new THREE.Vector3(0, 1, 0), p0 = k ? k.o.p : new THREE.Vector3(), A = v => new THREE.Matrix4().makeTranslation(...v);
+      setPose(A([p0.x, p0.y, p0.z]).multiply(new THREE.Matrix4().makeRotationAxis(n, THREE.MathUtils.degToRad(turn))).multiply(A([-p0.x, -p0.y, -p0.z])).multiply(moving.pivot.mesh.children[0].matrixWorld));
+      if (!turn) ghostPose = null;                                          // unverändert: Zustand bleibt genau, wie er war
+      rotAnim = null; ghostOk = ghostMesh.visible = true; frameMat.color.set(0xffffff);
+      if (before !== look()) sceneChanged(false);
+      return;
+    }
+  }
+  if (!rotAnim || rotAnim.snap) { rotAnim = null; ghostMesh.rotation.set(0, THREE.MathUtils.degToRad(ghostRot()), 0); }
   if (handWheel()) {
     const q = new THREE.Quaternion();
     ghostOk = !!anchor.host;
@@ -1189,23 +1381,31 @@ function resolveGhost() {
     }
     ghostMesh.visible = true;
   } else {
-    const [w, d] = curFootprint(), hx = plate.w / 2, hz = plate.d / 2, s = snapToGrid(anchor, w, d);
+    const [w, d] = curFootprint(), hx = plate.w / 2, hz = plate.d / 2, s = snapToGrid(anchor, w, d), hf = !(moving && moving.pivot.tilt) && handFrame(), g = hf && gridShift(hf, anchor.x, anchor.z, ghostRot());
+    if (g) { s.x = +(anchor.x + g[0]).toFixed(3); s.z = +(anchor.z + g[1]).toFixed(3); }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const [b, t] of handStates(s.x, s.z, 0)) {
       if (t.host) continue;
       const [bw, bd] = rotFootprint(b.w, b.d, t.rot);
       x0 = Math.min(x0, t.gx - bw / 2); x1 = Math.max(x1, t.gx + bw / 2); z0 = Math.min(z0, t.gz - bd / 2); z1 = Math.max(z1, t.gz + bd / 2);
     }
-    s.x += Math.max(0, -hx - x0) - Math.max(0, x1 - hx);
-    s.z += Math.max(0, -hz - z0) - Math.max(0, z1 - hz);
+    const fit = v => g ? Math.sign(v) * Math.ceil(Math.abs(v) - 0.3) : v;                        // Überstand von Noppe oder Griff darf über den Rand
+    s.x += fit(Math.max(0, -hx - x0)) - fit(Math.max(0, x1 - hx));
+    s.z += fit(Math.max(0, -hz - z0)) - fit(Math.max(0, z1 - hz));
     const from = moving && moving.from.get(moving.pivot);
+    if (anchor.home && from && moving.rot === from.rot) { s.x = from.gx; s.z = from.gz; }
     // Unverändert abgelegt → bleibt genau, wo er war (auch unter anderen Steinen)
-    const y = from && s.x === from.gx && s.z === from.gz && moving.rot === from.rot ? from.y : restLift(handStates(s.x, s.z, 0));
+    let y = from && s.x === from.gx && s.z === from.gz && moving.rot === from.rot ? from.y : null;
+    if (y === null && !anchor.brick && single() && hf && hf.known) {        // auf den Boden gezeigt: passt es dort, auch unter einen Überhang?
+      const y0 = P.groundAt(plate, s.x, s.z, Math.max(0.5, w - 0.3), Math.max(0.5, d - 0.3)), m = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(ghostRot())).setPosition(s.x, y0, s.z);
+      if (C.overlap(hf, m, bricks.filter(b => !b.host).map(itemOf)) <= TIGHT) y = y0;
+    }
+    y ??= restLift(handStates(s.x, s.z, 0));
     p.set(s.x, y, s.z);
-    ghostOk = ghostMesh.visible = x1 - x0 <= plate.w && z1 - z0 <= plate.d;
+    ghostOk = ghostMesh.visible = x1 - x0 <= plate.w + 0.3 && z1 - z0 <= plate.d + 0.3;
   }
   frameMat.color.set(ghostOk ? 0xffffff : 0xff3b30);
-  if (before !== p.toArray().join() + ghostMesh.visible + ghostOk) sceneChanged(false);
+  if (before !== look()) sceneChanged(false);
 }
 
 function updateGhostFromMouse() {
@@ -1219,9 +1419,10 @@ function updateGhostFromMouse() {
 function commitGhost() {
   if (!ghostMesh || !ghostMesh.visible || !ghostOk) return;
   const wheel = handWheel(), { x, y, z } = ghostMesh.position;
+  if (fine) endFine();
   if (moving) {
-    const { entries, from, pivot } = moving, to = wheel ? [[pivot, { host: anchor.host, pin: anchor.pin }]] : handStates(x, z, y);
-    const moves = to.map(([b, t]) => [b, from.get(b), t]).filter(([, f, t]) => Object.keys(t).some(k => f[k] !== t[k]));
+    const { entries, from, pivot } = moving, to = wheel ? [[pivot, { host: anchor.host, pin: anchor.pin }]] : ghostPose ? poseStates(ghostPose) : anchor?.home && moving.rot === from.get(pivot).rot ? entries.map(b => [b, from.get(b)]) : handStates(x, z, y);
+    const moves = to.map(([b, t]) => [b, from.get(b), t]).filter(([, f, t]) => Object.keys(t).some(k => String(f[k]) !== String(t[k])));
     const old = pivot.host;
     moving = null;
     for (const [b, t] of to) applyState(b, t);
@@ -1234,27 +1435,37 @@ function commitGhost() {
     const mesh = createBrickMesh(currentW, currentD, currentColor, false, currentType, currentPartId);
     const [w, d] = partFootprint();  // echter Footprint (Geometrie bei Katalog, w/d bei parametrisch)
     const entry = { mesh, w, d, color: currentColor, type: currentType, partId: currentPartId, height: currentHeight() };
-    applyState(entry, wheel ? { host: anchor.host, pin: anchor.pin } : { gx: x, gz: z, y, rot: currentRot });
+    applyState(entry, wheel ? { host: anchor.host, pin: anchor.pin } : ghostPose ? stateFromPose(entry, ghostPose) : { gx: x, gz: z, y, rot: currentRot });
     setPresent(entry, true);
     pushUndo({ add: [entry], moves: wheel ? settle(entry.host) : [] });
     pinned = false; anchor = null;
   }
+  ghostPose = null; snaps = []; snapI = 0;
   hideGhost();
   updateCount();
 }
 
 // Umschalter „Ganzes | Stein“: alles Zusammenhängende aufnehmen (Auto, Haus) oder nur den angetippten Stein
 let wholeMode = true;
-const onGrid = b => { const [w, d] = rotFootprint(b.w, b.d, b.rot || 0), s = snapToGrid({ x: b.gx, z: b.gz }, w, d); return Math.abs(s.x - b.gx) + Math.abs(s.z - b.gz) < 0.001; };
+// Teile mit Seitennoppe, Griff oder Klips haben ihre Mitte neben dem Raster: dann zählt die Aufnahme unten, nicht die Hülle
+function gridShift(f, x, z, rot) {
+  const c = f && f.list.find(c => c.k === 'S' && c.d.y < -0.99 && !c.half); if (!c) return null;
+  const t = THREE.MathUtils.degToRad(rot || 0), X = x + c.p.x * Math.cos(t) + c.p.z * Math.sin(t), Z = z - c.p.x * Math.sin(t) + c.p.z * Math.cos(t), near = v => Math.round(v - 0.5) + 0.5 - v;
+  return [near(X), near(Z)];
+}
+const onGrid = b => { const g = !b.tilt && gridShift(frameOf(b), b.gx, b.gz, b.rot); if (g) return Math.abs(g[0]) + Math.abs(g[1]) < 0.02; const [w, d] = rotFootprint(b.w, b.d, b.rot || 0), s = snapToGrid({ x: b.gx, z: b.gz }, w, d); return Math.abs(s.x - b.gx) + Math.abs(s.z - b.gz) < 0.001; };
 function pickUp(touched) {
   const whole = wholeMode; let entry = whole && touched.host || touched;   // Rad angetippt → das Auto dazu
   // Gruppe: am ersten Teil führen, das im Raster liegt (Boden zuerst gespeichert)
   if (whole && entry.group) entry = bricks.find(b => b.group === entry.group && !b.tilt && !b.host && onGrid(b)) || entry;
   const entries = entry.host ? [entry] : whole ? wholeThing(entry) : withWheels([entry]);
+  if (whole && !entry.host && (entry.tilt || !onGrid(entry))) entry = entries.find(b => !b.tilt && !b.host && onGrid(b)) || entry;
   scene.updateMatrixWorld();
   moving = { touched, pivot: entry, entries, whole, from: new Map(entries.map(b => [b, stateOf(b)])), rot: entry.rot || 0 };
-  anchor = entry.host ? stateOf(entry) : { x: entry.gx, z: entry.gz };
-  bricks = bricks.filter(b => !entries.includes(b));
+  anchor = entry.host ? stateOf(entry) : { x: entry.gx, z: entry.gz, home: true };
+  // Woran hängt das Teil? Klipse und Scharniere zuerst: darum dreht es sich, solange es an seinem Platz liegt
+  if (entries.length === 1 && !entry.host) moving.mate = [...links().get(entry) || []].sort((a, b) => ('sS'.includes(a.o.k) ? 1 : 0) - ('sS'.includes(b.o.k) ? 1 : 0))[0];
+  bricks = bricks.filter(b => !entries.includes(b)); linksOld = true;
   for (const b of entries) b.mesh.visible = false;
   const pin = pinned; pinned = true;                 // Vorschau erst einmal genau am alten Platz
   updateGhost(currentW, currentD, currentColor, currentType);
@@ -1270,7 +1481,7 @@ function putBack() {
   return entries;
 }
 window.setWhole = function(on) {
-  if (on === wholeMode || mode !== 'move') return;
+  if (on === wholeMode || mode !== 'move' || fine) return;
   const touched = moving && moving.touched, pin = pinned;
   if (touched) putBack();
   wholeMode = on;
@@ -1278,12 +1489,12 @@ window.setWhole = function(on) {
   updateUI();
 };
 window.toggleWhole = () => setWhole(!wholeMode);
-window.cancelGhost = function() { pinned = false; anchor = null; putBack(); hideGhost(); updateCount(); };
+window.cancelGhost = function() { endFine(); ghostPose = null; snaps = []; pinned = false; anchor = null; putBack(); hideGhost(); updateCount(); };
 // ✕ / Esc: aufgenommener Stein zurück an seinen Platz, neues Teil aus der Hand legen
 window.dropHand = function() { const wasMoving = !!moving; cancelGhost(); if (!wasMoving && mode !== 'move') setMode('move'); };
 window.confirmGhost = function() { commitGhost(); };
 window.deleteMoving = function() {
-  const entries = putBack();
+  endFine(); const entries = putBack();
   pinned = false; anchor = null; hideGhost();
   if (entries) removeBricks(entries);
 };
@@ -1299,6 +1510,7 @@ function removeBrickAt() { const h = pick(); if (h && h.brick) removeBricks([h.b
 // ─── Undo / Redo ─────────────────────────────────────────────────────────────
 function pushUndo(cmd) { undoStack.push(cmd); redoStack.length = 0; }
 function setPresent(b, on) {
+  linksOld = true;
   if (on) { (b.host ? b.host.mesh : scene).add(b.mesh); bricks.push(b); b.mesh.updateWorldMatrix(true, true); }
   else { b.mesh.removeFromParent(); bricks = bricks.filter(x => x !== b); }
 }
@@ -1325,6 +1537,7 @@ function assignLights() {
 }
 
 function updateCount() {
+  linksOld = true;
   assignLights();
   if (!moving) modelle?.geaendert();
   document.getElementById('count').textContent = bricks.length + (moving ? moving.entries.length : 0);
@@ -1334,8 +1547,10 @@ function updateCount() {
 // ─── Drehen ──────────────────────────────────────────────────────────────────
 window.rotatePart = function() {
   if (handWheel()) return;             // Räder richten sich nach der Achse
+  if (fine) return fineTurn(0, 1);
   if (moving) moving.rot = (moving.rot + 90) % 360; else currentRot = (currentRot + 90) % 360;
-  if (ghostMesh) {
+  if (ghostPose) rotAnim = { snap: true, t: performance.now() };
+  else if (ghostMesh) {
     const to = THREE.MathUtils.degToRad(ghostRot());
     rotAnim = { from: to - Math.PI / 2, to, t: performance.now() };   // sichtbar drehen statt springen
   }
@@ -1345,7 +1560,8 @@ window.rotatePart = function() {
 function tickRotation() {
   if (!rotAnim || !ghostMesh) return;
   const k = Math.min(1, (performance.now() - rotAnim.t) / 200), e = 1 - (1 - k) ** 3;
-  ghostMesh.rotation.y = rotAnim.from + (rotAnim.to - rotAnim.from) * e;
+  if (rotAnim.snap) { if (rotAnim.q0) { ghostMesh.quaternion.slerpQuaternions(rotAnim.q0, rotAnim.q1, e); ghostMesh.position.lerpVectors(rotAnim.p0, rotAnim.p1, e); } }
+  else ghostMesh.rotation.y = rotAnim.from + (rotAnim.to - rotAnim.from) * e;
   if (k === 1) rotAnim = null;
   sceneChanged(false);
 }
@@ -1384,7 +1600,7 @@ container.addEventListener('pointerdown', e => {
     return;
   }
   down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, drag: null };
-  if (!isTouch(e) || !pinned) return;
+  if (!isTouch(e) || !pinned || fine) return;
   const g = ghostRect(), pad = 14;
   if (g && e.clientX > g.x0 - pad && e.clientX < g.x1 + pad && e.clientY > g.y0 - pad && e.clientY < g.y1 + pad) {
     // Finger auf der Vorschau: Stein ziehen statt Kamera drehen
@@ -1398,6 +1614,7 @@ container.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   if (!isTouch(e)) {
     setTouch(false);
+    if (fine) return;
     pinned = false;
     updateMousePos(e);
     if (!e.buttons) updateGhostFromMouse();
@@ -1409,6 +1626,7 @@ canvas.addEventListener('pointermove', e => {
   updateMousePos(e, down.drag.dx, down.drag.dy);
   let p;
   if (handWheel()) p = aim();
+  else if ((p = pick()) && p.brick && findSnaps(p).length) { /* Finger über einem Stein mit passender Stelle */ }
   else {                                 // auf fester Höhe ziehen: springt nicht, wenn der Finger über Lücken fährt
     raycaster.setFromCamera(mouse, camera);
     p = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -down.drag.y), new THREE.Vector3());
@@ -1424,7 +1642,7 @@ function endPointer(e) {
   updateMousePos(e);
   if (isTouch(e)) { if (dist < 12 && performance.now() - d.t < 600) tap(); }
   else if (dist < 5 && d.button === 0) click();
-  else if (dist < 5 && d.button === 2) { if (moving) cancelGhost(); else removeBrickAt(); }
+  else if (dist < 5 && d.button === 2 && !fine) { if (moving) cancelGhost(); else removeBrickAt(); }
   updateUI();
 }
 canvas.addEventListener('pointerup', endPointer);
@@ -1433,18 +1651,20 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerleave', e => { if (!isTouch(e) && !pinned) { mouse.set(9, 9); if (!moving) { anchor = null; hideGhost(); } } });
 
 function click() {
+  if (fine) return;
   if (mode === 'remove') return removeBrickAt();
-  if (mode === 'move' && !moving) { const h = pick(); if (h && h.brick) pickUp(h.brick); return; }
-  updateGhostFromMouse(); commitGhost(); updateGhostFromMouse();
+  if (mode === 'move' && !moving) { const h = pick(); if (h && h.brick) { pickUp(h.brick); if (wantFine) startFine(); } return; }
+  updateGhostFromMouse(); if (wantFine && startFine()) return; commitGhost(); updateGhostFromMouse();
 }
 function tap() {
+  if (fine) return;
   if (mode === 'remove') return removeBrickAt();
   if (pinned && ghostMesh && ghostMesh.visible && onGhost()) return commitGhost();
   const h = pick();
   if (!h) return;
-  if (mode === 'move' && !moving) { if (h.brick) { pinned = true; pickUp(h.brick); } return; }
+  if (mode === 'move' && !moving) { if (h.brick) { pinned = true; pickUp(h.brick); if (wantFine) startFine(); } return; }
   anchor = aim(); pinned = true;
-  resolveGhost();
+  resolveGhost(); if (wantFine) startFine();
 }
 
 // ─── Tastatur ────────────────────────────────────────────────────────────────
@@ -1457,7 +1677,16 @@ document.addEventListener('keydown', e => {
     else if (k === 'y') { e.preventDefault(); redoLast(); }
     return;
   }
+  if (fine) {
+    const mv = { arrowleft: [0, -1], arrowright: [0, 1], arrowup: [1, 1], arrowdown: [1, -1], pageup: [2, 1], pagedown: [2, -1] }[k], tn = { r: 0, t: 1, z: 2 }[k];
+    if (mv) { e.preventDefault(); return fineMove(...mv); }
+    if (tn !== undefined) { e.preventDefault(); return fineTurn(tn, e.shiftKey ? -1 : 1); }
+    if (k === 'enter') { e.preventDefault(); return commitGhost(); }
+    if (k === 'escape') return fineCancel();
+  }
   if (k === 'r') { e.preventDefault(); rotatePart(); }
+  else if (k === 'tab' && snaps.length > 1) { e.preventDefault(); nextSnap(); }
+  else if (k === 'f') { if (!startFine()) toggleFine(); }
   else if (k === 'g') toggleWhole();
   else if (k === 'escape') dropHand();
   else if ('wasd'.includes(k)) { keys[k] = true; e.preventDefault(); }
@@ -1493,29 +1722,42 @@ const el = id => document.getElementById(id);
 let uiKey = '';
 function updateUI() {
   const touch = document.body.classList.contains('touch'), ghost = pinned && ghostMesh && ghostMesh.visible;
-  const key = [mode, touch, ghost, !!moving, undoStack.length > 0, redoStack.length > 0, handWheel(), ghostOk, wholeMode].join();
+  const key = [mode, touch, ghost, !!moving, undoStack.length > 0, redoStack.length > 0, handWheel(), ghostOk, wholeMode, wantFine, snaps.length, snapI, ghostPose && !fine && snaps[snapI]?.hits > TIGHT, fine && [fine.sum, fine.hits > TIGHT, turnStep, moveStep]].join();
   const wheel = handWheel(), loose = wheel && !ghostOk;
   if (key !== uiKey) {
     uiKey = key;
     el('btn-undo').disabled = !undoStack.length && !moving;
     el('btn-redo').disabled = !redoStack.length;
-    el('ghost-bar').hidden = !ghost;
+    el('ghost-bar').hidden = !ghost || !!fine;
+    document.body.classList.toggle('fine', !!fine);
+    el('btn-fine').classList.toggle('active', wantFine); el('btn-fine').setAttribute('aria-pressed', wantFine);
+    el('gb-fine').hidden = wheel;
+    el('gb-next').hidden = snaps.length < 2; el('gb-next').lastElementChild.textContent = `${snapI + 1}/${snaps.length}`;
+    if (fine) {
+      document.querySelectorAll('#fine [data-sum]').forEach(o => o.textContent = `${Math.round(fine.sum[o.dataset.sum])}°`);
+      document.querySelectorAll('#fine [data-ax]').forEach(o => o.hidden = fine.wheels && o.dataset.ax > 0);
+      document.querySelectorAll('#fine [data-t]').forEach(o => { const on = +o.dataset.t === turnStep; o.classList.toggle('active', on); o.setAttribute('aria-pressed', on); });
+      document.querySelectorAll('#fine [data-m]').forEach(o => { const on = +o.dataset.m === moveStep; o.classList.toggle('active', on); o.setAttribute('aria-pressed', on); });
+    }
     el('gb-delete').hidden = !moving;
     document.body.classList.toggle('moves', mode === 'move');
     for (const [id, on] of [['scope-whole', wholeMode], ['scope-one', !wholeMode]]) { el(id).classList.toggle('active', on); el(id).setAttribute('aria-pressed', on); }
     el('gb-rotate').hidden = wheel;
     el('gb-ok').hidden = loose;
-    el('info').textContent = loose ? (bricks.some(b => AXLES[b.partId]) ? 'Räder gehören an eine Achse: Zeig auf eine freie Achse' : 'Räder brauchen eine Achse: Bau zuerst eine Achsplatte ein (Teile → Räder & Fahrzeug)')
+    const tight = fine ? fine.hits > TIGHT : ghostPose && snaps[snapI]?.hits > TIGHT;
+    el('info').textContent = tight ? 'Steckt hier in einem anderen Stein. Setzen geht trotzdem' : fine ? 'Die farbigen Ringe zeigen, worum sich das Teil dreht'
+      : wantFine && !ghost && mode !== 'remove' ? (mode === 'move' ? 'Feinjustieren: ' + (wholeMode ? 'Bauwerk' : 'Stein') + ' antippen' : 'Feinjustieren: antippen, wo der Stein hin soll')
+      : loose ? (bricks.some(b => AXLES[b.partId]) ? 'Räder gehören an eine Achse: Zeig auf eine freie Achse' : 'Räder brauchen eine Achse: Bau zuerst eine Achsplatte ein (Teile → Räder & Fahrzeug)')
       : touch
       ? ghost ? (moving && moving.entries.length > 1 && wholeMode ? 'Mit dem Finger ziehen zum Verschieben, nochmal antippen zum Setzen' : 'Stein ziehen zum Verschieben, nochmal antippen zum Setzen')
         : mode === 'place' ? 'Antippen, wo der Stein hin soll. Ein Finger dreht die Ansicht, zwei Finger schieben und zoomen'
         : mode === 'move' ? (wholeMode ? 'Auto, Haus oder anderes Bauwerk antippen, um es als Ganzes zu verschieben' : 'Einen Stein antippen, um nur ihn zu verschieben')
         : 'Den Stein antippen, der weg soll'
-      : mode === 'place' ? 'Klick: setzen  |  Rechtsklick: entfernen  |  R: drehen  |  Esc: Stein weglegen  |  WASD: Kamera  |  Scrollen: Zoom'
+      : mode === 'place' ? 'Klick: setzen  |  Rechtsklick: entfernen  |  R: drehen  |  F: fein justieren  |  Esc: Stein weglegen  |  WASD: Kamera' + (snaps.length > 1 ? `  |  Tab: andere Stelle (${snapI + 1}/${snaps.length})` : '')
         : mode === 'move' ? (moving ? `Klick: ablegen  |  R: drehen  |  G: ${wholeMode ? 'nur dieser Stein' : 'das Ganze'}  |  Esc: zurücklegen` : wholeMode ? 'Auto, Haus oder anderes Bauwerk anklicken, um es als Ganzes zu verschieben' : 'Einen Stein anklicken, um nur ihn zu verschieben')
         : 'Klick auf einen Stein entfernt ihn';
   }
-  if (!ghost) return;
+  if (!ghost || fine) return;
   // Knopfleiste unter die Vorschau, sonst darüber; immer im sichtbaren Bereich
   const g = ghostRect(), b = el('ghost-bar'), w = b.offsetWidth, h = b.offsetHeight;
   const top = el('toolbar').getBoundingClientRect().bottom + 8, bot = el('info').getBoundingClientRect().top - 8;
@@ -1621,7 +1863,8 @@ window.setMode = function(m) {
     if (!document.getElementById('part-browser').classList.contains('open')) togglePartBrowser();
     return;
   }
-  if (moving) { commitGhost(); if (moving) putBack(); }   // aufgenommener Stein geht nie verloren
+  if (moving) { commitGhost(); if (moving) putBack(); }
+  endFine(); ghostPose = null; snaps = [];   // aufgenommener Stein geht nie verloren
   pinned = false; anchor = null;
   mode = m;
   showPart(m === 'place' ? handPart : null);
@@ -1739,7 +1982,7 @@ window.togglePartBrowser = function() {
 
 async function loadParts() {
   try {
-    pbData = await (await fetch('data/forms.json?v=3')).json();
+    pbData = await (await fetch('data/forms.json?v=4')).json();
   } catch (e) {
     document.getElementById('pb-loading').textContent = 'Die Teile konnten nicht geladen werden. Bitte Seite neu laden.';
     return;
@@ -1752,7 +1995,7 @@ async function loadParts() {
   selectCat(0);
 }
 // Typisches Teil als Kategorie-Symbol
-const CAT_ICON = { 29: 'wheel-21-12', 11: '3001', 14: '3020', 19: '3068b', 3: '3039', 37: '3659', 20: '3941', 21: '4032a', 67: '14769', 5: '4070', 9: '3794b', 15: '2412b', 49: '41769', 6: '43720', 23: '4865b', 32: '3633', 1: '3867' };
+const CAT_ICON = { 90: '3937', 29: 'wheel-21-12', 11: '3001', 14: '3020', 19: '3068b', 3: '3039', 37: '3659', 20: '3941', 21: '4032a', 67: '14769', 5: '4070', 9: '3794b', 15: '2412b', 49: '41769', 6: '43720', 23: '4865b', 32: '3633', 1: '3867' };
 
 // „2 x 4“, „2x4“ und „2×4“ gleich behandeln
 const norm = s => s.toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1×').replace(/[ä]/g, 'a').replace(/[ö]/g, 'o').replace(/[ü]/g, 'u').replace(/ß/g, 'ss');
@@ -1916,7 +2159,7 @@ function tickPreview() {
 const runde = n => Math.round(n * 1000) / 1000;
 function modelData() {
   const list = [...bricks, ...(moving ? moving.entries : [])], steine = list.filter(b => !b.host);
-  return { v: 1, g: { ...plate }, s: [...steine.map(b => { const f = moving && moving.from.get(b) || stateOf(b); return [b.partId || 0, b.type, b.w, b.d, b.color, f.gx, f.gz, runde(f.y), f.rot, ...(b.tilt || f.group ? [b.tilt || 0, f.group || 0] : [])]; }),
+  return { v: 1, g: { ...plate }, s: [...steine.map(b => { const f = moving && moving.from.get(b) || stateOf(b); const g = b.tilt ? b.base : b; return [b.partId || 0, b.type, g.w, g.d, b.color, f.gx, f.gz, runde(f.y), f.rot, ...(b.tilt || f.group ? [b.tilt || 0, f.group || 0] : [])]; }),
     ...list.filter(b => b.host).map(b => [b.partId, 'rad', steine.indexOf(b.host), b.pin, b.color])] };
 }
 function clearModel() {
@@ -1984,7 +2227,7 @@ modelle = initModelle({ daten: modelData, laden: loadModel, leeren: clearModel, 
   demo: async () => { buildDemoHouse(); await buildDemoCar(); } });
 document.body.classList.remove('knapp'); layout();   // Speichern-Knopf einsortieren
 modelle.start();
-window.__brick = { modelPicture, THREE, loadModel, modelData, scene, camera, controls, pipeline, renderer, E, get bricks() { return bricks; } };
+window.__brick = { C, links, itemOf, findSnaps, get snaps() { return snaps; }, get fine() { return fine; }, get moving() { return moving; }, get ghost() { return ghostMesh; }, modelPicture, THREE, loadModel, modelData, scene, camera, controls, pipeline, renderer, E, get bricks() { return bricks; } };
 </script>
 </body>
 </html>
