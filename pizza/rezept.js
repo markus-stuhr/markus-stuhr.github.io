@@ -26,7 +26,7 @@ function verteilung(z) {
 }
 
 function mengen(z) {
-  const n = z.anzahl, s = k => z.sorten[k] || 0;
+  const n = z.anzahl, s = k => z.sorten[k] || 0, dip = z.oel ? n : 0;
   return {
     n, mehl: 125 * n, wasser: 75 * n, salz: n / 2, hefe: 1.25 * n, tomaten: 100 * n,
     knoblauch: Math.max(1, Math.ceil(n / 2)), basilikum: Math.ceil(1.5 * n), oregano: 0.75 * n, mozzarella: n,
@@ -34,6 +34,7 @@ function mengen(z) {
     pilze: 50 * (s('schinken') + s('gemuese')), thunfisch: Math.ceil(s('thunfisch') / 2),
     zwiebeln: Math.ceil(s('thunfisch') / 2 + s('gemuese') / 4), paprika: Math.ceil(s('gemuese') / 2),
     ananas: Math.ceil(s('hawaii') / 4),
+    oel: 25 * dip, oelZehen: dip, oelSalz: dip / 8, petersilie: dip / 2, // Knoblauchöl
   };
 }
 
@@ -43,7 +44,8 @@ function einkauf(z) {
   const g = [
     ['Obst & Gemüse', [
       ['basilikum', 'Basilikum', '1 Topf'],
-      ['knoblauch', 'Knoblauch', '1 Knolle', mz(m.knoblauch, 'Zehe', 'Zehen') + ' gebraucht'],
+      ['knoblauch', 'Knoblauch', mz(Math.ceil((m.knoblauch + m.oelZehen) / 10), 'Knolle', 'Knollen'), mz(m.knoblauch + m.oelZehen, 'Zehe', 'Zehen') + ' gebraucht'],
+      m.oel && ['petersilie', 'Glatte Petersilie', '1 Bund', 'für das Knoblauchöl'],
       m.pilze && ['pilze', 'Champignons', m.pilze + ' g'],
       m.paprika && ['paprika', 'Paprika', String(m.paprika)],
       m.zwiebeln && ['zwiebeln', 'Rote Zwiebeln', String(m.zwiebeln)],
@@ -61,7 +63,8 @@ function einkauf(z) {
       m.ananas && ['ananas', 'Ananas in Stücken', mz(m.ananas, 'kleine Dose', 'kleine Dosen')],
     ]],
     ['Zu Hause nachsehen', [
-      ['salz', 'Salz', zahl(m.salz) + ' TL'],
+      ['salz', 'Salz', zahl(m.salz + m.oelSalz) + ' TL'],
+      m.oel && ['olivenoel', 'Olivenöl', m.oel + ' ml', 'für das Knoblauchöl'],
       ['zucker', 'Zucker', '1 Prise'],
       ['pfeffer', 'Pfeffer', 'etwas'],
       ['oregano', 'Oregano, getrocknet', zahl(m.oregano) + ' TL'],
@@ -103,10 +106,12 @@ function ablauf(z) {
     ]),
     { id: 'sauce', ab: 90, t: 'Tomatensauce pürieren', braucht: [`${m.tomaten} g Tomaten`, mz(m.knoblauch, 'Knoblauchzehe', 'Knoblauchzehen'), `${m.basilikum} Blätter Basilikum`, `${zahl(m.oregano)} TL Oregano`, '1 Prise Zucker', 'Salz und Pfeffer'], x: ['Alles zusammen kalt pürieren und abschmecken. Kochen ist nicht nötig.'] },
     { id: 'belag', ab: 75, t: 'Belag vorbereiten', braucht: belag, x: schneiden },
+    m.oel && { id: 'oel', ab: 65, t: 'Knoblauchöl ansetzen', braucht: [`${m.oel} ml Olivenöl`, mz(m.oelZehen, 'Knoblauchzehe', 'Knoblauchzehen'), `${zahl(m.petersilie)} EL gehackte Petersilie`, `${zahl(m.oelSalz)} TL Salz`],
+      x: ['Den Knoblauch sehr fein hacken, mit dem Salz bestreuen und mit der flachen Messerklinge zu einer Paste zerreiben.', 'Mit dem Öl verrühren und ziehen lassen, bis die Pizza fertig ist.', 'Die Petersilie hacken und beiseitestellen. Sie kommt erst kurz vor dem Essen dazu, dann bleibt sie grün.'], tipp: 'Frisch verbrauchen. Reste sofort in den Kühlschrank stellen und in 2 bis 3 Tagen aufessen, nie bei Raumtemperatur aufheben.' },
     { id: 'ofen', ab: 60, t: 'Ofen vorheizen', x: ['Den Ofen auf die höchste Stufe stellen, etwa 250 bis 270 °C.', 'Backblech oder Pizzastein gleich mit aufheizen.'], tipp: 'Viele Backpapiere vertragen nur 220 bis 250 °C, das steht auf der Packung. Wird dein Ofen heißer, backe ohne Papier: Pizza auf einem bemehlten Brett belegen und auf das heiße Blech gleiten lassen.', timer: 35, parallel: true },
     { id: 'belegen', ab: 25, t: 'Ausrollen und belegen', sorten: v, x: ['Eine Kugel auf Backpapier oder einem bemehlten Brett etwa 4 mm dünn ausrollen oder ziehen.', 'Sauce dünn verteilen, einen Rand frei lassen, dann belegen.'], tipp: 'Basilikum erst nach dem Backen auflegen, sonst verbrennt es.' },
-    { id: 'backen', ab: 12, t: 'Backen', timer: 10, x: ['Die Pizza auf das heiße Blech ziehen. Sie braucht 7 bis 12 Minuten, bis der Rand goldbraun ist.', 'Schau ab Minute 7 regelmäßig nach.', n > 1 && 'Während eine Pizza backt, die nächste belegen. Den Timer kannst du für jede neu starten.'].filter(Boolean), tipp: n > 1 ? `Nacheinander gebacken dauern ${n} Pizzen etwa ${n * 10} Minuten.` : '', knopf: n > 1 ? 'Alle Pizzen sind fertig' : 'Pizza ist fertig' },
-  ];
+    { id: 'backen', ab: 12, t: 'Backen', timer: 10, x: ['Die Pizza auf das heiße Blech ziehen. Sie braucht 7 bis 12 Minuten, bis der Rand goldbraun ist.', 'Schau ab Minute 7 regelmäßig nach.', n > 1 && 'Während eine Pizza backt, die nächste belegen. Den Timer kannst du für jede neu starten.', m.oel && 'Petersilie ins Knoblauchöl rühren. Die fertige Pizza am Rand damit bestreichen, eine Calzone ringsum. Den Rest zum Dippen hinstellen.'].filter(Boolean), tipp: n > 1 ? `Nacheinander gebacken dauern ${n} Pizzen etwa ${n * 10} Minuten.` : '', knopf: n > 1 ? 'Alle Pizzen sind fertig' : 'Pizza ist fertig' },
+  ].filter(Boolean);
   const essen = new Date(`${z.tag}T${z.uhr}`).getTime();
   return s.map(q => ({ ...q, wann: essen - q.ab * 60000 }));
 }

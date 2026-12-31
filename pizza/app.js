@@ -7,10 +7,11 @@ const tagStr = d => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDa
 function neu() {
   const d = new Date();
   d.setDate(d.getDate() + (tagStr(d) === '2026-12-30' ? 1 : 2)); // Pizzaabend am 31.12.2026
-  return { seite: 'plan', anzahl: 4, sorten: {}, tag: tagStr(d), uhr: '18:30', teig: 'nacht', korb: {}, eigene: [], eingekauft: false, fertig: {}, timer: {}, ansicht: null };
+  return { seite: 'plan', anzahl: 4, sorten: {}, tag: tagStr(d), uhr: '18:30', teig: 'nacht', oel: true, korb: {}, eigene: [], eingekauft: false, fertig: {}, timer: {}, ansicht: null };
 }
 let z = neu();
 try { z = { ...z, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+if (z.fertig.backen) z.fertig.oel = true; // Abende von vor dem Knoblauchöl bleiben abgeschlossen
 const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(z)); } catch {} };
 
 /* Zeitangaben */
@@ -44,6 +45,12 @@ function plan() {
   ${Object.entries(SORTEN).map(([k, o]) => k === 'margherita'
     ? `<div class="sorte"><div><b>${o.name}</b><small>Alle übrigen Pizzen</small></div><span class="zahl fest">${v.margherita || 0}</span></div>`
     : `<div class="sorte"><div><b>${o.name}</b></div><div class="klein"><button data-a="sorte" data-k="${k}" data-d="-1" aria-label="${o.name} weniger" ${z.sorten[k] ? '' : 'disabled'}>−</button><span class="zahl">${z.sorten[k] || 0}</span><button data-a="sorte" data-k="${k}" data-d="1" aria-label="${o.name} mehr" ${belegt >= z.anzahl ? 'disabled' : ''}>+</button></div></div>`).join('')}
+  </section>
+  <section class="karte"><h2>Etwas dazu?</h2>
+    <div class="wahl" role="radiogroup" aria-label="Knoblauchöl">
+      <button role="radio" aria-checked="${z.oel}" data-a="oel" data-k="ja"><b>Mit Knoblauchöl</b><small>Zum Bestreichen und Dippen</small></button>
+      <button role="radio" aria-checked="${!z.oel}" data-a="oel" data-k="nein"><b>Ohne</b><small>Nur die Pizza</small></button>
+    </div>
   </section>
   <section class="karte"><h2>Wann wollt ihr essen?</h2>
     <div class="zeit"><label>Tag<input type="date" data-f="tag" value="${z.tag}"></label><label>Uhrzeit<input type="time" data-f="uhr" value="${z.uhr}"></label></div>
@@ -136,6 +143,7 @@ const TUN = {
     for (const k of Object.keys(z.sorten).reverse()) while (zuviel > 0 && z.sorten[k]) { z.sorten[k]--; zuviel--; }
   },
   sorte(b) { z.sorten[b.dataset.k] = Math.max(0, (z.sorten[b.dataset.k] || 0) + +b.dataset.d); },
+  oel(b) { z.oel = b.dataset.k === 'ja'; },
   teig(b) { z.teig = b.dataset.k; },
   haken(b) { const p = posten().find(p => p.id === b.dataset.k); if (imKorb(p)) delete z.korb[p.id]; else z.korb[p.id] = marke(p); },
   weg(b) { z.eigene = z.eigene.filter(e => e.id !== b.dataset.k); delete z.korb[b.dataset.k]; },

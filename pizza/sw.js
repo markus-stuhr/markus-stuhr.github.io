@@ -1,6 +1,6 @@
 // Offline im Supermarkt: erst Netz (max. 3 s), sonst die gespeicherte Fassung.
-const CACHE = 'pizza-1';
-const DATEIEN = ['./', 'style.css?v=1', 'zeichnen.js?v=1', 'rezept.js?v=1', 'app.js?v=1', 'manifest.json', 'icon-180.png', 'icon-192.png'];
+const CACHE = 'pizza-2';
+const DATEIEN = ['./', 'style.css?v=2', 'zeichnen.js?v=2', 'rezept.js?v=2', 'app.js?v=2', 'manifest.json', 'icon-180.png', 'icon-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN))); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pizza-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
